@@ -78,6 +78,28 @@ jobs:
             '
           fi
 
+      - name: Configure Google Maps Android API key
+        env:
+          GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
+        run: |
+          if [ -n "$GOOGLE_MAPS_ANDROID_API_KEY" ]; then
+            node -e '
+              const fs = require("fs");
+              const cfg = JSON.parse(fs.readFileSync("app.json", "utf8"));
+              cfg.expo.plugins = (cfg.expo.plugins || []).filter((p) =>
+                Array.isArray(p) ? p[0] !== "react-native-maps" : p !== "react-native-maps"
+              );
+              cfg.expo.plugins.push([
+                "react-native-maps",
+                { androidGoogleMapsApiKey: process.env.GOOGLE_MAPS_ANDROID_API_KEY }
+              ]);
+              fs.writeFileSync("app.json", JSON.stringify(cfg, null, 2) + "\n");
+            '
+            echo "Google Maps Android API key configured."
+          else
+            echo "::warning::GOOGLE_MAPS_ANDROID_API_KEY secret not set; skipping Google Maps key injection."
+          fi
+
       - name: Prebuild Android
         run: npx expo prebuild -p android --clean
       - name: Compile Android debug (arm64-v8a only)
