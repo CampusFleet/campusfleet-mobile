@@ -5,7 +5,10 @@ import { ActivityIndicator, View } from "react-native";
 import "react-native-reanimated";
 
 import { useColorScheme } from "@/components/useColorScheme";
+import { RingingModal } from "@/components/RingingModal";
+import { UpdateBanner } from "@/components/UpdateBanner";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
+import { UpdateProvider } from "@/lib/update-context";
 import { BRAND_COLOR } from "@/lib/config";
 
 export { ErrorBoundary } from "expo-router";
@@ -22,9 +25,11 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <AuthProvider>
-      <RootLayoutNav />
-    </AuthProvider>
+    <UpdateProvider>
+      <AuthProvider>
+        <RootLayoutNav />
+      </AuthProvider>
+    </UpdateProvider>
   );
 }
 
@@ -54,6 +59,8 @@ function RootLayoutNav() {
 
   return (
     <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
+      <UpdateBanner />
+      {user ? <RingingModal /> : null}
       <Stack>
         <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

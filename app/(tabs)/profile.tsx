@@ -1,19 +1,33 @@
-import { useCallback, useEffect, useState } from "react";
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { BRAND_COLOR } from "@/lib/config";
 import { useAuth } from "@/lib/auth-context";
+import { useAppUpdate } from "@/lib/update-context";
 import { clearUserOfflineData, loadOutbox } from "@/lib/offline-store";
 import { useResponsiveLayout } from "@/lib/layout";
-import { checkForUpdate, currentVersion, installUpdate } from "@/lib/updates";
+import { formatMb } from "@/lib/updates";
 
 export default function ProfileScreen() {
   const { user, pushStatus, refreshPush, signOut } = useAuth();
+  const { state: updateState, currentVersion, checkNow, retryDownload, installReady } = useAppUpdate();
   const { contentMaxWidth } = useResponsiveLayout();
-  const [updateMsg, setUpdateMsg] = useState<string>(`Version ${currentVersion}`);
-  const [updateUrl, setUpdateUrl] = useState<string | null>(null);
-  const [checking, setChecking] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const [cacheMsg, setCacheMsg] = useState<string>("Cached commute, alerts & manifest live on this device.");
+  const barAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (updateState.phase === "downloading" && updateState.progress !== null) {
+      Animated.timing(barAnim, {
+        toValue: Math.max(0.03, Math.min(1, updateState.progress)),
+        duration: 180,
+        useNativeDriver: false,
+      }).start();
+    } else if (updateState.phase === "ready") {
+      barAnim.setValue(1);
+    } else {
+      barAnim.setValue(0);
+    }
+  }, [updateState, barAnim]);
 
   const refreshPending = useCallback(async () => {
     if (!user?.id) return;
@@ -24,18 +38,6 @@ export default function ProfileScreen() {
   useEffect(() => {
     void refreshPending();
   }, [refreshPending]);
-
-  const onCheckUpdate = async () => {
-    setChecking(true);
-    setUpdateUrl(null);
-    const res = await checkForUpdate();
-    if (res.status === "latest") setUpdateMsg(`Up to date (v${currentVersion})`);
-    else if (res.status === "available") {
-      setUpdateMsg(`Update ${res.version} available`);
-      setUpdateUrl(res.apkUrl);
-    } else setUpdateMsg(res.message);
-    setChecking(false);
-  };
 
   const onClearCache = async () => {
     if (!user?.id) return;
@@ -73,6 +75,35 @@ export default function ProfileScreen() {
     await signOut();
   };
 
+  const pct =
+    updateState.phase === "downloading" && updateState.progress !== null
+      ? Math.round(updateState.progress * 100)
+      : null;
+
+  const progressWidth = barAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["0%", "100%"],
+  });
+
+  const updateSummary = (() => {
+    switch (updateState.phase) {
+      case "checking":
+        return "Checking GitHub Releases…";
+      case "latest":
+        return `Up to date (v${currentVersion})`;
+      case "downloading":
+        return updateState.totalBytes > 0
+          ? `Downloading ${updateState.version} in background · ${pct ?? 0}% (${formatMb(updateState.bytesWritten)} / ${formatMb(updateState.totalBytes)})`
+          : `Downloading ${updateState.version} in background… (${formatMb(updateState.bytesWritten)})`;
+      case "ready":
+        return `Update ${updateState.version} downloaded and ready to install`;
+      case "error":
+        return updateState.message;
+      default:
+        return `Version ${currentVersion}`;
+    }
+  })();
+
   return (
     <ScrollView
       contentContainerStyle={[
@@ -109,18 +140,48 @@ export default function ProfileScreen() {
 
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>App updates</Text>
-        <Text style={styles.muted}>{updateMsg}</Text>
-        {Platform.OS === "android" && (
-          <Pressable
-            onPress={() => void (updateUrl ? installUpdate(updateUrl) : onCheckUpdate())}
-            disabled={checking}
-            style={styles.secondaryBtn}
-          >
-            <Text style={styles.secondaryText}>
-              {updateUrl ? "Download & install update" : checking ? "Checking…" : "Check for updates"}
-            </Text>
-          </Pressable>
-        )}
+        <Text style={[styles.muted, updateState.phase === "error" && styles.errText]}>{updateSummary}</Text>
+
+        {updateState.phase === "downloading" ? (
+          <View style={styles.track}>
+            <Animated.View style={[styles.fill, { width: pct !== null ? progressWidth : "35%" }]} />
+          </View>
+        ) : null}
+
+        {Platform.OS === "android" ? (
+          updateState.phase === "ready" ? (
+            <View style={styles.updateActions}>
+              <Pressable onPress={() => void installReady()} style={styles.primaryBtn}>
+                <Text style={styles.primaryText}>Install update {updateState.version}</Text>
+              </Pressable>
+              <Pressable onPress={() => void checkNow(true)} style={styles.secondaryBtn}>
+                <Text style={styles.secondaryText}>Check again</Text>
+              </Pressable>
+            </View>
+          ) : updateState.phase === "downloading" ? (
+            <View style={[styles.secondaryBtn, styles.rowBtn]}>
+              <ActivityIndicator size="small" color={BRAND_COLOR} />
+              <Text style={styles.secondaryText}>
+                Downloading in background{pct !== null ? ` (${pct}%)` : "…"}
+              </Text>
+            </View>
+          ) : updateState.phase === "error" && updateState.version ? (
+            <Pressable onPress={() => void retryDownload()} style={styles.primaryBtn}>
+              <Text style={styles.primaryText}>Retry download</Text>
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={() => void checkNow(true)}
+              disabled={updateState.phase === "checking"}
+              style={[styles.secondaryBtn, styles.rowBtn]}
+            >
+              {updateState.phase === "checking" ? <ActivityIndicator size="small" color={BRAND_COLOR} /> : null}
+              <Text style={styles.secondaryText}>
+                {updateState.phase === "checking" ? "Checking…" : "Check for updates"}
+              </Text>
+            </Pressable>
+          )
+        ) : null}
       </View>
 
       <Pressable onPress={() => void onSignOutPress()} style={styles.signOutBtn}>
@@ -153,7 +214,29 @@ const styles = StyleSheet.create({
   roleText: { color: BRAND_COLOR, fontWeight: "700", fontSize: 12, textTransform: "capitalize" },
   sectionTitle: { fontSize: 15, fontWeight: "700", color: "#111827" },
   muted: { fontSize: 13, color: "#6b7280" },
+  errText: { color: "#b91c1c" },
   warn: { fontSize: 12, color: "#92400e", fontWeight: "600" },
+  track: {
+    height: 7,
+    borderRadius: 999,
+    backgroundColor: "#ede9fe",
+    overflow: "hidden",
+    marginTop: 4,
+  },
+  fill: {
+    height: "100%",
+    borderRadius: 999,
+    backgroundColor: BRAND_COLOR,
+  },
+  updateActions: { gap: 8, marginTop: 4 },
+  primaryBtn: {
+    backgroundColor: BRAND_COLOR,
+    borderRadius: 10,
+    paddingVertical: 11,
+    alignItems: "center",
+    marginTop: 4,
+  },
+  primaryText: { fontSize: 14, fontWeight: "700", color: "#ffffff" },
   secondaryBtn: {
     borderWidth: 1,
     borderColor: "#d1d5db",
@@ -161,6 +244,11 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     alignItems: "center",
     marginTop: 6,
+  },
+  rowBtn: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 8,
   },
   secondaryText: { fontSize: 14, fontWeight: "600", color: "#111827" },
   signOutBtn: {

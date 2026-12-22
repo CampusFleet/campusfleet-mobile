@@ -1,0 +1,250 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Linking, Modal, Pressable, StyleSheet, Text, Vibration, View } from "react-native";
+import * as Notifications from "expo-notifications";
+import { API_BASE_URL, BRAND_COLOR } from "@/lib/config";
+import {
+  RING_VIBRATE,
+  ackRingOnServer,
+  isRingTag,
+  submitQuickRollCallAction,
+} from "@/lib/push";
+
+interface RingState {
+  tag: string;
+  kind: "SOS" | "ROLL_CALL" | "BUS_STOP";
+  title: string;
+  body: string;
+  url: string;
+  rollCallId?: string;
+}
+
+const AUTO_STOP_MS = 30_000;
+
+function extractRing(content: Notifications.NotificationContent): RingState | null {
+  const data = (content.data || {}) as Record<string, unknown>;
+  const tag = typeof data.tag === "string" ? data.tag : "";
+  const rawKind = typeof data.kind === "string" ? data.kind.toUpperCase() : "";
+  const wantsRing = data.ring === true || isRingTag(tag);
+  if (!wantsRing || !isRingTag(tag)) return null;
+
+  const kind: RingState["kind"] =
+    rawKind === "SOS" || tag.startsWith("sos-")
+      ? "SOS"
+      : rawKind === "BUS_STOP" || tag.startsWith("busstop-")
+        ? "BUS_STOP"
+        : "ROLL_CALL";
+
+  return {
+    tag,
+    kind,
+    title: content.title || (kind === "SOS" ? "SOS Alert" : "CampusFleet Alert"),
+    body: content.body || "",
+    url: typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/",
+    rollCallId: typeof data.rollCallId === "string" ? data.rollCallId : undefined,
+  };
+}
+
+/**
+ * Full-screen call-style overlay mirroring web's RingingScreen.tsx.
+ * Stops repeating server pushes via POST /api/push/ack as soon as the user responds or dismisses.
+ */
+export function RingingModal() {
+  const [ring, setRing] = useState<RingState | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const stopVibration = useCallback(() => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    Vibration.cancel();
+  }, []);
+
+  const showRing = useCallback(
+    (next: RingState) => {
+      stopVibration();
+      setRing(next);
+      Vibration.vibrate(RING_VIBRATE, true);
+      timerRef.current = setTimeout(() => {
+        Vibration.cancel();
+      }, AUTO_STOP_MS);
+    },
+    [stopVibration]
+  );
+
+  const dismiss = useCallback(
+    async (current: RingState, options?: { action?: "in_bus" | "coming" | "open" }) => {
+      stopVibration();
+      setRing(null);
+      void ackRingOnServer(current.tag);
+      void Notifications.dismissAllNotificationsAsync().catch(() => {});
+
+      if (options?.action === "in_bus" || options?.action === "coming") {
+        if (current.rollCallId) {
+          await submitQuickRollCallAction(current.rollCallId, options.action);
+        }
+        return;
+      }
+
+      if (options?.action === "open") {
+        const target = `${API_BASE_URL}${current.url}`;
+        void Linking.openURL(target).catch(() => {});
+      }
+    },
+    [stopVibration]
+  );
+
+  useEffect(() => {
+    const receivedSub = Notifications.addNotificationReceivedListener((notification) => {
+      const next = extractRing(notification.request.content);
+      if (next) showRing(next);
+    });
+
+    const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const next = extractRing(response.notification.request.content);
+      if (!next) return;
+      const actionId = response.actionIdentifier;
+
+      if (actionId === "in_bus" || actionId === "coming") {
+        void ackRingOnServer(next.tag);
+        if (next.rollCallId) void submitQuickRollCallAction(next.rollCallId, actionId);
+        return;
+      }
+      if (actionId === "ack") {
+        void ackRingOnServer(next.tag);
+        return;
+      }
+      if (actionId === "not_coming") {
+        void ackRingOnServer(next.tag);
+        void Linking.openURL(`${API_BASE_URL}${next.url}`).catch(() => {});
+        return;
+      }
+      showRing(next);
+    });
+
+    return () => {
+      receivedSub.remove();
+      responseSub.remove();
+      stopVibration();
+    };
+  }, [showRing, stopVibration]);
+
+  if (!ring) return null;
+  const isSos = ring.kind === "SOS";
+
+  return (
+    <Modal visible animationType="fade" transparent={false} statusBarTranslucent>
+      <View style={[styles.screen, isSos ? styles.sosBg : styles.callBg]}>
+        <Text style={styles.kicker}>
+          {isSos ? "EMERGENCY SOS" : ring.kind === "BUS_STOP" ? "BUS ARRIVING" : "ROLL CALL"}
+        </Text>
+        <Text style={styles.title}>{ring.title}</Text>
+        {ring.body ? <Text style={styles.body}>{ring.body}</Text> : null}
+
+        <View style={styles.buttons}>
+          {ring.kind === "ROLL_CALL" ? (
+            <>
+              <Pressable
+                onPress={() => void dismiss(ring, { action: "in_bus" })}
+                style={[styles.btn, styles.btnPrimary]}
+              >
+                <Text style={styles.btnPrimaryText}>I&apos;m in the bus</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void dismiss(ring, { action: "coming" })}
+                style={[styles.btn, styles.btnSecondary]}
+              >
+                <Text style={styles.btnSecondaryText}>I&apos;m coming (2 min)</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void dismiss(ring, { action: "open" })}
+                style={[styles.btn, styles.btnGhost]}
+              >
+                <Text style={styles.btnGhostText}>Open details / Not coming</Text>
+              </Pressable>
+            </>
+          ) : ring.kind === "BUS_STOP" ? (
+            <>
+              <Pressable
+                onPress={() => void dismiss(ring, { action: "coming" })}
+                style={[styles.btn, styles.btnPrimary]}
+              >
+                <Text style={styles.btnPrimaryText}>I&apos;m coming</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void dismiss(ring)}
+                style={[styles.btn, styles.btnGhost]}
+              >
+                <Text style={styles.btnGhostText}>Got it</Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <Pressable
+                onPress={() => void dismiss(ring, { action: "open" })}
+                style={[styles.btn, styles.btnPrimary]}
+              >
+                <Text style={styles.btnPrimaryText}>Acknowledge &amp; open SOS</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void dismiss(ring)}
+                style={[styles.btn, styles.btnGhost]}
+              >
+                <Text style={styles.btnGhostText}>Silence alarm</Text>
+              </Pressable>
+            </>
+          )}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 28,
+    gap: 14,
+  },
+  sosBg: { backgroundColor: "#7f1d1d" },
+  callBg: { backgroundColor: "#3b0764" },
+  kicker: {
+    color: "#fde68a",
+    fontSize: 13,
+    fontWeight: "800",
+    letterSpacing: 1.4,
+  },
+  title: {
+    color: "#ffffff",
+    fontSize: 30,
+    fontWeight: "900",
+    textAlign: "center",
+  },
+  body: {
+    color: "rgba(255,255,255,0.9)",
+    fontSize: 16,
+    lineHeight: 23,
+    textAlign: "center",
+    maxWidth: 420,
+  },
+  buttons: {
+    width: "100%",
+    maxWidth: 360,
+    gap: 12,
+    marginTop: 28,
+  },
+  btn: {
+    borderRadius: 14,
+    paddingVertical: 15,
+    paddingHorizontal: 18,
+    alignItems: "center",
+  },
+  btnPrimary: { backgroundColor: "#ffffff" },
+  btnPrimaryText: { color: BRAND_COLOR, fontSize: 16, fontWeight: "800" },
+  btnSecondary: { backgroundColor: "rgba(255,255,255,0.18)", borderWidth: 1, borderColor: "rgba(255,255,255,0.45)" },
+  btnSecondaryText: { color: "#ffffff", fontSize: 16, fontWeight: "700" },
+  btnGhost: { paddingVertical: 12 },
+  btnGhostText: { color: "rgba(255,255,255,0.85)", fontSize: 14, fontWeight: "600" },
+});
