@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { BRAND_COLOR } from "@/lib/config";
 import { useAuth } from "@/lib/auth-context";
+import { clearUserOfflineData, loadOutbox } from "@/lib/offline-store";
 import { checkForUpdate, currentVersion, installUpdate } from "@/lib/updates";
 
 export default function ProfileScreen() {
@@ -9,6 +10,18 @@ export default function ProfileScreen() {
   const [updateMsg, setUpdateMsg] = useState<string>(`Version ${currentVersion}`);
   const [updateUrl, setUpdateUrl] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [cacheMsg, setCacheMsg] = useState<string>("Cached commute, alerts & manifest live on this device.");
+
+  const refreshPending = useCallback(async () => {
+    if (!user?.id) return;
+    const queued = await loadOutbox(user.id);
+    setPendingCount(queued.length);
+  }, [user?.id]);
+
+  useEffect(() => {
+    void refreshPending();
+  }, [refreshPending]);
 
   const onCheckUpdate = async () => {
     setChecking(true);
@@ -22,14 +35,61 @@ export default function ProfileScreen() {
     setChecking(false);
   };
 
+  const onClearCache = async () => {
+    if (!user?.id) return;
+    const doClear = async () => {
+      await clearUserOfflineData(user.id);
+      setPendingCount(0);
+      setCacheMsg("Offline cache cleared.");
+    };
+    if (pendingCount > 0) {
+      Alert.alert(
+        "Unsynced attendance marks",
+        `${pendingCount} attendance mark${pendingCount === 1 ? "" : "s"} have not synced yet. Clear them anyway?`,
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Clear", style: "destructive", onPress: () => void doClear() },
+        ]
+      );
+      return;
+    }
+    await doClear();
+  };
+
+  const onSignOutPress = async () => {
+    if (pendingCount > 0) {
+      Alert.alert(
+        "Unsynced attendance marks",
+        `${pendingCount} attendance mark${pendingCount === 1 ? "" : "s"} are still waiting to sync. Signing out clears this device's offline cache.`,
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Sign out", style: "destructive", onPress: () => void signOut() },
+        ]
+      );
+      return;
+    }
+    await signOut();
+  };
+
   return (
-    <View style={styles.root}>
+    <ScrollView contentContainerStyle={styles.root}>
       <View style={styles.card}>
         <Text style={styles.name}>{user?.fullName || "User"}</Text>
         <Text style={styles.email}>{user?.email}</Text>
         <View style={styles.roleBadge}>
           <Text style={styles.roleText}>{(user?.role || "student").replace(/_/g, " ")}</Text>
         </View>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>Offline storage</Text>
+        <Text style={styles.muted}>{cacheMsg}</Text>
+        {pendingCount > 0 ? (
+          <Text style={styles.warn}>{pendingCount} attendance mark{pendingCount === 1 ? "" : "s"} waiting to sync.</Text>
+        ) : null}
+        <Pressable onPress={() => void onClearCache()} style={styles.secondaryBtn}>
+          <Text style={styles.secondaryText}>Clear offline cache</Text>
+        </Pressable>
       </View>
 
       <View style={styles.card}>
@@ -56,15 +116,15 @@ export default function ProfileScreen() {
         )}
       </View>
 
-      <Pressable onPress={() => void signOut()} style={styles.signOutBtn}>
+      <Pressable onPress={() => void onSignOutPress()} style={styles.signOutBtn}>
         <Text style={styles.signOutText}>Sign out</Text>
       </Pressable>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, padding: 16, gap: 12 },
+  root: { padding: 16, gap: 12, paddingBottom: 28 },
   card: {
     backgroundColor: "#ffffff",
     borderRadius: 16,
@@ -86,6 +146,7 @@ const styles = StyleSheet.create({
   roleText: { color: BRAND_COLOR, fontWeight: "700", fontSize: 12, textTransform: "capitalize" },
   sectionTitle: { fontSize: 15, fontWeight: "700", color: "#111827" },
   muted: { fontSize: 13, color: "#6b7280" },
+  warn: { fontSize: 12, color: "#92400e", fontWeight: "600" },
   secondaryBtn: {
     borderWidth: 1,
     borderColor: "#d1d5db",

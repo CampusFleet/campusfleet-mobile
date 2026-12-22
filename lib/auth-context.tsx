@@ -7,6 +7,7 @@ import {
   type StoredSession,
 } from "./auth";
 import { registerDeviceForPush } from "./push";
+import { clearAllOfflineData } from "./offline-store";
 
 interface AuthContextValue {
   user: MobileUser | null;
@@ -58,6 +59,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     await logoutMobileSession();
+    await clearAllOfflineData();
     setUser(null);
     setPushStatus("Signed out");
   }, []);

@@ -113,13 +113,16 @@ export async function refreshMobileSession(): Promise<StoredSession | null> {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ refreshToken, deviceLabel: deviceLabel() }),
       });
-      if (!res.ok) {
+      // Only clear stored credentials when the server explicitly rejects the token.
+      // Offline/5xx errors must preserve the session so cached commute/duty screens stay readable.
+      if (res.status === 401 || res.status === 403) {
         await clearStoredSession();
         return null;
       }
+      if (!res.ok) return null;
       const data = await res.json().catch(() => ({}));
       if (!data.success || !data.accessToken || !data.refreshToken) {
-        await clearStoredSession();
+        if (data.error) await clearStoredSession();
         return null;
       }
       const next: StoredSession = {
@@ -129,6 +132,8 @@ export async function refreshMobileSession(): Promise<StoredSession | null> {
       };
       await saveStoredSession(next);
       return next;
+    } catch {
+      return null;
     } finally {
       inFlightRefresh = null;
     }

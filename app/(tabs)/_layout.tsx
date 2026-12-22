@@ -1,8 +1,13 @@
 import { SymbolView } from "expo-symbols";
 import { Tabs } from "expo-router";
+import { useAuth } from "@/lib/auth-context";
 import { BRAND_COLOR } from "@/lib/config";
+import { isCrewOrManageRole } from "@/lib/format";
 
 export default function TabLayout() {
+  const { user } = useAuth();
+  const isCrew = isCrewOrManageRole(user?.role);
+
   return (
     <Tabs
       screenOptions={{
@@ -13,7 +18,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "My Commute",
+          title: isCrew ? "Duty" : "My Commute",
           tabBarIcon: ({ color }) => (
             <SymbolView
               name={{ ios: "bus.fill", android: "directions_bus", web: "directions_bus" }}

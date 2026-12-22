@@ -1,57 +1,89 @@
 import { useCallback, useEffect, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { OfflineBanner } from "@/components/OfflineBanner";
 import { apiFetch } from "@/lib/auth";
+import { useAuth } from "@/lib/auth-context";
 import { BRAND_COLOR } from "@/lib/config";
-
-interface NotificationItem {
-  id: string;
-  title: string;
-  message: string;
-  isRead?: boolean;
-  createdAt?: string;
-}
+import { readCache, writeCache } from "@/lib/offline-store";
+import { isLikelyOfflineError } from "@/lib/sync";
+import type { NotificationItem } from "@/lib/types";
 
 export default function NotificationsScreen() {
+  const { user } = useAuth();
   const [items, setItems] = useState<NotificationItem[]>([]);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [offline, setOffline] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  const hydrate = useCallback(async () => {
+    if (!user?.id) return;
+    const cached = await readCache<NotificationItem[]>(user.id, "notifications");
+    if (cached) {
+      setItems(cached.data);
+      setSavedAt(cached.savedAt);
+    }
+  }, [user?.id]);
+
   const load = useCallback(async () => {
+    if (!user?.id) return;
     setLoading(true);
     try {
       const res = await apiFetch("/api/notifications?audience=all");
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        setItems(Array.isArray(data.notifications) ? data.notifications : Array.isArray(data.items) ? data.items : []);
+        const list = Array.isArray(data.notifications)
+          ? data.notifications
+          : Array.isArray(data.items)
+            ? data.items
+            : [];
+        setItems(list);
+        setOffline(false);
+        const ts = await writeCache(user.id, "notifications", list);
+        setSavedAt(ts);
       }
+    } catch (err) {
+      if (isLikelyOfflineError(err)) setOffline(true);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user?.id]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void hydrate().then(() => load());
+  }, [hydrate, load]);
 
   const markAll = async () => {
-    await apiFetch("/api/notifications", {
+    if (!user?.id) return;
+    const res = await apiFetch("/api/notifications", {
       method: "PATCH",
       body: JSON.stringify({ all: true, audience: "all" }),
-    });
-    setItems((prev) => prev.map((x) => ({ ...x, isRead: true })));
+    }).catch(() => null);
+    if (!res?.ok) {
+      setOffline(true);
+      return;
+    }
+    const next = items.map((x) => ({ ...x, isRead: true }));
+    setItems(next);
+    await writeCache(user.id, "notifications", next);
   };
 
   return (
     <View style={styles.root}>
-      {items.some((x) => !x.isRead) ? (
+      <View style={styles.bannerPad}>
+        <OfflineBanner offline={offline} savedAt={savedAt} onSync={() => void load()} syncing={loading} />
+      </View>
+
+      {items.some((x) => !x.isRead) && !offline ? (
         <Pressable onPress={() => void markAll()} style={styles.markAllBtn}>
           <Text style={styles.markAllText}>Mark all read</Text>
         </Pressable>
       ) : null}
+
       <FlatList
         data={items}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={BRAND_COLOR} />}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={BRAND_COLOR} />}
         ListEmptyComponent={
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>No alerts yet</Text>
@@ -76,6 +108,7 @@ export default function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  bannerPad: { paddingHorizontal: 16, paddingTop: 12 },
   markAllBtn: { alignSelf: "flex-end", paddingHorizontal: 16, paddingVertical: 10 },
   markAllText: { color: BRAND_COLOR, fontWeight: "700", fontSize: 13 },
   list: { padding: 16, gap: 10 },
