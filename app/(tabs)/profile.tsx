@@ -147,6 +147,22 @@ export default function ProfileScreen() {
               <Text style={styles.secondaryText}>My commute</Text>
             </Pressable>
           </>
+        ) : user?.role === "developer" ? (
+          <Pressable onPress={() => router.push("/developer-errors")} style={styles.secondaryBtn}>
+            <Text style={styles.secondaryText}>Error inbox</Text>
+          </Pressable>
+        ) : user?.role === "transport_manager" || user?.role === "transport_admin" || user?.role === "admin" ? (
+          <>
+            <Pressable onPress={() => router.push("/manager-security")} style={styles.secondaryBtn}>
+              <Text style={styles.secondaryText}>Security alerts</Text>
+            </Pressable>
+            <Pressable onPress={() => router.push("/manager-fleet")} style={styles.secondaryBtn}>
+              <Text style={styles.secondaryText}>Live fleet</Text>
+            </Pressable>
+            <Pressable onPress={() => router.push("/manager-payments")} style={styles.secondaryBtn}>
+              <Text style={styles.secondaryText}>Pending fee submissions</Text>
+            </Pressable>
+          </>
         ) : null}
       </View>
 

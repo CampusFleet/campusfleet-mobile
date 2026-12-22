@@ -72,6 +72,10 @@ function RootLayoutNav() {
         <Stack.Screen name="teacher-gate-passes" options={{ title: "Gate passes" }} />
         <Stack.Screen name="teacher-schedule" options={{ title: "Class schedule" }} />
         <Stack.Screen name="teacher-commute" options={{ title: "My commute" }} />
+        <Stack.Screen name="manager-security" options={{ title: "Security alerts" }} />
+        <Stack.Screen name="manager-fleet" options={{ title: "Live fleet" }} />
+        <Stack.Screen name="manager-payments" options={{ title: "Fee submissions" }} />
+        <Stack.Screen name="developer-errors" options={{ title: "Error inbox" }} />
         <Stack.Screen name="modal" options={{ presentation: "modal", title: "About" }} />
       </Stack>
     </ThemeProvider>

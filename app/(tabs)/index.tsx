@@ -15,6 +15,7 @@ import { InterCampusRsvpCard } from "@/components/InterCampusRsvpCard";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { RollCallCard } from "@/components/RollCallCard";
 import { TeacherHomeView } from "@/components/TeacherHomeView";
+import DeveloperErrorsScreen from "@/app/developer-errors";
 import { apiFetch } from "@/lib/auth";
 import { useAuth } from "@/lib/auth-context";
 import { BRAND_COLOR } from "@/lib/config";
@@ -32,6 +33,24 @@ export default function HomeScreen() {
   }
   if (isTeacherRole(user.role)) {
     return <TeacherHomeView userId={user.id} />;
+  }
+  if (user.role === "developer") {
+    return <DeveloperErrorsScreen />;
+  }
+  if (user.role === "super_admin" || user.role === "transport_engineer") {
+    return (
+      <ScrollView contentContainerStyle={styles.container}>
+        <View style={styles.card}>
+          <Text style={styles.kicker}>{user.role.replace(/_/g, " ").toUpperCase()}</Text>
+          <Text style={styles.heading}>Welcome, {user.fullName}</Text>
+          <Text style={styles.muted}>
+            {user.role === "super_admin"
+              ? "Heavy multi-campus setup, corridor editing, and inter-campus trip scheduling run on CampusFleet Desktop. Use Alerts and Chat here for instant updates."
+              : "Hardware calibration, ESP32/RFID provisioning, and camera channel settings run on CampusFleet Desktop. Use Alerts and Chat here for instant updates."}
+          </Text>
+        </View>
+      </ScrollView>
+    );
   }
   return <StudentHomeView userId={user.id} />;
 }

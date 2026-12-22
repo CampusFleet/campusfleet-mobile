@@ -45,6 +45,10 @@ export function CrewDutyView({ user }: { user: MobileUser }) {
     user.role === "transport_manager" ||
     user.role === "transport_admin" ||
     user.role === "admin";
+  const isManager =
+    user.role === "transport_manager" ||
+    user.role === "transport_admin" ||
+    user.role === "admin";
 
   const [duty, setDuty] = useState<CrewDutyResponse | null>(null);
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
@@ -386,6 +390,20 @@ export function CrewDutyView({ user }: { user: MobileUser }) {
       {notice ? (
         <View style={styles.noticeBox}>
           <Text style={styles.noticeText}>{notice}</Text>
+        </View>
+      ) : null}
+
+      {isManager ? (
+        <View style={styles.toolRow}>
+          <Pressable onPress={() => router.push("/manager-security")} style={styles.toolBtn}>
+            <Text style={styles.toolText}>Security alerts</Text>
+          </Pressable>
+          <Pressable onPress={() => router.push("/manager-fleet")} style={styles.toolBtn}>
+            <Text style={styles.toolText}>Live fleet</Text>
+          </Pressable>
+          <Pressable onPress={() => router.push("/manager-payments")} style={styles.toolBtn}>
+            <Text style={styles.toolText}>Fee inbox</Text>
+          </Pressable>
         </View>
       ) : null}
 

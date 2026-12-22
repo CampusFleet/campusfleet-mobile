@@ -28,20 +28,29 @@ export default function TabLayout() {
   const { user } = useAuth();
   const isCrew = isCrewOrManageRole(user?.role);
   const isTeacher = isTeacherRole(user?.role);
-  const hideStudentTabs = isCrew || isTeacher;
+  const isStudent = user?.role === "student";
+  const hideStudentTabs = !isStudent;
 
   return (
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: BRAND_COLOR,
         headerTitleStyle: { fontWeight: "700" },
-        headerRight: () => (hideStudentTabs ? null : <HeaderAlertsButton />),
+        headerRight: () => (isStudent ? <HeaderAlertsButton /> : null),
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          title: isCrew ? "Duty" : isTeacher ? "Classes" : "My Commute",
+          title: isCrew
+            ? "Duty"
+            : isTeacher
+              ? "Classes"
+              : user?.role === "developer"
+                ? "Errors"
+                : user?.role === "student"
+                  ? "My Commute"
+                  : "Home",
           tabBarIcon: ({ color }) => (
             <SymbolView
               name={{ ios: "bus.fill", android: "directions_bus", web: "directions_bus" }}
