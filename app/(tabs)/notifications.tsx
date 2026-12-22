@@ -6,10 +6,12 @@ import { useAuth } from "@/lib/auth-context";
 import { BRAND_COLOR } from "@/lib/config";
 import { readCache, writeCache } from "@/lib/offline-store";
 import { isLikelyOfflineError } from "@/lib/sync";
+import { useResponsiveLayout } from "@/lib/layout";
 import type { NotificationItem } from "@/lib/types";
 
 export default function NotificationsScreen() {
   const { user } = useAuth();
+  const { contentMaxWidth } = useResponsiveLayout();
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
@@ -68,7 +70,7 @@ export default function NotificationsScreen() {
   };
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null]}>
       <View style={styles.bannerPad}>
         <OfflineBanner offline={offline} savedAt={savedAt} onSync={() => void load()} syncing={loading} />
       </View>

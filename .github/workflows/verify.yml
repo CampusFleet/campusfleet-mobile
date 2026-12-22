@@ -27,8 +27,10 @@ jobs:
           cache: npm
       - run: npm ci || npm install
       - run: npx tsc --noEmit
-      - name: Bundle the app for Android
-        run: npx expo export --platform android --output-dir /tmp/export
+      - name: Bundle the app for Android & iOS
+        run: |
+          npx expo export --platform android --output-dir /tmp/export-android
+          npx expo export --platform ios --output-dir /tmp/export-ios
       - name: Did native code or config change?
         id: changes
         run: |

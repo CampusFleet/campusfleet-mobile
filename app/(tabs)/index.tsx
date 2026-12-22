@@ -17,6 +17,7 @@ import { API_BASE_URL, BRAND_COLOR } from "@/lib/config";
 import { describeBoardingMethods, isCrewOrManageRole } from "@/lib/format";
 import { readCache, writeCache } from "@/lib/offline-store";
 import { isLikelyOfflineError } from "@/lib/sync";
+import { useResponsiveLayout } from "@/lib/layout";
 import type { BoardingSettings, PublicRide } from "@/lib/types";
 
 export default function HomeScreen() {
@@ -29,6 +30,7 @@ export default function HomeScreen() {
 }
 
 function StudentHomeView({ userId }: { userId: string }) {
+  const { isTablet, contentMaxWidth } = useResponsiveLayout();
   const [ride, setRide] = useState<PublicRide | null>(null);
   const [settings, setSettings] = useState<BoardingSettings | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -97,7 +99,10 @@ function StudentHomeView({ userId }: { userId: string }) {
 
   return (
     <ScrollView
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[
+        styles.container,
+        contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null,
+      ]}
       refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={BRAND_COLOR} />}
     >
       <OfflineBanner offline={offline} savedAt={savedAt} onSync={() => void load()} syncing={loading} />
@@ -122,8 +127,8 @@ function StudentHomeView({ userId }: { userId: string }) {
       {loading && !ride ? (
         <ActivityIndicator size="large" color={BRAND_COLOR} style={{ marginTop: 40 }} />
       ) : ride?.hasRide ? (
-        <>
-          <View style={styles.card}>
+        <View style={[styles.responsiveGrid, isTablet && styles.responsiveGridWide]}>
+          <View style={[styles.card, isTablet && styles.primaryPane]}>
             <Text style={styles.kicker}>
               {[ride.shiftName, ride.tripDate].filter(Boolean).join(" · ") || "Next ride"}
             </Text>
@@ -176,38 +181,42 @@ function StudentHomeView({ userId }: { userId: string }) {
             </Pressable>
           </View>
 
-          {boardingMethods.length > 0 ? (
-            <View style={styles.card}>
-              <Text style={styles.sectionTitle}>How to board</Text>
-              {boardingMethods.map((m) => (
-                <Text key={m} style={styles.muted}>
-                  • {m}
-                </Text>
-              ))}
-            </View>
-          ) : null}
+          {(boardingMethods.length > 0 || ride.stops.length > 0) ? (
+            <View style={[styles.sideStack, isTablet && styles.sidePane]}>
+              {boardingMethods.length > 0 ? (
+                <View style={styles.card}>
+                  <Text style={styles.sectionTitle}>How to board</Text>
+                  {boardingMethods.map((m) => (
+                    <Text key={m} style={styles.muted}>
+                      • {m}
+                    </Text>
+                  ))}
+                </View>
+              ) : null}
 
-          {ride.stops.length > 0 ? (
-            <View style={styles.card}>
-              <Text style={styles.sectionTitle}>Stops on your route</Text>
-              <View style={styles.stopList}>
-                {ride.stops.map((stop, idx) => {
-                  const isMine = stop.id === ride.myStopId;
-                  return (
-                    <View key={stop.id} style={[styles.routeStopRow, isMine && styles.routeStopMine]}>
-                      <Text style={styles.stopIdx}>{stop.order ?? idx + 1}</Text>
-                      <Text style={[styles.routeStopName, isMine && styles.routeStopNameMine, stop.skipped && styles.stopSkipped]}>
-                        {stop.name}
-                        {isMine ? " (You)" : ""}
-                      </Text>
-                      <Text style={styles.stopTime}>{stop.plannedTime || "—"}</Text>
-                    </View>
-                  );
-                })}
-              </View>
+              {ride.stops.length > 0 ? (
+                <View style={styles.card}>
+                  <Text style={styles.sectionTitle}>Stops on your route</Text>
+                  <View style={styles.stopList}>
+                    {ride.stops.map((stop, idx) => {
+                      const isMine = stop.id === ride.myStopId;
+                      return (
+                        <View key={stop.id} style={[styles.routeStopRow, isMine && styles.routeStopMine]}>
+                          <Text style={styles.stopIdx}>{stop.order ?? idx + 1}</Text>
+                          <Text style={[styles.routeStopName, isMine && styles.routeStopNameMine, stop.skipped && styles.stopSkipped]}>
+                            {stop.name}
+                            {isMine ? " (You)" : ""}
+                          </Text>
+                          <Text style={styles.stopTime}>{stop.plannedTime || "—"}</Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : null}
             </View>
           ) : null}
-        </>
+        </View>
       ) : (
         <View style={styles.card}>
           <Text style={styles.heading}>No ride scheduled right now</Text>
@@ -222,6 +231,11 @@ function StudentHomeView({ userId }: { userId: string }) {
 
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 12, paddingBottom: 28 },
+  responsiveGrid: { gap: 12 },
+  responsiveGridWide: { flexDirection: "row", alignItems: "flex-start" },
+  primaryPane: { flex: 1 },
+  sideStack: { gap: 12 },
+  sidePane: { flex: 1 },
   card: {
     backgroundColor: "#ffffff",
     borderRadius: 18,

@@ -17,9 +17,11 @@ import { API_BASE_URL, BRAND_COLOR } from "@/lib/config";
 import { canMarkAttendanceRole, makeClientEventId } from "@/lib/format";
 import { enqueueAttendance, loadOutbox, readCache, writeCache } from "@/lib/offline-store";
 import { flushAttendanceOutbox, isLikelyOfflineError } from "@/lib/sync";
+import { useResponsiveLayout } from "@/lib/layout";
 import type { CrewDutyResponse, DutyPassenger, PendingAttendanceEvent } from "@/lib/types";
 
 export function CrewDutyView({ user }: { user: MobileUser }) {
+  const { isTablet, contentMaxWidth } = useResponsiveLayout();
   const canMark = canMarkAttendanceRole(user.role);
   const [duty, setDuty] = useState<CrewDutyResponse | null>(null);
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
@@ -203,7 +205,10 @@ export function CrewDutyView({ user }: { user: MobileUser }) {
 
   return (
     <ScrollView
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[
+        styles.container,
+        contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null,
+      ]}
       refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void flushAndRefresh()} tintColor={BRAND_COLOR} />}
     >
       <OfflineBanner
@@ -264,25 +269,29 @@ export function CrewDutyView({ user }: { user: MobileUser }) {
             </Text>
           </View>
 
-          {trip.route?.stops?.length ? (
-            <View style={styles.card}>
-              <Text style={styles.sectionTitle}>Route stops ({trip.route.stops.length})</Text>
-              <View style={styles.stopList}>
-                {trip.route.stops.map((s) => (
-                  <View key={s.stopId} style={styles.stopRow}>
-                    <Text style={styles.stopOrder}>{s.order}</Text>
-                    <Text style={[styles.stopName, s.skipped && styles.stopSkipped]}>{s.name}</Text>
-                    {typeof s.riders === "number" ? (
-                      <Text style={styles.stopCount}>{s.riders} riders</Text>
-                    ) : null}
+          <View style={[styles.tabletGrid, isTablet && styles.tabletGridWide]}>
+            <View style={[styles.tabletCol, isTablet && styles.tabletLeft]}>
+              {trip.route?.stops?.length ? (
+                <View style={styles.card}>
+                  <Text style={styles.sectionTitle}>Route stops ({trip.route.stops.length})</Text>
+                  <View style={styles.stopList}>
+                    {trip.route.stops.map((s) => (
+                      <View key={s.stopId} style={styles.stopRow}>
+                        <Text style={styles.stopOrder}>{s.order}</Text>
+                        <Text style={[styles.stopName, s.skipped && styles.stopSkipped]}>{s.name}</Text>
+                        {typeof s.riders === "number" ? (
+                          <Text style={styles.stopCount}>{s.riders} riders</Text>
+                        ) : null}
+                      </View>
+                    ))}
                   </View>
-                ))}
-              </View>
+                </View>
+              ) : null}
             </View>
-          ) : null}
 
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Manifest ({filteredManifest.length})</Text>
+            <View style={[styles.tabletCol, isTablet && styles.tabletRight]}>
+              <View style={styles.card}>
+                <Text style={styles.sectionTitle}>Manifest ({filteredManifest.length})</Text>
             <TextInput
               value={query}
               onChangeText={setQuery}
@@ -354,6 +363,8 @@ export function CrewDutyView({ user }: { user: MobileUser }) {
                 })}
               </View>
             )}
+              </View>
+            </View>
           </View>
         </>
       ) : (
@@ -385,6 +396,11 @@ export function CrewDutyView({ user }: { user: MobileUser }) {
 
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 12, paddingBottom: 28 },
+  tabletGrid: { gap: 12 },
+  tabletGridWide: { flexDirection: "row", alignItems: "flex-start" },
+  tabletCol: { gap: 12 },
+  tabletLeft: { flex: 0.9 },
+  tabletRight: { flex: 1.3 },
   card: {
     backgroundColor: "#ffffff",
     borderRadius: 16,

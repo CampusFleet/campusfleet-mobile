@@ -3,12 +3,13 @@
     "name": "CampusFleet",
     "slug": "campusfleet-mobile",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "campusfleet",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
+      "requireFullScreen": false,
       "bundleIdentifier": "app.campusfleet.mobile",
       "config": {
         "usesNonExemptEncryption": false

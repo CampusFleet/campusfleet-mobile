@@ -13,10 +13,12 @@ import { useRouter } from "expo-router";
 import { BRAND_COLOR } from "@/lib/config";
 import { sendEmailOtp, verifyEmailOtp } from "@/lib/auth";
 import { useAuth } from "@/lib/auth-context";
+import { useResponsiveLayout } from "@/lib/layout";
 
 export default function LoginScreen() {
   const router = useRouter();
   const { applySession } = useAuth();
+  const { isTablet } = useResponsiveLayout();
   const [step, setStep] = useState<"email" | "otp">("email");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
@@ -64,7 +66,7 @@ export default function LoginScreen() {
       style={styles.root}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <View style={styles.card}>
+      <View style={[styles.card, isTablet && styles.cardTablet]}>
         <View style={styles.badge}>
           <Text style={styles.badgeText}>CampusFleet</Text>
         </View>
@@ -147,6 +149,12 @@ const styles = StyleSheet.create({
     gap: 14,
     borderWidth: 1,
     borderColor: "#e9d5ff",
+    width: "100%",
+    maxWidth: 460,
+    alignSelf: "center",
+  },
+  cardTablet: {
+    padding: 32,
   },
   badge: {
     alignSelf: "flex-start",

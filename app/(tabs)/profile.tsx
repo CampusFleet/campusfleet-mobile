@@ -3,10 +3,12 @@ import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "
 import { BRAND_COLOR } from "@/lib/config";
 import { useAuth } from "@/lib/auth-context";
 import { clearUserOfflineData, loadOutbox } from "@/lib/offline-store";
+import { useResponsiveLayout } from "@/lib/layout";
 import { checkForUpdate, currentVersion, installUpdate } from "@/lib/updates";
 
 export default function ProfileScreen() {
   const { user, pushStatus, refreshPush, signOut } = useAuth();
+  const { contentMaxWidth } = useResponsiveLayout();
   const [updateMsg, setUpdateMsg] = useState<string>(`Version ${currentVersion}`);
   const [updateUrl, setUpdateUrl] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -72,7 +74,12 @@ export default function ProfileScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.root}>
+    <ScrollView
+      contentContainerStyle={[
+        styles.root,
+        contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null,
+      ]}
+    >
       <View style={styles.card}>
         <Text style={styles.name}>{user?.fullName || "User"}</Text>
         <Text style={styles.email}>{user?.email}</Text>
