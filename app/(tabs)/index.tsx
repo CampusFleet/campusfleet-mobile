@@ -14,10 +14,11 @@ import { CrewDutyView } from "@/components/CrewDutyView";
 import { InterCampusRsvpCard } from "@/components/InterCampusRsvpCard";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { RollCallCard } from "@/components/RollCallCard";
+import { TeacherHomeView } from "@/components/TeacherHomeView";
 import { apiFetch } from "@/lib/auth";
 import { useAuth } from "@/lib/auth-context";
 import { BRAND_COLOR } from "@/lib/config";
-import { describeBoardingMethods, isCrewOrManageRole } from "@/lib/format";
+import { describeBoardingMethods, isCrewOrManageRole, isTeacherRole } from "@/lib/format";
 import { readCache, writeCache } from "@/lib/offline-store";
 import { isLikelyOfflineError } from "@/lib/sync";
 import { useResponsiveLayout } from "@/lib/layout";
@@ -28,6 +29,9 @@ export default function HomeScreen() {
   if (!user) return null;
   if (isCrewOrManageRole(user.role)) {
     return <CrewDutyView user={user} />;
+  }
+  if (isTeacherRole(user.role)) {
+    return <TeacherHomeView userId={user.id} />;
   }
   return <StudentHomeView userId={user.id} />;
 }

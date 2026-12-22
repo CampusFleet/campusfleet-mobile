@@ -69,6 +69,9 @@ function RootLayoutNav() {
         <Stack.Screen name="crew-scanner" options={{ title: "Scan boarding pass" }} />
         <Stack.Screen name="crew-seats" options={{ title: "Seat map" }} />
         <Stack.Screen name="crew-halts" options={{ title: "Halts & SOS" }} />
+        <Stack.Screen name="teacher-gate-passes" options={{ title: "Gate passes" }} />
+        <Stack.Screen name="teacher-schedule" options={{ title: "Class schedule" }} />
+        <Stack.Screen name="teacher-commute" options={{ title: "My commute" }} />
         <Stack.Screen name="modal" options={{ presentation: "modal", title: "About" }} />
       </Stack>
     </ThemeProvider>

@@ -40,6 +40,10 @@ export function isCrewOrManageRole(role?: string | null): boolean {
   );
 }
 
+export function isTeacherRole(role?: string | null): boolean {
+  return role === "teacher" || role === "faculty";
+}
+
 export function canMarkAttendanceRole(role?: string | null): boolean {
   return (
     role === "conductor" ||

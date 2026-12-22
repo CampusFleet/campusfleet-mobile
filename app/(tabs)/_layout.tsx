@@ -3,7 +3,7 @@ import { SymbolView } from "expo-symbols";
 import { Tabs, useRouter } from "expo-router";
 import { useAuth } from "@/lib/auth-context";
 import { BRAND_COLOR } from "@/lib/config";
-import { isCrewOrManageRole } from "@/lib/format";
+import { isCrewOrManageRole, isTeacherRole } from "@/lib/format";
 
 function HeaderAlertsButton() {
   const router = useRouter();
@@ -27,19 +27,21 @@ function HeaderAlertsButton() {
 export default function TabLayout() {
   const { user } = useAuth();
   const isCrew = isCrewOrManageRole(user?.role);
+  const isTeacher = isTeacherRole(user?.role);
+  const hideStudentTabs = isCrew || isTeacher;
 
   return (
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: BRAND_COLOR,
         headerTitleStyle: { fontWeight: "700" },
-        headerRight: () => (isCrew ? null : <HeaderAlertsButton />),
+        headerRight: () => (hideStudentTabs ? null : <HeaderAlertsButton />),
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          title: isCrew ? "Duty" : "My Commute",
+          title: isCrew ? "Duty" : isTeacher ? "Classes" : "My Commute",
           tabBarIcon: ({ color }) => (
             <SymbolView
               name={{ ios: "bus.fill", android: "directions_bus", web: "directions_bus" }}
@@ -53,7 +55,7 @@ export default function TabLayout() {
         name="pass"
         options={{
           title: "Pass",
-          href: isCrew ? null : undefined,
+          href: hideStudentTabs ? null : undefined,
           tabBarIcon: ({ color }) => (
             <SymbolView
               name={{ ios: "qrcode", android: "qr_code_2", web: "qr_code_2" }}
@@ -67,7 +69,7 @@ export default function TabLayout() {
         name="radar"
         options={{
           title: "Radar",
-          href: isCrew ? null : undefined,
+          href: hideStudentTabs ? null : undefined,
           tabBarIcon: ({ color }) => (
             <SymbolView
               name={{ ios: "location.fill", android: "my_location", web: "my_location" }}
@@ -94,7 +96,7 @@ export default function TabLayout() {
         name="notifications"
         options={{
           title: "Alerts",
-          href: isCrew ? undefined : null,
+          href: hideStudentTabs ? undefined : null,
           tabBarIcon: ({ color }) => (
             <SymbolView
               name={{ ios: "bell.fill", android: "notifications", web: "notifications" }}

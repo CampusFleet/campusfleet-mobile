@@ -135,6 +135,18 @@ export default function ProfileScreen() {
               <Text style={styles.secondaryText}>Leave early request</Text>
             </Pressable>
           </>
+        ) : user?.role === "teacher" || user?.role === "faculty" ? (
+          <>
+            <Pressable onPress={() => router.push("/teacher-gate-passes")} style={styles.secondaryBtn}>
+              <Text style={styles.secondaryText}>Gate passes</Text>
+            </Pressable>
+            <Pressable onPress={() => router.push("/teacher-schedule")} style={styles.secondaryBtn}>
+              <Text style={styles.secondaryText}>Class schedule</Text>
+            </Pressable>
+            <Pressable onPress={() => router.push("/teacher-commute")} style={styles.secondaryBtn}>
+              <Text style={styles.secondaryText}>My commute</Text>
+            </Pressable>
+          </>
         ) : null}
       </View>
 
