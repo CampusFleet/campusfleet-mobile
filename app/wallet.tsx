@@ -1,18 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, Alert as NativeAlert, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
+import * as WebBrowser from "expo-web-browser";
+import { CreditCard, PlusCircle } from "lucide-react-native";
+import { Alert, Badge, Button, Card, Field, Input, SectionTitle } from "@/components/ui";
+import { TYPE } from "@/constants/theme";
 import { apiFetch } from "@/lib/auth";
-import { BRAND_COLOR } from "@/lib/config";
+import { formatRupees, to12h } from "@/lib/format";
 import { useResponsiveLayout } from "@/lib/layout";
+import { useTheme } from "@/lib/theme-context";
 import type { WalletResponse } from "@/lib/types";
 
 interface PlanState {
@@ -25,14 +21,15 @@ interface PlanState {
   walletEnabled?: boolean;
 }
 
-const inr = (paise: number) => `₹${(paise / 100).toFixed(2)}`;
-
 export default function WalletScreen() {
+  const { colors } = useTheme();
   const { contentMaxWidth } = useResponsiveLayout();
   const [plan, setPlan] = useState<PlanState | null>(null);
   const [walletData, setWalletData] = useState<WalletResponse | null>(null);
+  const [topupAmount, setTopupAmount] = useState("500");
   const [loading, setLoading] = useState(false);
   const [busyMode, setBusyMode] = useState(false);
+  const [payBusy, setPayBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -60,8 +57,44 @@ export default function WalletScreen() {
     void load();
   }, [load]);
 
+  const startRazorpayLink = async (
+    purpose: "PASS" | "PASS_TOPUP" | "RIDE_PAYMENT" | "WALLET_TOPUP",
+    extra?: { amountRupees?: number }
+  ) => {
+    setPayBusy(purpose);
+    setError(null);
+    setNotice(null);
+    try {
+      const callbackPath = purpose === "WALLET_TOPUP" ? "/portal/wallet" : purpose === "RIDE_PAYMENT" ? "/portal" : "/portal/plan";
+      const res = await apiFetch("/api/payments/razorpay/create-link", {
+        method: "POST",
+        body: JSON.stringify({ purpose, callbackPath, ...(extra || {}) }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success || !data.short_url) {
+        throw new Error(data.error || "Could not open Razorpay checkout.");
+      }
+      await WebBrowser.openBrowserAsync(String(data.short_url));
+      setNotice("Checking your payment status…");
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not start payment.");
+    } finally {
+      setPayBusy(null);
+    }
+  };
+
+  const handleTopup = () => {
+    const rupees = Math.round(Number(topupAmount.replace(/[^\d]/g, "")));
+    if (!Number.isInteger(rupees) || rupees < 50 || rupees > 5000) {
+      setError("Enter a whole amount from ₹50 to ₹5,000.");
+      return;
+    }
+    void startRazorpayLink("WALLET_TOPUP", { amountRupees: rupees });
+  };
+
   const switchPlan = (mode: "SUBSCRIPTION" | "PER_TRIP") => {
-    Alert.alert(
+    NativeAlert.alert(
       "Switch payment plan?",
       mode === "PER_TRIP"
         ? "Switch to paying per trip from your CampusFleet wallet?"
@@ -96,6 +129,7 @@ export default function WalletScreen() {
   };
 
   const w = walletData?.wallet;
+  const passDue = walletData?.pass?.payNowPaise ?? walletData?.pass?.feeDuePaise ?? 0;
 
   return (
     <ScrollView
@@ -103,26 +137,22 @@ export default function WalletScreen() {
         styles.container,
         contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null,
       ]}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={BRAND_COLOR} />}
+      refreshControl={
+        <RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={colors.primary} />
+      }
     >
-      {error ? (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      ) : null}
-      {notice ? (
-        <View style={styles.noticeBox}>
-          <Text style={styles.noticeText}>{notice}</Text>
-        </View>
-      ) : null}
+      {error ? <Alert tone="danger">{error}</Alert> : null}
+      {notice ? <Alert tone="info">{notice}</Alert> : null}
 
       {loading && !walletData && !plan ? (
-        <ActivityIndicator size="large" color={BRAND_COLOR} style={{ marginTop: 40 }} />
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
       ) : (
         <>
-          <View style={styles.card}>
-            <Text style={styles.kicker}>PASS &amp; ACCESS</Text>
-            <Text style={styles.title}>
+          <Card>
+            <Badge tone={plan?.passActive ? "green" : plan?.hasAccess ? "brand" : "neutral"}>
+              Pass &amp; access
+            </Badge>
+            <Text style={[TYPE.pageTitle, { fontSize: 20, color: colors.foreground }]}>
               {plan?.passActive
                 ? "Semester pass active"
                 : plan?.mode === "PER_TRIP"
@@ -132,81 +162,138 @@ export default function WalletScreen() {
                     : "Not activated yet"}
             </Text>
             {walletData?.pass ? (
-              <Text style={styles.muted}>
-                Pass due: {inr(walletData.pass.feeDuePaise)} · From wallet: {inr(walletData.pass.fromWalletPaise)} · Pay now: {inr(walletData.pass.payNowPaise)}
+              <Text style={[TYPE.body, { fontSize: 13, color: colors.mutedForeground, fontVariant: ["tabular-nums"] }]}>
+                Pass due: {formatRupees(walletData.pass.feeDuePaise)} · From wallet: {formatRupees(walletData.pass.fromWalletPaise)} · Pay now: {formatRupees(walletData.pass.payNowPaise)}
               </Text>
             ) : null}
+
+            {!plan?.passActive && plan?.passEnabled && passDue > 0 ? (
+              <Button
+                variant="primary"
+                size="lg"
+                block
+                loading={payBusy === "PASS" || payBusy === "PASS_TOPUP"}
+                icon={<CreditCard size={18} color={colors.primaryForeground} />}
+                label={`Pay ${formatRupees(passDue)} with Razorpay`}
+                onPress={() =>
+                  void startRazorpayLink(
+                    (walletData?.pass?.fromWalletPaise ?? 0) > 0 ? "PASS_TOPUP" : "PASS"
+                  )
+                }
+              />
+            ) : null}
+
             {plan?.passEnabled && plan?.perTripEnabled ? (
               <View style={styles.row}>
-                <Pressable
+                <Button
+                  variant={plan.mode === "SUBSCRIPTION" ? "primary" : "secondary"}
                   disabled={busyMode || plan.mode === "SUBSCRIPTION"}
+                  label="Semester pass"
                   onPress={() => switchPlan("SUBSCRIPTION")}
-                  style={[styles.planBtn, plan.mode === "SUBSCRIPTION" && styles.planBtnActive]}
-                >
-                  <Text style={[styles.planText, plan.mode === "SUBSCRIPTION" && styles.planTextActive]}>
-                    Semester pass
-                  </Text>
-                </Pressable>
-                <Pressable
+                  style={{ flex: 1 }}
+                />
+                <Button
+                  variant={plan.mode === "PER_TRIP" ? "primary" : "secondary"}
                   disabled={busyMode || plan.mode === "PER_TRIP"}
+                  label="Pay per trip"
                   onPress={() => switchPlan("PER_TRIP")}
-                  style={[styles.planBtn, plan.mode === "PER_TRIP" && styles.planBtnActive]}
-                >
-                  <Text style={[styles.planText, plan.mode === "PER_TRIP" && styles.planTextActive]}>
-                    Pay per trip
-                  </Text>
-                </Pressable>
+                  style={{ flex: 1 }}
+                />
               </View>
             ) : null}
-          </View>
-
-          {w ? (
-            <View style={styles.card}>
-              <Text style={styles.kicker}>WALLET BALANCE</Text>
-              <Text style={styles.balance}>{inr(w.walletBalancePaise)}</Text>
-              {w.duesPaise > 0 ? (
-                <Text style={styles.dues}>Unpaid dues: {inr(w.duesPaise)}</Text>
-              ) : null}
-              {!w.ready ? (
-                <Text style={styles.muted}>Wallet is not enabled on your campus yet.</Text>
-              ) : null}
-            </View>
-          ) : null}
+          </Card>
 
           {walletData?.pendingRide ? (
-            <View style={styles.pendingCard}>
-              <Text style={styles.pendingTitle}>Payment pending for upcoming ride</Text>
-              <Text style={styles.muted}>
+            <Card style={{ borderColor: colors.warningBorder }}>
+              <Alert tone="warning" title="Payment pending for upcoming ride">
                 {[
                   walletData.pendingRide.shiftName,
-                  walletData.pendingRide.departureTime,
-                  walletData.pendingRide.farePaise != null ? inr(walletData.pendingRide.farePaise) : null,
+                  to12h(walletData.pendingRide.departureTime),
+                  walletData.pendingRide.farePaise != null ? formatRupees(walletData.pendingRide.farePaise) : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
-              </Text>
-            </View>
+              </Alert>
+              <Button
+                variant="primary"
+                size="lg"
+                block
+                loading={payBusy === "RIDE_PAYMENT"}
+                icon={<CreditCard size={18} color={colors.primaryForeground} />}
+                label="Pay for upcoming ride"
+                onPress={() => void startRazorpayLink("RIDE_PAYMENT")}
+              />
+            </Card>
           ) : null}
 
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Recent wallet history</Text>
+          {w ? (
+            <Card>
+              <Badge tone="brand">Wallet balance</Badge>
+              <Text style={[TYPE.stat, { fontSize: 32, lineHeight: 38, color: colors.foreground }]}>
+                {formatRupees(w.walletBalancePaise)}
+              </Text>
+              {w.duesPaise > 0 ? (
+                <Text style={[TYPE.labelStrong, { color: colors.danger, fontVariant: ["tabular-nums"] }]}>
+                  Unpaid dues: {formatRupees(w.duesPaise)}
+                </Text>
+              ) : null}
+              {w.ready && plan?.perTripEnabled ? (
+                <View style={{ gap: 8, marginTop: 4 }}>
+                  <Field label="Add money (₹50 – ₹5,000)">
+                    <Input
+                      value={topupAmount}
+                      onChangeText={(v) => setTopupAmount(v.replace(/[^\d]/g, ""))}
+                      keyboardType="number-pad"
+                      placeholder="500"
+                    />
+                  </Field>
+                  <Button
+                    variant="secondary"
+                    loading={payBusy === "WALLET_TOPUP"}
+                    icon={<PlusCircle size={17} color={colors.primary} />}
+                    label="Add money via Razorpay"
+                    onPress={handleTopup}
+                  />
+                </View>
+              ) : !w.ready ? (
+                <Text style={[TYPE.body, { fontSize: 13, color: colors.mutedForeground }]}>
+                  Wallet is not enabled on your campus yet.
+                </Text>
+              ) : null}
+            </Card>
+          ) : null}
+
+          <Card>
+            <SectionTitle>Recent wallet history</SectionTitle>
             {!w?.ledger?.length ? (
-              <Text style={styles.muted}>No wallet transactions yet.</Text>
+              <Text style={[TYPE.body, { color: colors.mutedForeground }]}>No wallet transactions yet.</Text>
             ) : (
               w.ledger.slice(0, 25).map((item) => (
-                <View key={item.id} style={styles.ledgerRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.ledgerKind}>{item.kind.replace(/_/g, " ")}</Text>
-                    {item.note ? <Text style={styles.muted}>{item.note}</Text> : null}
+                <View key={item.id} style={[styles.ledgerRow, { borderTopColor: colors.border }]}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={[TYPE.bodyStrong, { color: colors.foreground, textTransform: "capitalize" }]}>
+                      {item.kind.replace(/_/g, " ").toLowerCase()}
+                    </Text>
+                    {item.note ? (
+                      <Text style={[TYPE.label, { color: colors.mutedForeground }]}>{item.note}</Text>
+                    ) : null}
                   </View>
-                  <Text style={[styles.ledgerAmt, item.amountPaise >= 0 ? styles.credit : styles.debit]}>
+                  <Text
+                    style={[
+                      TYPE.bodyStrong,
+                      {
+                        color: item.amountPaise >= 0 ? colors.success : colors.danger,
+                        fontVariant: ["tabular-nums"],
+                      },
+                    ]}
+                  >
                     {item.amountPaise >= 0 ? "+" : ""}
-                    {inr(item.amountPaise)}
+                    {formatRupees(item.amountPaise)}
                   </Text>
                 </View>
               ))
             )}
-          </View>
+          </Card>
         </>
       )}
     </ScrollView>
@@ -214,58 +301,14 @@ export default function WalletScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 12, paddingBottom: 28 },
-  card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 16,
-    padding: 16,
-    gap: 8,
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-  },
-  kicker: { fontSize: 11, fontWeight: "800", color: BRAND_COLOR, letterSpacing: 0.5 },
-  title: { fontSize: 19, fontWeight: "800", color: "#111827" },
-  balance: { fontSize: 32, fontWeight: "900", color: "#111827" },
-  dues: { fontSize: 13, fontWeight: "700", color: "#b91c1c" },
-  sectionTitle: { fontSize: 15, fontWeight: "800", color: "#111827" },
-  muted: { fontSize: 13, color: "#6b7280", lineHeight: 18 },
+  container: { padding: 16, gap: 12, paddingBottom: 32 },
   row: { flexDirection: "row", gap: 8, marginTop: 4 },
-  planBtn: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 10,
-    paddingVertical: 10,
-    alignItems: "center",
-    backgroundColor: "#f9fafb",
-  },
-  planBtnActive: { borderColor: BRAND_COLOR, backgroundColor: BRAND_COLOR },
-  planText: { fontSize: 13, fontWeight: "700", color: "#374151" },
-  planTextActive: { color: "#ffffff" },
-  pendingCard: {
-    backgroundColor: "#fffbeb",
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: "#fcd34d",
-    gap: 3,
-  },
-  pendingTitle: { fontSize: 14, fontWeight: "700", color: "#92400e" },
   ledgerRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderTopWidth: 1,
-    borderTopColor: "#f3f4f6",
   },
-  ledgerKind: { fontSize: 13, fontWeight: "700", color: "#111827", textTransform: "capitalize" },
-  ledgerAmt: { fontSize: 14, fontWeight: "800" },
-  credit: { color: "#059669" },
-  debit: { color: "#b91c1c" },
-  errorBox: { backgroundColor: "#fef2f2", padding: 12, borderRadius: 12, borderWidth: 1, borderColor: "#fecaca" },
-  errorText: { color: "#b91c1c", fontSize: 13 },
-  noticeBox: { backgroundColor: "#ecfdf5", padding: 12, borderRadius: 12, borderWidth: 1, borderColor: "#6ee7b7" },
-  noticeText: { color: "#065f46", fontSize: 13, fontWeight: "600" },
 });

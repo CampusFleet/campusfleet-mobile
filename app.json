@@ -73,7 +73,8 @@
             "./assets/sounds/cf_alarm.wav"
           ]
         }
-      ]
+      ],
+      "@maplibre/maplibre-react-native"
     ],
     "experiments": {
       "typedRoutes": true

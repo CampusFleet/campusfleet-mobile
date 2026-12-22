@@ -6,6 +6,8 @@
 export interface RideStop {
   id: string;
   name: string;
+  latitude?: number;
+  longitude?: number;
   order?: number;
   plannedTime: string | null;
   estimatedTime?: boolean;
@@ -18,24 +20,41 @@ export interface PublicInterCampusNotice {
   destinationCampusName: string | null;
   returnDate?: string | null;
   returnDepartureTime?: string | null;
+  pausedScopes?: Array<"FULL_DAY" | "HOME_TO_CAMPUS" | "CAMPUS_TO_HOME">;
+}
+
+export interface PublicPendingRide {
+  shiftName: string | null;
+  date: string;
+  departureTime: string | null;
+  farePaise: number;
+  shortPaise: number;
+  cutoffAt: string;
 }
 
 export interface PublicRide {
   hasRide: boolean;
+  busId?: number | null;
   busNumber: string | null;
   busModel: string | null;
   registrationNo: string | null;
+  capacity?: number | null;
   shiftName: string | null;
   tripDate: string | null;
   departureTime: string | null;
   arrivalTime: string | null;
+  direction?: string | null;
   routeName: string | null;
+  routeColor?: string | null;
   myStopId: string | null;
   myStopLandmark?: string | null;
+  home?: { latitude: number; longitude: number } | null;
+  campus?: { name: string | null; latitude: number; longitude: number } | null;
   stops: RideStop[];
   conductor: { name: string | null; phone: string | null } | null;
   reservationStatus?: string | null;
   cancelledReturnNote?: string | null;
+  paymentPending?: PublicPendingRide | null;
   interCampusNotice?: PublicInterCampusNotice | null;
 }
 
@@ -55,6 +74,7 @@ export interface NotificationItem {
   id: string;
   title: string;
   message: string;
+  type?: string;
   isRead?: boolean;
   createdAt?: string;
 }
@@ -63,6 +83,8 @@ export interface DutyStop {
   stopId: string;
   order: number;
   name: string;
+  latitude?: number;
+  longitude?: number;
   arrivalOffsetMinutes: number;
   riders?: number | null;
   skipped?: boolean;
@@ -136,12 +158,22 @@ export interface DutyPassenger {
   phone: string | null;
 }
 
+export interface PastStopAlert {
+  studentId: string;
+  fullName: string;
+  expectedStopName: string;
+  currentStopName: string;
+}
+
 export interface CrewDutyResponse {
   me: { name: string; role: string; staffId: string | null };
   trips: DutyTrip[];
   trip: DutyTrip | null;
   manifest: DutyPassenger[];
   pendingHaltRequests: number;
+  haltRequests?: DutyHalt[];
+  busLocation?: { latitude: number; longitude: number; ageSeconds: number } | null;
+  pastStopAlerts?: PastStopAlert[];
 }
 
 export interface PendingAttendanceEvent {

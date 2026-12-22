@@ -1,26 +1,40 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
+  Alert as NativeAlert,
   AppState,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import * as Location from "expo-location";
 import { useRouter } from "expo-router";
+import {
+  Armchair,
+  BusFront,
+  ChevronLeft,
+  ChevronRight,
+  MapPin,
+  Navigation,
+  PhoneCall,
+  QrCode,
+  ReceiptIndianRupee,
+  ShieldAlert,
+  Siren,
+} from "lucide-react-native";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import { Alert, Badge, Button, Card, EmptyState, Input, SectionTitle } from "@/components/ui";
+import { RADII, TYPE } from "@/constants/theme";
 import { apiFetch, type MobileUser } from "@/lib/auth";
-import { BRAND_COLOR } from "@/lib/config";
 import { canMarkAttendanceRole, makeClientEventId } from "@/lib/format";
 import { useResponsiveLayout } from "@/lib/layout";
 import { enqueueAttendance, loadOutbox, readCache, writeCache } from "@/lib/offline-store";
 import { flushAttendanceOutbox, isLikelyOfflineError } from "@/lib/sync";
+import { useTheme } from "@/lib/theme-context";
 import type { CrewDutyResponse, DutyPassenger, PendingAttendanceEvent } from "@/lib/types";
 
 interface RollCallTally {
@@ -38,6 +52,7 @@ interface RollCallTally {
 
 export function CrewDutyView({ user }: { user: MobileUser }) {
   const router = useRouter();
+  const { colors } = useTheme();
   const { isTablet, contentMaxWidth } = useResponsiveLayout();
   const canMark = canMarkAttendanceRole(user.role);
   const canDrive =
@@ -77,9 +92,7 @@ export function CrewDutyView({ user }: { user: MobileUser }) {
     setGpsStatus(null);
   }, []);
 
-  useEffect(() => {
-    return () => stopGps();
-  }, [stopGps]);
+  useEffect(() => () => stopGps(), [stopGps]);
 
   const hydrate = useCallback(async () => {
     const [cached, queued] = await Promise.all([
@@ -113,11 +126,8 @@ export function CrewDutyView({ user }: { user: MobileUser }) {
         setSyncing(true);
         const syncRes = await flushAttendanceOutbox(user.id);
         setOutbox(syncRes.remaining);
-        if (syncRes.conflicts.length > 0) {
-          setNotice(syncRes.conflicts.join(" · "));
-        } else if (syncRes.synced > 0) {
-          setNotice(`Synced ${syncRes.synced} queued mark${syncRes.synced === 1 ? "" : "s"}.`);
-        }
+        if (syncRes.conflicts.length > 0) setNotice(syncRes.conflicts.join(" · "));
+        else if (syncRes.synced > 0) setNotice(`Synced ${syncRes.synced} queued mark${syncRes.synced === 1 ? "" : "s"}.`);
         setSyncing(false);
 
         const qs = targetTripId ? `?tripId=${encodeURIComponent(targetTripId)}` : "";
@@ -131,6 +141,9 @@ export function CrewDutyView({ user }: { user: MobileUser }) {
           trip: data.trip ?? null,
           manifest: Array.isArray(data.manifest) ? data.manifest : [],
           pendingHaltRequests: Number(data.pendingHaltRequests ?? 0),
+          haltRequests: Array.isArray(data.haltRequests) ? data.haltRequests : [],
+          busLocation: data.busLocation ?? null,
+          pastStopAlerts: Array.isArray(data.pastStopAlerts) ? data.pastStopAlerts : [],
         };
         setDuty(payload);
         setOffline(false);
@@ -181,11 +194,7 @@ export function CrewDutyView({ user }: { user: MobileUser }) {
     setGpsStatus("Starting live GPS…");
     try {
       gpsSubRef.current = await Location.watchPositionAsync(
-        {
-          accuracy: Location.Accuracy.High,
-          timeInterval: 5000,
-          distanceInterval: 10,
-        },
+        { accuracy: Location.Accuracy.High, timeInterval: 5000, distanceInterval: 10 },
         (pos) => {
           const now = Date.now();
           if (now - lastPingMsRef.current < 4500) return;
@@ -259,7 +268,7 @@ export function CrewDutyView({ user }: { user: MobileUser }) {
       }
     };
     if (action === "END") {
-      Alert.alert("End this trip?", "Mark this bus run completed now?", [
+      NativeAlert.alert("End this trip?", "Mark this bus run completed now?", [
         { text: "Cancel", style: "cancel" },
         { text: "End trip", style: "destructive", onPress: () => void run() },
       ]);
@@ -371,7 +380,9 @@ export function CrewDutyView({ user }: { user: MobileUser }) {
         styles.container,
         contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null,
       ]}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void flushAndRefresh()} tintColor={BRAND_COLOR} />}
+      refreshControl={
+        <RefreshControl refreshing={loading} onRefresh={() => void flushAndRefresh()} tintColor={colors.primary} />
+      }
     >
       <OfflineBanner
         offline={offline}
@@ -381,29 +392,40 @@ export function CrewDutyView({ user }: { user: MobileUser }) {
         onSync={() => void flushAndRefresh()}
       />
 
-      {error ? (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      ) : null}
+      {error ? <Alert tone="danger">{error}</Alert> : null}
+      {notice ? <Alert tone="success">{notice}</Alert> : null}
 
-      {notice ? (
-        <View style={styles.noticeBox}>
-          <Text style={styles.noticeText}>{notice}</Text>
-        </View>
+      {duty?.pastStopAlerts?.length ? (
+        <Alert tone="warning" title="Rider past drop-off stop">
+          {duty.pastStopAlerts
+            .map((a) => `${a.fullName} (expected ${a.expectedStopName})`)
+            .join(", ")}
+        </Alert>
       ) : null}
 
       {isManager ? (
         <View style={styles.toolRow}>
-          <Pressable onPress={() => router.push("/manager-security")} style={styles.toolBtn}>
-            <Text style={styles.toolText}>Security alerts</Text>
-          </Pressable>
-          <Pressable onPress={() => router.push("/manager-fleet")} style={styles.toolBtn}>
-            <Text style={styles.toolText}>Live fleet</Text>
-          </Pressable>
-          <Pressable onPress={() => router.push("/manager-payments")} style={styles.toolBtn}>
-            <Text style={styles.toolText}>Fee inbox</Text>
-          </Pressable>
+          <Button
+            variant="secondary"
+            label="Security"
+            icon={<ShieldAlert size={16} color={colors.primary} />}
+            onPress={() => router.push("/manager-security")}
+            style={styles.toolFlex}
+          />
+          <Button
+            variant="secondary"
+            label="Live fleet"
+            icon={<MapPin size={16} color={colors.primary} />}
+            onPress={() => router.push("/manager-fleet")}
+            style={styles.toolFlex}
+          />
+          <Button
+            variant="secondary"
+            label="Fee inbox"
+            icon={<ReceiptIndianRupee size={16} color={colors.primary} />}
+            onPress={() => router.push("/manager-payments")}
+            style={styles.toolFlex}
+          />
         </View>
       ) : null}
 
@@ -418,9 +440,20 @@ export function CrewDutyView({ user }: { user: MobileUser }) {
                   setSelectedTripId(item.id);
                   void flushAndRefresh(item.id);
                 }}
-                style={[styles.chip, active && styles.chipActive]}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: active ? colors.primary : colors.card,
+                    borderColor: active ? colors.primary : colors.border,
+                  },
+                ]}
               >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                <Text
+                  style={[
+                    TYPE.labelStrong,
+                    { color: active ? colors.primaryForeground : colors.foreground },
+                  ]}
+                >
                   Bus {item.bus.busNumber} · {item.shift?.name || item.status}
                 </Text>
               </Pressable>
@@ -430,155 +463,209 @@ export function CrewDutyView({ user }: { user: MobileUser }) {
       ) : null}
 
       {loading && !duty ? (
-        <ActivityIndicator size="large" color={BRAND_COLOR} style={{ marginTop: 40 }} />
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
       ) : trip ? (
         <>
-          <View style={styles.card}>
-            <Text style={styles.kicker}>
-              {[trip.shift?.name, trip.status].filter(Boolean).join(" · ")}
-            </Text>
-            <Text style={styles.busTitle}>Bus {trip.bus.busNumber}</Text>
-            <Text style={styles.routeText}>{trip.route?.name || "Route not set"}</Text>
-            <Text style={styles.muted}>
-              {trip.bus.registrationNo} · {boardedCount}/{duty?.manifest.length ?? 0} boarded
-              {!canMark ? " · Read-only manifest" : ""}
-            </Text>
+          <Card>
+            <View style={styles.badgeRow}>
+              <Badge tone={trip.status === "IN_PROGRESS" ? "green" : "brand"} dot={trip.status === "IN_PROGRESS"}>
+                {[trip.shift?.name, trip.status.replace(/_/g, " ")].filter(Boolean).join(" · ")}
+              </Badge>
+              {duty?.busLocation ? <Badge tone="green" dot>GPS live</Badge> : null}
+            </View>
+
+            <View>
+              <Text style={[TYPE.busHero, { color: colors.foreground }]}>Bus {trip.bus.busNumber}</Text>
+              <Text style={[TYPE.bodyStrong, { color: colors.mutedForeground }]}>
+                {trip.route?.name || "Route not set"}
+              </Text>
+              <Text style={[TYPE.label, { color: colors.mutedForeground, marginTop: 2 }]}>
+                {trip.bus.registrationNo} · {boardedCount}/{duty?.manifest.length ?? 0} boarded
+                {!canMark ? " · Read-only manifest" : ""}
+              </Text>
+            </View>
 
             <View style={styles.toolRow}>
-              <Pressable
+              <Button
+                variant="primary"
+                label="Live map"
+                icon={<MapPin size={16} color={colors.primaryForeground} />}
+                onPress={() => router.push({ pathname: "/crew-map", params: { tripId: trip.id } })}
+                style={styles.toolFlex}
+              />
+              <Button
+                variant="secondary"
+                label="Scan pass"
+                icon={<QrCode size={16} color={colors.primary} />}
                 onPress={() =>
                   router.push({
                     pathname: "/crew-scanner",
                     params: { tripId: trip.id, busId: String(trip.bus.id), busNumber: String(trip.bus.busNumber) },
                   })
                 }
-                style={styles.toolBtn}
-              >
-                <Text style={styles.toolText}>Scan pass</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => router.push({ pathname: "/crew-seats", params: { tripId: trip.id } })}
-                style={styles.toolBtn}
-              >
-                <Text style={styles.toolText}>Seat map</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => router.push({ pathname: "/crew-halts", params: { tripId: trip.id } })}
-                style={[styles.toolBtn, styles.sosToolBtn]}
-              >
-                <Text style={styles.sosToolText}>
-                  Halts{duty?.pendingHaltRequests ? ` (${duty.pendingHaltRequests})` : ""} &amp; SOS
-                </Text>
-              </Pressable>
+                style={styles.toolFlex}
+              />
             </View>
-          </View>
+            <View style={styles.toolRow}>
+              <Button
+                variant="secondary"
+                label="Seat map"
+                icon={<Armchair size={16} color={colors.primary} />}
+                onPress={() => router.push({ pathname: "/crew-seats", params: { tripId: trip.id } })}
+                style={styles.toolFlex}
+              />
+              <Button
+                variant="danger"
+                label={`Halts${duty?.pendingHaltRequests ? ` (${duty.pendingHaltRequests})` : ""} & SOS`}
+                icon={<Siren size={16} color={colors.danger} />}
+                onPress={() => router.push({ pathname: "/crew-halts", params: { tripId: trip.id } })}
+                style={styles.toolFlex}
+              />
+            </View>
+          </Card>
 
           {canDrive ? (
-            <View style={styles.card}>
-              <Text style={styles.sectionTitle}>Trip &amp; GPS controls</Text>
+            <Card>
+              <SectionTitle>Trip &amp; GPS controls</SectionTitle>
               <View style={styles.toolRow}>
                 {trip.status === "SCHEDULED" || trip.status === "DELAYED" ? (
-                  <Pressable disabled={actionBusy} onPress={() => void tripAction("START")} style={styles.primaryBtn}>
-                    <Text style={styles.primaryText}>Start trip</Text>
-                  </Pressable>
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    block
+                    disabled={actionBusy}
+                    label="Start trip"
+                    onPress={() => void tripAction("START")}
+                  />
                 ) : trip.status === "IN_PROGRESS" ? (
                   <>
-                    <Pressable
+                    <Button
+                      variant="secondary"
+                      size="lg"
                       disabled={actionBusy || stopIdx <= 0}
+                      label="Prev"
+                      icon={<ChevronLeft size={18} color={colors.foreground} />}
                       onPress={() => void tripAction("SET_STOP", Math.max(0, stopIdx - 1))}
-                      style={styles.toolBtn}
-                    >
-                      <Text style={styles.toolText}>Prev stop</Text>
-                    </Pressable>
-                    <Pressable
+                      style={{ flex: 1 }}
+                    />
+                    <Button
+                      variant="primary"
+                      size="lg"
                       disabled={actionBusy || stopIdx >= Math.max(0, stops.length - 1)}
+                      label="Next stop"
+                      icon={<ChevronRight size={18} color={colors.primaryForeground} />}
                       onPress={() => void tripAction("SET_STOP", stopIdx + 1)}
-                      style={styles.toolBtn}
-                    >
-                      <Text style={styles.toolText}>Next stop</Text>
-                    </Pressable>
-                    <Pressable disabled={actionBusy} onPress={() => void tripAction("END")} style={styles.endBtn}>
-                      <Text style={styles.endText}>End</Text>
-                    </Pressable>
+                      style={{ flex: 1.2 }}
+                    />
+                    <Button
+                      variant="danger"
+                      size="lg"
+                      disabled={actionBusy}
+                      label="End"
+                      onPress={() => void tripAction("END")}
+                    />
                   </>
                 ) : (
-                  <Text style={styles.muted}>Trip status: {trip.status}</Text>
+                  <Text style={[TYPE.body, { color: colors.mutedForeground }]}>
+                    Trip status: {trip.status}
+                  </Text>
                 )}
               </View>
 
-              <Pressable
+              <Button
+                variant={gpsActive ? "success" : "secondary"}
+                size="lg"
+                block
+                icon={<Navigation size={18} color={gpsActive ? "#ffffff" : colors.primary} />}
+                label={gpsActive ? "Stop live GPS broadcast" : "Start live GPS broadcast"}
                 onPress={() => void toggleGps()}
-                style={[styles.gpsBtn, gpsActive && styles.gpsActiveBtn]}
-              >
-                <Text style={[styles.gpsText, gpsActive && styles.gpsActiveText]}>
-                  {gpsActive ? "Stop live GPS broadcast" : "Start live GPS broadcast"}
-                </Text>
-              </Pressable>
-              {gpsStatus ? <Text style={styles.muted}>{gpsStatus}</Text> : null}
-            </View>
+              />
+              {gpsStatus ? <Text style={[TYPE.label, { color: colors.mutedForeground }]}>{gpsStatus}</Text> : null}
+            </Card>
           ) : null}
 
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>
-              Roll call{tally?.status ? ` · ${tally.status}` : ""}
-            </Text>
+          <Card>
+            <View style={styles.badgeRow}>
+              <PhoneCall size={16} color={colors.primary} />
+              <SectionTitle>Roll call{tally?.status ? ` · ${tally.status}` : ""}</SectionTitle>
+            </View>
             {tally?.counts ? (
-              <Text style={styles.muted}>
+              <Text style={[TYPE.body, { fontSize: 13, color: colors.mutedForeground, fontVariant: ["tabular-nums"] }]}>
                 In bus: {tally.counts.IN_BUS ?? 0} · Coming: {tally.counts.COMING ?? 0} · Not coming:{" "}
                 {tally.counts.NOT_COMING ?? 0} · No reply: {tally.counts.NO_REPLY ?? 0}
               </Text>
             ) : (
-              <Text style={styles.muted}>Ring riders before departure to confirm who is boarding.</Text>
+              <Text style={[TYPE.body, { fontSize: 13, color: colors.mutedForeground }]}>
+                Ring riders before departure to confirm who is boarding.
+              </Text>
             )}
             <View style={styles.toolRow}>
-              <Pressable disabled={actionBusy} onPress={() => void rollCallAction("start")} style={styles.primaryBtn}>
-                <Text style={styles.primaryText}>Start</Text>
-              </Pressable>
-              <Pressable disabled={actionBusy} onPress={() => void rollCallAction("remind")} style={styles.toolBtn}>
-                <Text style={styles.toolText}>Remind</Text>
-              </Pressable>
-              <Pressable disabled={actionBusy} onPress={() => void rollCallAction("close")} style={styles.toolBtn}>
-                <Text style={styles.toolText}>Close</Text>
-              </Pressable>
+              <Button variant="primary" disabled={actionBusy} label="Start" onPress={() => void rollCallAction("start")} style={styles.toolFlex} />
+              <Button variant="secondary" disabled={actionBusy} label="Remind" onPress={() => void rollCallAction("remind")} style={styles.toolFlex} />
+              <Button variant="secondary" disabled={actionBusy} label="Close" onPress={() => void rollCallAction("close")} style={styles.toolFlex} />
             </View>
-          </View>
+          </Card>
 
           <View style={[styles.tabletGrid, isTablet && styles.tabletGridWide]}>
-            <View style={[styles.tabletCol, isTablet && styles.tabletLeft]}>
-              {stops.length ? (
-                <View style={styles.card}>
-                  <Text style={styles.sectionTitle}>Route stops ({stops.length})</Text>
+            {stops.length ? (
+              <View style={isTablet ? styles.tabletLeft : undefined}>
+                <Card>
+                  <SectionTitle>Route stops ({stops.length})</SectionTitle>
                   <View style={styles.stopList}>
-                    {stops.map((s, idx) => (
-                      <View key={s.stopId} style={[styles.stopRow, idx === stopIdx && trip.status === "IN_PROGRESS" && styles.stopRowCurrent]}>
-                        <Text style={styles.stopOrder}>{s.order}</Text>
-                        <Text style={[styles.stopName, s.skipped && styles.stopSkipped]}>
-                          {s.name}
-                          {idx === stopIdx && trip.status === "IN_PROGRESS" ? " (Now)" : ""}
-                        </Text>
-                        {typeof s.riders === "number" ? (
-                          <Text style={styles.stopCount}>{s.riders} riders</Text>
-                        ) : null}
-                      </View>
-                    ))}
+                    {stops.map((s, idx) => {
+                      const current = idx === stopIdx && trip.status === "IN_PROGRESS";
+                      return (
+                        <View
+                          key={s.stopId}
+                          style={[
+                            styles.stopRow,
+                            current && { backgroundColor: colors.brandSoft },
+                          ]}
+                        >
+                          <View style={[styles.stopOrder, { backgroundColor: current ? colors.primary : colors.subtle }]}>
+                            <Text style={[TYPE.labelStrong, { color: current ? colors.primaryForeground : colors.mutedForeground }]}>
+                              {s.order}
+                            </Text>
+                          </View>
+                          <Text
+                            style={[
+                              TYPE.body,
+                              {
+                                flex: 1,
+                                color: s.skipped ? colors.mutedForeground : colors.foreground,
+                                fontWeight: current ? "600" : "400",
+                                textDecorationLine: s.skipped ? "line-through" : "none",
+                              },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {s.name}
+                            {current ? " (Now)" : ""}
+                          </Text>
+                          {typeof s.riders === "number" ? (
+                            <Text style={[TYPE.labelStrong, { color: colors.mutedForeground, fontVariant: ["tabular-nums"] }]}>
+                              {s.riders}
+                            </Text>
+                          ) : null}
+                        </View>
+                      );
+                    })}
                   </View>
-                </View>
-              ) : null}
-            </View>
+                </Card>
+              </View>
+            ) : null}
 
-            <View style={[styles.tabletCol, isTablet && styles.tabletRight]}>
-              <View style={styles.card}>
-                <Text style={styles.sectionTitle}>Manifest ({filteredManifest.length})</Text>
-                <TextInput
+            <View style={isTablet ? styles.tabletRight : undefined}>
+              <Card>
+                <SectionTitle>Manifest ({filteredManifest.length})</SectionTitle>
+                <Input
                   value={query}
                   onChangeText={setQuery}
                   placeholder="Search rider, stop, or seat…"
-                  placeholderTextColor="#9ca3af"
-                  style={styles.search}
                 />
 
                 {filteredManifest.length === 0 ? (
-                  <Text style={styles.muted}>No riders match right now.</Text>
+                  <Text style={[TYPE.body, { color: colors.mutedForeground }]}>No riders match right now.</Text>
                 ) : (
                   <View style={styles.riderList}>
                     {filteredManifest.map((rider) => {
@@ -586,51 +673,47 @@ export function CrewDutyView({ user }: { user: MobileUser }) {
                       const isBoarded = st.status === "BOARDED";
                       const isAbsent = st.status === "ABSENT";
                       return (
-                        <View key={rider.reservationId} style={styles.riderCard}>
+                        <View
+                          key={rider.reservationId}
+                          style={[
+                            styles.riderCard,
+                            { backgroundColor: colors.subtle, borderColor: colors.border },
+                          ]}
+                        >
                           <View style={styles.riderTop}>
-                            <View style={{ flex: 1 }}>
-                              <Text style={styles.riderName}>
+                            <View style={{ flex: 1, minWidth: 0 }}>
+                              <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>
                                 {rider.fullName}
                                 {rider.kind === "TEACHER" ? " · Staff" : ""}
                               </Text>
-                              <Text style={styles.riderMeta}>
+                              <Text style={[TYPE.label, { color: colors.mutedForeground, marginTop: 2 }]}>
                                 {[rider.boardingStopName, rider.seat ? `Seat ${rider.seat}` : null]
                                   .filter(Boolean)
                                   .join(" · ")}
                               </Text>
                             </View>
                             <View style={styles.badges}>
-                              {st.queued ? <Text style={styles.queuedBadge}>Pending sync</Text> : null}
-                              <Text
-                                style={[
-                                  styles.statusBadge,
-                                  isBoarded && styles.statusBoarded,
-                                  isAbsent && styles.statusAbsent,
-                                ]}
-                              >
+                              {st.queued ? <Badge tone="amber">Pending sync</Badge> : null}
+                              <Badge tone={isBoarded ? "green" : isAbsent ? "red" : "neutral"}>
                                 {st.status}
-                              </Text>
+                              </Badge>
                             </View>
                           </View>
 
                           {canMark ? (
-                            <View style={styles.actions}>
-                              <Pressable
+                            <View style={styles.toolRow}>
+                              <Button
+                                variant={isBoarded ? "success" : "secondary"}
+                                label="Boarded"
                                 onPress={() => void markRider(rider, "BOARDED")}
-                                style={[styles.actionBtn, isBoarded && styles.boardedBtnActive]}
-                              >
-                                <Text style={[styles.actionText, isBoarded && styles.actionTextActive]}>
-                                  Boarded
-                                </Text>
-                              </Pressable>
-                              <Pressable
+                                style={{ flex: 1 }}
+                              />
+                              <Button
+                                variant={isAbsent ? "danger" : "secondary"}
+                                label="Absent"
                                 onPress={() => void markRider(rider, "ABSENT")}
-                                style={[styles.actionBtn, isAbsent && styles.absentBtnActive]}
-                              >
-                                <Text style={[styles.actionText, isAbsent && styles.actionTextActive]}>
-                                  Absent
-                                </Text>
-                              </Pressable>
+                                style={{ flex: 1 }}
+                              />
                             </View>
                           ) : null}
                         </View>
@@ -638,172 +721,56 @@ export function CrewDutyView({ user }: { user: MobileUser }) {
                     })}
                   </View>
                 )}
-              </View>
+              </Card>
             </View>
           </View>
         </>
       ) : (
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>No trip assigned today</Text>
-          <Text style={styles.muted}>
-            Pull down to refresh when your dispatch schedule is published.
-          </Text>
-        </View>
+        <Card>
+          <EmptyState
+            icon={<BusFront size={26} color={colors.mutedForeground} />}
+            title="No trip assigned today"
+            description="Pull down to refresh when your dispatch schedule is published."
+          />
+        </Card>
       )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 12, paddingBottom: 28 },
+  container: { padding: 16, gap: 12, paddingBottom: 32 },
   tabletGrid: { gap: 12 },
   tabletGridWide: { flexDirection: "row", alignItems: "flex-start" },
-  tabletCol: { gap: 12 },
   tabletLeft: { flex: 0.9 },
   tabletRight: { flex: 1.3 },
-  card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 16,
-    padding: 16,
-    gap: 10,
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-  },
-  kicker: { fontSize: 12, fontWeight: "700", color: BRAND_COLOR, letterSpacing: 0.3 },
-  busTitle: { fontSize: 28, fontWeight: "900", color: "#111827" },
-  routeText: { fontSize: 15, fontWeight: "600", color: "#374151" },
-  sectionTitle: { fontSize: 15, fontWeight: "800", color: "#111827" },
-  muted: { fontSize: 13, color: "#6b7280", lineHeight: 18 },
+  badgeRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
   toolRow: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
-  toolBtn: {
-    flex: 1,
-    minWidth: 90,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#ddd6fe",
-    backgroundColor: "#faf5ff",
-    paddingVertical: 10,
-    alignItems: "center",
-  },
-  toolText: { fontSize: 13, fontWeight: "700", color: BRAND_COLOR },
-  sosToolBtn: { borderColor: "#fecaca", backgroundColor: "#fef2f2" },
-  sosToolText: { fontSize: 13, fontWeight: "700", color: "#b91c1c" },
-  primaryBtn: {
-    flex: 1,
-    minWidth: 90,
-    borderRadius: 10,
-    backgroundColor: BRAND_COLOR,
-    paddingVertical: 10,
-    alignItems: "center",
-  },
-  primaryText: { fontSize: 13, fontWeight: "700", color: "#ffffff" },
-  endBtn: {
-    borderRadius: 10,
-    backgroundColor: "#dc2626",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    alignItems: "center",
-  },
-  endText: { fontSize: 13, fontWeight: "700", color: "#ffffff" },
-  gpsBtn: {
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    backgroundColor: "#f9fafb",
-    paddingVertical: 11,
-    alignItems: "center",
-  },
-  gpsActiveBtn: { borderColor: "#059669", backgroundColor: "#ecfdf5" },
-  gpsText: { fontSize: 13, fontWeight: "700", color: "#374151" },
-  gpsActiveText: { color: "#065f46" },
+  toolFlex: { flex: 1, minWidth: 100 },
   tripChips: { gap: 8, paddingVertical: 2 },
   chip: {
-    backgroundColor: "#ffffff",
-    borderColor: "#d1d5db",
     borderWidth: 1,
-    borderRadius: 999,
+    borderRadius: RADII.pill,
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    minHeight: 40,
+    justifyContent: "center",
   },
-  chipActive: { backgroundColor: BRAND_COLOR, borderColor: BRAND_COLOR },
-  chipText: { fontSize: 13, fontWeight: "600", color: "#374151" },
-  chipTextActive: { color: "#ffffff" },
-  stopList: { gap: 6 },
-  stopRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 3, paddingHorizontal: 4, borderRadius: 8 },
-  stopRowCurrent: { backgroundColor: "#f5f3ff" },
+  stopList: { gap: 4 },
+  stopRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 38, paddingHorizontal: 6, borderRadius: 8 },
   stopOrder: {
-    width: 22,
-    height: 22,
+    width: 24,
+    height: 24,
     borderRadius: 6,
-    backgroundColor: "#ede9fe",
-    color: BRAND_COLOR,
-    textAlign: "center",
-    lineHeight: 22,
-    fontSize: 11,
-    fontWeight: "700",
-  },
-  stopName: { flex: 1, fontSize: 13, color: "#111827", fontWeight: "500" },
-  stopSkipped: { textDecorationLine: "line-through", color: "#9ca3af" },
-  stopCount: { fontSize: 12, color: "#6b7280", fontWeight: "600" },
-  search: {
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 14,
-    color: "#111827",
-    backgroundColor: "#f9fafb",
+    alignItems: "center",
+    justifyContent: "center",
   },
   riderList: { gap: 10 },
   riderCard: {
-    backgroundColor: "#f9fafb",
-    borderRadius: 12,
+    borderRadius: RADII.control,
     padding: 12,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
-    gap: 8,
+    gap: 10,
   },
   riderTop: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
-  riderName: { fontSize: 14, fontWeight: "700", color: "#111827" },
-  riderMeta: { fontSize: 12, color: "#6b7280", marginTop: 2 },
   badges: { alignItems: "flex-end", gap: 4 },
-  queuedBadge: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: "#92400e",
-    backgroundColor: "#fef3c7",
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 999,
-  },
-  statusBadge: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: "#374151",
-    backgroundColor: "#e5e7eb",
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 999,
-  },
-  statusBoarded: { color: "#065f46", backgroundColor: "#d1fae5" },
-  statusAbsent: { color: "#991b1b", backgroundColor: "#fee2e2" },
-  actions: { flexDirection: "row", gap: 8 },
-  actionBtn: {
-    flex: 1,
-    borderRadius: 9,
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    backgroundColor: "#ffffff",
-    paddingVertical: 8,
-    alignItems: "center",
-  },
-  boardedBtnActive: { backgroundColor: "#059669", borderColor: "#059669" },
-  absentBtnActive: { backgroundColor: "#dc2626", borderColor: "#dc2626" },
-  actionText: { fontSize: 13, fontWeight: "700", color: "#374151" },
-  actionTextActive: { color: "#ffffff" },
-  errorBox: { backgroundColor: "#fef2f2", padding: 12, borderRadius: 12, borderWidth: 1, borderColor: "#fecaca" },
-  errorText: { color: "#b91c1c", fontSize: 13 },
-  noticeBox: { backgroundColor: "#f5f3ff", padding: 12, borderRadius: 12, borderWidth: 1, borderColor: "#ddd6fe" },
-  noticeText: { color: BRAND_COLOR, fontSize: 13, fontWeight: "600" },
 });

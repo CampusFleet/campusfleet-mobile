@@ -1,22 +1,25 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
+  Alert as NativeAlert,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import * as Haptics from "expo-haptics";
+import { Alert, Badge, Button, Card, Field, Input, SectionTitle } from "@/components/ui";
+import { RADII, TYPE } from "@/constants/theme";
 import { apiFetch } from "@/lib/auth";
-import { BRAND_COLOR } from "@/lib/config";
+import { to12h } from "@/lib/format";
 import { useResponsiveLayout } from "@/lib/layout";
+import { useTheme } from "@/lib/theme-context";
 import type { LeaveEarlyState } from "@/lib/types";
 
 export default function LeaveEarlyScreen() {
+  const { colors } = useTheme();
   const { contentMaxWidth } = useResponsiveLayout();
   const [state, setState] = useState<LeaveEarlyState | null>(null);
   const [selectedShiftId, setSelectedShiftId] = useState<string | null>(null);
@@ -95,7 +98,7 @@ export default function LeaveEarlyScreen() {
   };
 
   const withdraw = (requestId: string) => {
-    Alert.alert("Withdraw request?", "Cancel this leave-early request for today?", [
+    NativeAlert.alert("Withdraw request?", "Cancel this leave-early request for today?", [
       { text: "Keep", style: "cancel" },
       {
         text: "Withdraw",
@@ -131,53 +134,57 @@ export default function LeaveEarlyScreen() {
         styles.container,
         contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null,
       ]}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={BRAND_COLOR} />}
+      refreshControl={
+        <RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={colors.primary} />
+      }
     >
-      {error ? (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      ) : null}
-      {notice ? (
-        <View style={styles.noticeBox}>
-          <Text style={styles.noticeText}>{notice}</Text>
-        </View>
-      ) : null}
+      {error ? <Alert tone="danger">{error}</Alert> : null}
+      {notice ? <Alert tone="success">{notice}</Alert> : null}
 
       {loading && !state ? (
-        <ActivityIndicator size="large" color={BRAND_COLOR} style={{ marginTop: 40 }} />
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
       ) : (
         <>
           {state?.usualRide ? (
-            <View style={styles.card}>
-              <Text style={styles.kicker}>USUAL RETURN RIDE</Text>
-              <Text style={styles.title}>{state.usualRide.shiftName}</Text>
-              <Text style={styles.muted}>Departs {state.usualRide.departs}</Text>
-            </View>
+            <Card>
+              <Badge tone="brand">Usual return ride</Badge>
+              <Text style={[TYPE.sectionTitle, { fontSize: 18, color: colors.foreground }]}>
+                {state.usualRide.shiftName}
+              </Text>
+              <Text style={[TYPE.body, { color: colors.mutedForeground }]}>
+                Departs {to12h(state.usualRide.departs)}
+              </Text>
+            </Card>
           ) : null}
 
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Request an earlier bus</Text>
+          <Card>
+            <SectionTitle>Request an earlier bus</SectionTitle>
             {state?.blocked ? (
-              <Text style={styles.muted}>{state.blocked}</Text>
+              <Text style={[TYPE.body, { color: colors.mutedForeground }]}>{state.blocked}</Text>
             ) : !state?.options.length ? (
-              <Text style={styles.muted}>No earlier shifts available today.</Text>
+              <Text style={[TYPE.body, { color: colors.mutedForeground }]}>No earlier shifts available today.</Text>
             ) : (
               <>
-                <View style={styles.optionList}>
+                <View style={{ gap: 8 }}>
                   {state.options.map((opt) => {
                     const active = selectedShiftId === opt.shiftId;
                     return (
                       <Pressable
                         key={opt.shiftId}
                         onPress={() => setSelectedShiftId(opt.shiftId)}
-                        style={[styles.optionCard, active && styles.optionActive]}
+                        style={[
+                          styles.optionCard,
+                          {
+                            borderColor: active ? colors.primary : colors.border,
+                            backgroundColor: active ? colors.brandSoft : colors.subtle,
+                          },
+                        ]}
                       >
-                        <Text style={[styles.optionTitle, active && styles.optionTitleActive]}>
+                        <Text style={[TYPE.bodyStrong, { color: active ? colors.primary : colors.foreground }]}>
                           {opt.shiftName}
                         </Text>
-                        <Text style={styles.muted}>
-                          Departs {opt.departs}
+                        <Text style={[TYPE.label, { color: colors.mutedForeground }]}>
+                          Departs {to12h(opt.departs)}
                           {opt.buses.length ? ` · Buses ${opt.buses.join(", ")}` : ""}
                         </Text>
                       </Pressable>
@@ -185,63 +192,70 @@ export default function LeaveEarlyScreen() {
                   })}
                 </View>
 
-                <TextInput
-                  value={reason}
-                  onChangeText={setReason}
-                  placeholder="Short reason for leaving early (min 5 characters)…"
-                  placeholderTextColor="#9ca3af"
-                  multiline
-                  maxLength={300}
-                  style={styles.input}
-                />
+                <Field label="Reason" hint="At least 5 characters.">
+                  <Input
+                    value={reason}
+                    onChangeText={setReason}
+                    placeholder="Short reason for leaving early…"
+                    multiline
+                    maxLength={300}
+                    style={{ minHeight: 88, textAlignVertical: "top" }}
+                  />
+                </Field>
 
-                <Pressable
-                  disabled={submitting}
+                <Button
+                  variant="primary"
+                  size="lg"
+                  block
+                  loading={submitting}
+                  label="Send request"
                   onPress={() => void submit()}
-                  style={[styles.primaryBtn, submitting && styles.disabled]}
-                >
-                  {submitting ? (
-                    <ActivityIndicator color="#ffffff" />
-                  ) : (
-                    <Text style={styles.primaryText}>Send request</Text>
-                  )}
-                </Pressable>
+                />
               </>
             )}
-          </View>
+          </Card>
 
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Today&apos;s requests</Text>
+          <Card>
+            <SectionTitle>Today&apos;s requests</SectionTitle>
             {!state?.today.length ? (
-              <Text style={styles.muted}>No leave-early requests today.</Text>
+              <Text style={[TYPE.body, { color: colors.mutedForeground }]}>No leave-early requests today.</Text>
             ) : (
               state.today.map((req) => (
-                <View key={req.id} style={styles.reqCard}>
+                <View
+                  key={req.id}
+                  style={[styles.reqCard, { backgroundColor: colors.subtle, borderColor: colors.border }]}
+                >
                   <View style={styles.reqTop}>
-                    <Text style={styles.reqTitle}>
+                    <Text style={[TYPE.bodyStrong, { flex: 1, color: colors.foreground }]}>
                       {req.shiftName || "Earlier shift"}
-                      {req.departs ? ` · ${req.departs}` : ""}
+                      {req.departs ? ` · ${to12h(req.departs)}` : ""}
                     </Text>
-                    <Text style={[styles.badge, req.status === "APPROVED" && styles.badgeOk, req.status === "REJECTED" && styles.badgeErr]}>
+                    <Badge
+                      tone={
+                        req.status === "APPROVED"
+                          ? "green"
+                          : req.status === "REJECTED"
+                            ? "red"
+                            : "amber"
+                      }
+                    >
                       {req.status}
-                    </Text>
+                    </Badge>
                   </View>
-                  <Text style={styles.muted}>{req.reason}</Text>
+                  <Text style={[TYPE.body, { fontSize: 13, color: colors.mutedForeground }]}>{req.reason}</Text>
                   {req.busNumber ? (
-                    <Text style={styles.busNote}>Assigned: Bus {req.busNumber}</Text>
+                    <Text style={[TYPE.labelStrong, { color: colors.success }]}>Assigned: Bus {req.busNumber}</Text>
                   ) : null}
                   {req.teacherRemarks ? (
-                    <Text style={styles.muted}>Teacher: {req.teacherRemarks}</Text>
+                    <Text style={[TYPE.label, { color: colors.mutedForeground }]}>Teacher: {req.teacherRemarks}</Text>
                   ) : null}
                   {req.status === "PENDING" ? (
-                    <Pressable onPress={() => withdraw(req.id)} style={styles.withdrawBtn}>
-                      <Text style={styles.withdrawText}>Withdraw</Text>
-                    </Pressable>
+                    <Button variant="danger" label="Withdraw" onPress={() => withdraw(req.id)} />
                   ) : null}
                 </View>
               ))
             )}
-          </View>
+          </Card>
         </>
       )}
     </ScrollView>
@@ -249,63 +263,20 @@ export default function LeaveEarlyScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 12, paddingBottom: 28 },
-  card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 16,
-    padding: 16,
-    gap: 10,
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-  },
-  kicker: { fontSize: 11, fontWeight: "800", color: BRAND_COLOR, letterSpacing: 0.5 },
-  title: { fontSize: 18, fontWeight: "800", color: "#111827" },
-  sectionTitle: { fontSize: 15, fontWeight: "800", color: "#111827" },
-  muted: { fontSize: 13, color: "#6b7280", lineHeight: 18 },
-  optionList: { gap: 8 },
+  container: { padding: 16, gap: 12, paddingBottom: 32 },
   optionCard: {
     borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 12,
+    borderRadius: RADII.control,
     padding: 12,
-    backgroundColor: "#f9fafb",
+    minHeight: 54,
+    justifyContent: "center",
     gap: 2,
   },
-  optionActive: { borderColor: BRAND_COLOR, backgroundColor: "#f5f3ff" },
-  optionTitle: { fontSize: 14, fontWeight: "700", color: "#111827" },
-  optionTitleActive: { color: BRAND_COLOR },
-  input: {
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 12,
-    padding: 12,
-    minHeight: 84,
-    textAlignVertical: "top",
-    fontSize: 14,
-    color: "#111827",
-    backgroundColor: "#f9fafb",
-  },
-  primaryBtn: { backgroundColor: BRAND_COLOR, borderRadius: 12, paddingVertical: 13, alignItems: "center" },
-  disabled: { opacity: 0.6 },
-  primaryText: { color: "#ffffff", fontWeight: "700", fontSize: 15 },
   reqCard: {
-    backgroundColor: "#f9fafb",
-    borderRadius: 12,
+    borderRadius: RADII.control,
     padding: 12,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
-    gap: 4,
+    gap: 6,
   },
   reqTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  reqTitle: { flex: 1, fontSize: 14, fontWeight: "700", color: "#111827" },
-  badge: { fontSize: 10, fontWeight: "800", color: "#92400e", backgroundColor: "#fef3c7", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
-  badgeOk: { color: "#065f46", backgroundColor: "#d1fae5" },
-  badgeErr: { color: "#991b1b", backgroundColor: "#fee2e2" },
-  busNote: { fontSize: 12, fontWeight: "700", color: "#059669" },
-  withdrawBtn: { alignSelf: "flex-start", paddingVertical: 4 },
-  withdrawText: { color: "#b91c1c", fontSize: 12, fontWeight: "700" },
-  errorBox: { backgroundColor: "#fef2f2", padding: 12, borderRadius: 12, borderWidth: 1, borderColor: "#fecaca" },
-  errorText: { color: "#b91c1c", fontSize: 13 },
-  noticeBox: { backgroundColor: "#ecfdf5", padding: 12, borderRadius: 12, borderWidth: 1, borderColor: "#6ee7b7" },
-  noticeText: { color: "#065f46", fontSize: 13, fontWeight: "600" },
 });

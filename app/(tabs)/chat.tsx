@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -8,16 +7,20 @@ import {
   RefreshControl,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import * as Location from "expo-location";
+import { ArrowLeft, MapPin, MessageSquare, Send } from "lucide-react-native";
+import * as Haptics from "expo-haptics";
+import { Alert, Badge, EmptyState, IconButton, Input } from "@/components/ui";
+import { RADII, TYPE } from "@/constants/theme";
 import { apiFetch } from "@/lib/auth";
-import { BRAND_COLOR } from "@/lib/config";
 import { useResponsiveLayout } from "@/lib/layout";
+import { useTheme } from "@/lib/theme-context";
 import type { ChatConversation, ChatMessage } from "@/lib/types";
 
 export default function ChatScreen() {
+  const { colors } = useTheme();
   const { contentMaxWidth } = useResponsiveLayout();
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
   const [active, setActive] = useState<ChatConversation | null>(null);
@@ -78,6 +81,24 @@ export default function ChatScreen() {
     }
   };
 
+  const votePoll = async (messageId: string, optionId: string) => {
+    try {
+      const res = await apiFetch("/api/chat/polls", {
+        method: "POST",
+        body: JSON.stringify({ messageId, optionId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success && data.poll) {
+        await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+        setMessages((prev) =>
+          prev.map((m) => (m.id === messageId ? { ...m, poll: data.poll } : m))
+        );
+      }
+    } catch {
+      // ignore blip
+    }
+  };
+
   const shareLocation = async () => {
     if (!active || sending) return;
     const perm = await Location.requestForegroundPermissionsAsync();
@@ -109,15 +130,22 @@ export default function ChatScreen() {
     const title = active.name || active.title || "Chat";
     return (
       <KeyboardAvoidingView
-        style={[styles.root, contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null]}
+        style={[
+          styles.root,
+          { backgroundColor: colors.background },
+          contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null,
+        ]}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         keyboardVerticalOffset={90}
       >
-        <View style={styles.threadHeader}>
-          <Pressable onPress={() => setActive(null)} style={styles.backBtn}>
-            <Text style={styles.backText}>← Chats</Text>
-          </Pressable>
-          <Text style={styles.threadTitle} numberOfLines={1}>
+        <View style={[styles.threadHeader, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
+          <IconButton
+            label="Back to chats"
+            variant="ghost"
+            onPress={() => setActive(null)}
+            icon={<ArrowLeft size={20} color={colors.foreground} />}
+          />
+          <Text style={[TYPE.sectionTitle, { color: colors.foreground, flex: 1 }]} numberOfLines={1}>
             {title}
           </Text>
         </View>
@@ -127,69 +155,171 @@ export default function ChatScreen() {
           keyExtractor={(m) => m.id}
           contentContainerStyle={styles.msgList}
           renderItem={({ item }) => (
-            <View style={[styles.bubble, item.mine ? styles.bubbleMine : styles.bubbleOther]}>
-              {!item.mine ? <Text style={styles.sender}>{item.senderName}</Text> : null}
-              <Text style={[styles.msgText, item.mine && styles.msgTextMine]}>{item.text}</Text>
+            <View
+              style={[
+                styles.bubble,
+                item.mine
+                  ? { alignSelf: "flex-end", backgroundColor: colors.primary }
+                  : {
+                      alignSelf: "flex-start",
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                      borderWidth: 1,
+                    },
+              ]}
+            >
+              {!item.mine ? (
+                <Text style={[TYPE.labelStrong, { color: colors.primary }]}>{item.senderName}</Text>
+              ) : null}
+              <Text
+                style={[
+                  TYPE.body,
+                  { color: item.mine ? colors.primaryForeground : colors.foreground },
+                ]}
+              >
+                {item.text}
+              </Text>
               {item.poll?.options?.length ? (
                 <View style={styles.pollBox}>
-                  {item.poll.options.map((opt) => (
-                    <Text key={opt.id} style={[styles.pollOpt, item.mine && styles.msgTextMine]}>
-                      • {opt.text} ({opt.votes ?? 0})
+                  {item.poll.question ? (
+                    <Text
+                      style={[
+                        TYPE.labelStrong,
+                        { color: item.mine ? colors.primaryForeground : colors.foreground, marginBottom: 2 },
+                      ]}
+                    >
+                      {item.poll.question}
                     </Text>
-                  ))}
+                  ) : null}
+                  {item.poll.options.map((opt) => {
+                    const total = Math.max(
+                      1,
+                      item.poll?.totalVotes ??
+                        item.poll!.options.reduce((sum, o) => sum + (o.votes ?? 0), 0)
+                    );
+                    const pct = Math.round(((opt.votes ?? 0) / total) * 100);
+                    return (
+                      <Pressable
+                        key={opt.id}
+                        accessibilityRole="button"
+                        onPress={() => void votePoll(item.id, opt.id)}
+                        style={[
+                          styles.pollOptBtn,
+                          {
+                            borderColor: item.mine ? "rgba(255,255,255,0.4)" : colors.border,
+                            backgroundColor: item.mine ? "rgba(255,255,255,0.14)" : colors.subtle,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            TYPE.labelStrong,
+                            { flex: 1, color: item.mine ? colors.primaryForeground : colors.foreground },
+                          ]}
+                        >
+                          {opt.text}
+                        </Text>
+                        <Text
+                          style={[
+                            TYPE.label,
+                            {
+                              color: item.mine ? colors.primaryForeground : colors.mutedForeground,
+                              fontVariant: ["tabular-nums"],
+                            },
+                          ]}
+                        >
+                          {opt.votes ?? 0} ({pct}%)
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
               ) : null}
             </View>
           )}
-          ListEmptyComponent={<Text style={styles.emptyText}>No messages yet.</Text>}
+          ListEmptyComponent={
+            <EmptyState
+              icon={<MessageSquare size={24} color={colors.mutedForeground} />}
+              title="No messages yet"
+              description="Send a message or pin your location to start the conversation."
+            />
+          }
         />
 
-        <View style={styles.composer}>
-          <Pressable onPress={() => void shareLocation()} style={styles.locBtn}>
-            <Text style={styles.locText}>Pin</Text>
-          </Pressable>
-          <TextInput
+        <View style={[styles.composer, { backgroundColor: colors.card, borderTopColor: colors.border }]}>
+          <IconButton
+            label="Share location pin"
+            variant="secondary"
+            disabled={sending}
+            onPress={() => void shareLocation()}
+            icon={<MapPin size={20} color={colors.primary} />}
+          />
+          <Input
             value={draft}
             onChangeText={setDraft}
             placeholder="Write a message…"
-            placeholderTextColor="#9ca3af"
-            style={styles.input}
+            style={{ flex: 1, minHeight: 44 }}
+            returnKeyType="send"
+            onSubmitEditing={() => void sendMessage()}
           />
-          <Pressable onPress={() => void sendMessage()} disabled={sending} style={styles.sendBtn}>
-            {sending ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.sendText}>Send</Text>}
-          </Pressable>
+          <IconButton
+            label="Send message"
+            variant="primary"
+            disabled={sending || !draft.trim()}
+            onPress={() => void sendMessage()}
+            icon={<Send size={19} color={colors.primaryForeground} />}
+          />
         </View>
       </KeyboardAvoidingView>
     );
   }
 
   return (
-    <View style={[styles.root, contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null]}>
+    <View
+      style={[
+        styles.root,
+        { backgroundColor: colors.background },
+        contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null,
+      ]}
+    >
       {busNotice ? (
-        <View style={styles.noticeBox}>
-          <Text style={styles.noticeText}>{busNotice}</Text>
+        <View style={styles.noticePad}>
+          <Alert tone="info">{busNotice}</Alert>
         </View>
       ) : null}
       <FlatList
         data={conversations}
         keyExtractor={(c) => c.id}
         contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void loadConversations()} tintColor={BRAND_COLOR} />}
-        ListEmptyComponent={<Text style={styles.emptyText}>No transit chat groups yet.</Text>}
+        refreshControl={
+          <RefreshControl refreshing={loading} onRefresh={() => void loadConversations()} tintColor={colors.primary} />
+        }
+        ListEmptyComponent={
+          <EmptyState
+            icon={<MessageSquare size={26} color={colors.mutedForeground} />}
+            title="No chat groups yet"
+            description="Your bus group and campus announcements appear here."
+          />
+        }
         renderItem={({ item }) => (
-          <Pressable onPress={() => setActive(item)} style={styles.convCard}>
+          <Pressable
+            onPress={() => setActive(item)}
+            style={({ pressed }) => [
+              styles.convCard,
+              {
+                backgroundColor: pressed ? colors.subtle : colors.card,
+                borderColor: colors.border,
+              },
+            ]}
+          >
             <View style={styles.convTop}>
-              <Text style={styles.convName} numberOfLines={1}>
+              <Text style={[TYPE.bodyStrong, { flex: 1, color: colors.foreground }]} numberOfLines={1}>
                 {item.name || item.title || "Group chat"}
               </Text>
-              {item.unreadCount ? (
-                <View style={styles.unreadPill}>
-                  <Text style={styles.unreadText}>{item.unreadCount}</Text>
-                </View>
-              ) : null}
+              {item.unreadCount ? <Badge tone="brand">{item.unreadCount}</Badge> : null}
             </View>
             {item.lastMessageText ? (
-              <Text style={styles.convPreview} numberOfLines={1}>
+              <Text style={[TYPE.body, { fontSize: 13, color: colors.mutedForeground }]} numberOfLines={1}>
                 {item.lastMessageText}
               </Text>
             ) : null}
@@ -202,67 +332,42 @@ export default function ChatScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  noticePad: { paddingHorizontal: 16, paddingTop: 12 },
   list: { padding: 16, gap: 10 },
-  noticeBox: { marginHorizontal: 16, marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: "#ede9fe" },
-  noticeText: { color: "#5b21b6", fontSize: 12, fontWeight: "700" },
   convCard: {
-    backgroundColor: "#ffffff",
-    borderRadius: 14,
+    borderRadius: RADII.card,
     padding: 14,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
     gap: 4,
+    minHeight: 60,
+    justifyContent: "center",
   },
   convTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  convName: { flex: 1, fontSize: 15, fontWeight: "700", color: "#111827" },
-  convPreview: { fontSize: 13, color: "#6b7280" },
-  unreadPill: { backgroundColor: BRAND_COLOR, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
-  unreadText: { color: "#ffffff", fontSize: 11, fontWeight: "800" },
   threadHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    backgroundColor: "#ffffff",
+    gap: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
     borderBottomWidth: 1,
-    borderBottomColor: "#e5e7eb",
   },
-  backBtn: { paddingVertical: 4, paddingRight: 6 },
-  backText: { color: BRAND_COLOR, fontWeight: "700", fontSize: 14 },
-  threadTitle: { flex: 1, fontSize: 16, fontWeight: "800", color: "#111827" },
   msgList: { padding: 14, gap: 8 },
-  bubble: { maxWidth: "82%", borderRadius: 14, padding: 11, gap: 2 },
-  bubbleMine: { alignSelf: "flex-end", backgroundColor: BRAND_COLOR },
-  bubbleOther: { alignSelf: "flex-start", backgroundColor: "#ffffff", borderWidth: 1, borderColor: "#e5e7eb" },
-  sender: { fontSize: 11, fontWeight: "700", color: BRAND_COLOR },
-  msgText: { fontSize: 14, color: "#111827", lineHeight: 19 },
-  msgTextMine: { color: "#ffffff" },
-  pollBox: { marginTop: 4, gap: 2 },
-  pollOpt: { fontSize: 12, color: "#374151" },
+  bubble: { maxWidth: "82%", borderRadius: 14, padding: 12, gap: 3 },
+  pollBox: { marginTop: 6, gap: 6 },
+  pollOptBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: 40,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
   composer: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     padding: 10,
-    backgroundColor: "#ffffff",
     borderTopWidth: 1,
-    borderTopColor: "#e5e7eb",
   },
-  locBtn: { paddingHorizontal: 10, paddingVertical: 9, borderRadius: 10, backgroundColor: "#ede9fe" },
-  locText: { color: BRAND_COLOR, fontWeight: "700", fontSize: 12 },
-  input: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 14,
-    color: "#111827",
-    backgroundColor: "#f9fafb",
-  },
-  sendBtn: { backgroundColor: BRAND_COLOR, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10 },
-  sendText: { color: "#ffffff", fontWeight: "700", fontSize: 13 },
-  emptyText: { textAlign: "center", color: "#6b7280", paddingTop: 40, fontSize: 13 },
 });

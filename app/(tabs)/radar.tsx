@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
+  Linking,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -10,35 +10,45 @@ import {
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import * as Location from "expo-location";
+import { BusFront, Hand, LocateFixed, MapPin, Phone, Route as RouteIcon } from "lucide-react-native";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import { TransitMap, type TransitMapBus, type TransitMapHandle, type TransitMapStop } from "@/components/TransitMap";
+import { Alert, Badge, Button, EmptyState, IconButton, type Tone } from "@/components/ui";
+import { RADII, TYPE } from "@/constants/theme";
 import { apiFetch } from "@/lib/auth";
 import { useAuth } from "@/lib/auth-context";
-import { BRAND_COLOR } from "@/lib/config";
-import { isCrewOrManageRole } from "@/lib/format";
-import { useResponsiveLayout } from "@/lib/layout";
+import { haversineKm, isCrewOrManageRole, resolveRideStatus, to12h } from "@/lib/format";
 import { readCache, writeCache } from "@/lib/offline-store";
 import { isLikelyOfflineError } from "@/lib/sync";
+import { useTheme } from "@/lib/theme-context";
 import type { PublicRide, RideLive } from "@/lib/types";
 
-const STATUS_LABEL: Record<RideLive["status"], { label: string; bg: string; fg: string }> = {
-  IN_PROGRESS: { label: "LIVE ON ROUTE", bg: "#d1fae5", fg: "#065f46" },
-  DELAYED: { label: "DELAYED", bg: "#fef3c7", fg: "#92400e" },
-  SCHEDULED: { label: "SCHEDULED", bg: "#ede9fe", fg: "#5b21b6" },
-  COMPLETED: { label: "TRIP ENDED", bg: "#e5e7eb", fg: "#374151" },
-  CANCELLED: { label: "CANCELLED", bg: "#fee2e2", fg: "#991b1b" },
-  NO_RIDE: { label: "NO RIDE", bg: "#f3f4f6", fg: "#6b7280" },
-};
+const STALE_SECONDS = 180;
+const FALLBACK_KMH = 22;
+
+function statusMeta(live: RideLive | null, ride: PublicRide | null): { label: string; tone: Tone; dot: boolean } {
+  if (!live || !ride) return { label: "Loading", tone: "neutral", dot: false };
+  const effective = resolveRideStatus(live.status, ride, ride.reservationStatus ?? null);
+  if (effective === "COMPLETED") return { label: "Trip ended", tone: "neutral", dot: false };
+  if (effective === "CANCELLED") return { label: "Cancelled", tone: "red", dot: false };
+  if (live.bus && live.bus.ageSeconds <= STALE_SECONDS) return { label: "Live", tone: "green", dot: true };
+  if (effective === "IN_PROGRESS") return { label: "Bus GPS offline", tone: "amber", dot: true };
+  return { label: "Not started", tone: "blue", dot: false };
+}
 
 export default function LiveRadarScreen() {
   const { user } = useAuth();
-  const { contentMaxWidth } = useResponsiveLayout();
+  const { colors } = useTheme();
+  const mapRef = useRef<TransitMapHandle | null>(null);
+
   const [ride, setRide] = useState<PublicRide | null>(null);
   const [live, setLive] = useState<RideLive | null>(null);
+  const [userCoords, setUserCoords] = useState<{ latitude: number; longitude: number } | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
   const [loading, setLoading] = useState(false);
   const [haltBusy, setHaltBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ tone: "success" | "danger" | "info"; text: string } | null>(null);
 
   const isStudent = user?.role === "student";
 
@@ -80,16 +90,31 @@ export default function LiveRadarScreen() {
     return () => clearInterval(timer);
   }, [user?.id, isStudent, refresh]);
 
+  const locateMe = useCallback(async () => {
+    const { status } = await Location.requestForegroundPermissionsAsync();
+    if (status !== "granted") {
+      setMsg({ tone: "info", text: "Allow location permission to see yourself on the map." });
+      return;
+    }
+    const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null);
+    if (pos) {
+      const coords = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
+      setUserCoords(coords);
+      mapRef.current?.focusPoint(coords.latitude, coords.longitude, 16);
+    }
+  }, []);
+
   const askBusToWait = async () => {
     setHaltBusy(true);
     setMsg(null);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== "granted") {
-        setMsg("Allow location permission so the driver sees where you are.");
+        setMsg({ tone: "info", text: "Allow location permission so the driver sees where you are." });
         return;
       }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      setUserCoords({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
       const res = await apiFetch("/api/students/ride/halt", {
         method: "POST",
         body: JSON.stringify({
@@ -100,175 +125,401 @@ export default function LiveRadarScreen() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) throw new Error(data.error || "Could not send request.");
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      setMsg("Sent! The crew has been asked to wait.");
+      setMsg({ tone: "success", text: "Sent! The crew has been asked to wait." });
       void refresh();
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Could not send request.");
+      setMsg({ tone: "danger", text: e instanceof Error ? e.message : "Could not send request." });
     } finally {
       setHaltBusy(false);
     }
   };
 
+  const stops = useMemo(
+    () => [...(ride?.stops ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+    [ride?.stops]
+  );
+  const myStop = useMemo(() => stops.find((s) => s.id === ride?.myStopId) ?? null, [stops, ride?.myStopId]);
+  const busLive = live?.bus && live.bus.ageSeconds <= STALE_SECONDS ? live.bus : null;
+  const passedIndex = live?.currentStopIndex ?? -1;
+  const myIndex = myStop ? stops.indexOf(myStop) : -1;
+
+  const mapStops = useMemo<TransitMapStop[]>(
+    () =>
+      stops
+        .filter((s) => typeof s.latitude === "number" && typeof s.longitude === "number")
+        .map((s, idx) => ({
+          id: s.id,
+          name: s.name,
+          latitude: s.latitude!,
+          longitude: s.longitude!,
+          skipped: s.skipped,
+          isMine: s.id === ride?.myStopId,
+          isCurrent: live?.status === "IN_PROGRESS" && idx === passedIndex,
+          passed: live?.status === "IN_PROGRESS" && idx < passedIndex,
+        })),
+    [stops, ride?.myStopId, live?.status, passedIndex]
+  );
+
+  const buses = useMemo<TransitMapBus[]>(() => {
+    if (!busLive) return [];
+    return [
+      {
+        id: ride?.busId ?? "my-bus",
+        label: ride?.busNumber ? `Bus ${ride.busNumber}` : "Bus",
+        latitude: busLive.latitude,
+        longitude: busLive.longitude,
+        speedKmh: busLive.speedKmh,
+        ageSeconds: busLive.ageSeconds,
+      },
+    ];
+  }, [busLive, ride?.busId, ride?.busNumber]);
+
+  const eta = useMemo(() => {
+    if (!busLive || !myStop || typeof myStop.latitude !== "number" || typeof myStop.longitude !== "number") return null;
+    if (live?.boarded || (myIndex >= 0 && passedIndex > myIndex)) return null;
+    const km = haversineKm(busLive.latitude, busLive.longitude, myStop.latitude, myStop.longitude);
+    const kmh = busLive.speedKmh > 8 ? busLive.speedKmh : FALLBACK_KMH;
+    return { km, mins: Math.max(1, Math.round((km / kmh) * 60)) };
+  }, [busLive, myStop, live?.boarded, myIndex, passedIndex]);
+
   if (isCrewOrManageRole(user?.role)) {
     return (
-      <View style={styles.center}>
-        <Text style={styles.emptyTitle}>Crew live tracking</Text>
-        <Text style={styles.muted}>
-          Open the Duty tab for your assigned trip stops, manifest, and attendance controls.
-        </Text>
+      <View style={[styles.emptyWrap, { backgroundColor: colors.background }]}>
+        <EmptyState
+          icon={<BusFront size={26} color={colors.primary} />}
+          title="Crew live tracking"
+          description="Open the Duty tab for your assigned trip map, stop counts, and attendance controls."
+        />
       </View>
     );
   }
 
-  const badge = live ? STATUS_LABEL[live.status] : STATUS_LABEL.NO_RIDE;
-  const currentIdx = live?.currentStopIndex ?? -1;
+  if (ride && !ride.hasRide) {
+    return (
+      <View style={[styles.emptyWrap, { backgroundColor: colors.background }]}>
+        <EmptyState
+          icon={<BusFront size={26} color={colors.mutedForeground} />}
+          title="No bus for you today"
+          description="Your live route map appears here once you have a seat on today's boarding chart."
+          action={<Button label="Refresh" variant="secondary" loading={loading} onPress={() => void refresh()} />}
+        />
+      </View>
+    );
+  }
+
+  const badge = statusMeta(live, ride);
+  const canAskToWait =
+    Boolean(ride?.hasRide) &&
+    live &&
+    !live.boarded &&
+    ["SCHEDULED", "IN_PROGRESS", "DELAYED"].includes(live.status) &&
+    (!live.halt || live.halt.status === "REJECTED");
+
+  const haltText =
+    live?.halt?.status === "PENDING"
+      ? "Waiting for the crew to reply…"
+      : live?.halt?.status === "APPROVED"
+        ? "The crew will wait for you. Please hurry."
+        : live?.halt?.status === "COMPLETED"
+          ? "Wait request closed."
+          : null;
 
   return (
-    <ScrollView
-      contentContainerStyle={[
-        styles.container,
-        contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null,
-      ]}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void refresh()} tintColor={BRAND_COLOR} />}
-    >
-      <OfflineBanner offline={offline} savedAt={savedAt} onSync={() => void refresh()} syncing={loading} />
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <View style={styles.mapPane}>
+        <TransitMap
+          ref={mapRef}
+          stops={mapStops}
+          routeColor={ride?.routeColor}
+          homeCoords={ride?.home ?? null}
+          buses={buses}
+          userCoords={userCoords}
+        />
 
-      <View style={styles.card}>
-        <View style={styles.topRow}>
-          <View style={[styles.pill, { backgroundColor: badge.bg }]}>
-            <Text style={[styles.pillText, { color: badge.fg }]}>{badge.label}</Text>
-          </View>
-          {live?.delayMinutes ? (
-            <Text style={styles.delayText}>+{live.delayMinutes} min late</Text>
-          ) : null}
+        <View style={styles.floatingControls}>
+          <IconButton
+            label="Show bus"
+            disabled={!busLive}
+            onPress={() => mapRef.current?.focusBus()}
+            icon={<BusFront size={20} color={colors.primary} />}
+            style={styles.fab}
+          />
+          <IconButton
+            label="Show my stop"
+            disabled={!myStop || typeof myStop.latitude !== "number"}
+            onPress={() => {
+              if (myStop && typeof myStop.latitude === "number" && typeof myStop.longitude === "number") {
+                mapRef.current?.focusPoint(myStop.latitude, myStop.longitude, 16);
+              }
+            }}
+            icon={<MapPin size={20} color={colors.foreground} />}
+            style={styles.fab}
+          />
+          <IconButton
+            label="Show me"
+            onPress={() => void locateMe()}
+            icon={<LocateFixed size={20} color={colors.success} />}
+            style={styles.fab}
+          />
+          <IconButton
+            label="Whole route"
+            onPress={() => mapRef.current?.fitAll()}
+            icon={<RouteIcon size={20} color={colors.foreground} />}
+            style={styles.fab}
+          />
         </View>
-
-        <Text style={styles.busTitle}>
-          {ride?.busNumber ? `Bus ${ride.busNumber}` : "No active bus"}
-        </Text>
-        <Text style={styles.routeText}>{ride?.routeName || "Route not set"}</Text>
-
-        {live?.bus ? (
-          <View style={styles.telemetry}>
-            <View style={styles.metric}>
-              <Text style={styles.metricLbl}>Speed</Text>
-              <Text style={styles.metricVal}>{Math.round(live.bus.speedKmh)} km/h</Text>
-            </View>
-            <View style={styles.metric}>
-              <Text style={styles.metricLbl}>GPS updated</Text>
-              <Text style={styles.metricVal}>{live.bus.ageSeconds}s ago</Text>
-            </View>
-            <View style={styles.metric}>
-              <Text style={styles.metricLbl}>Seat</Text>
-              <Text style={styles.metricVal}>{live.boarded ? live.seat || "On board" : "At check-in"}</Text>
-            </View>
-          </View>
-        ) : (
-          <Text style={styles.muted}>
-            {live?.status === "IN_PROGRESS"
-              ? "Waiting for a fresh GPS fix from the bus."
-              : "Live speed and GPS appear once the trip starts."}
-          </Text>
-        )}
-
-        {msg ? <Text style={styles.notice}>{msg}</Text> : null}
-
-        {live && !live.boarded && (live.status === "IN_PROGRESS" || live.status === "DELAYED" || live.status === "SCHEDULED") ? (
-          <Pressable disabled={haltBusy || offline} onPress={() => void askBusToWait()} style={styles.waitBtn}>
-            {haltBusy ? (
-              <ActivityIndicator color="#ffffff" />
-            ) : (
-              <Text style={styles.waitText}>
-                {live.halt ? `Wait request: ${live.halt.status}` : "Ask bus to wait (I'm coming)"}
-              </Text>
-            )}
-          </Pressable>
-        ) : null}
       </View>
 
-      {ride?.stops?.length ? (
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Live route timeline</Text>
-          <View style={styles.timeline}>
-            {ride.stops.map((stop, idx) => {
-              const passed = currentIdx >= 0 && idx < currentIdx;
-              const isHere = currentIdx >= 0 && idx === currentIdx;
-              const isMine = stop.id === ride.myStopId;
+      <ScrollView
+        style={[styles.sheet, { backgroundColor: colors.card, borderTopColor: colors.border }]}
+        contentContainerStyle={styles.sheetContent}
+        refreshControl={
+          <RefreshControl refreshing={loading} onRefresh={() => void refresh()} tintColor={colors.primary} />
+        }
+      >
+        <View style={[styles.handle, { backgroundColor: colors.border }]} />
+        <OfflineBanner offline={offline} savedAt={savedAt} onSync={() => void refresh()} syncing={loading} />
+
+        <View style={styles.summaryRow}>
+          <View style={styles.summaryLeft}>
+            <View style={styles.badgeLine}>
+              <Badge tone={badge.tone} dot={badge.dot}>
+                {badge.label}
+              </Badge>
+              {live && live.delayMinutes > 0 ? (
+                <Text style={[TYPE.labelStrong, { color: colors.warning }]}>
+                  +{live.delayMinutes} min late
+                </Text>
+              ) : null}
+            </View>
+            <Text style={[TYPE.sectionTitle, { color: colors.foreground, fontSize: 18 }]} numberOfLines={1}>
+              {ride?.busNumber ? `Bus ${ride.busNumber}` : "Your bus"}
+              {ride?.departureTime ? ` · ${to12h(ride.departureTime)}` : ""}
+            </Text>
+            <Text style={[TYPE.body, { color: colors.mutedForeground }]} numberOfLines={1}>
+              {ride?.routeName || "Route not set"}
+            </Text>
+          </View>
+
+          <View style={styles.etaBlock}>
+            {live?.boarded ? (
+              <Badge tone="green">On board</Badge>
+            ) : eta ? (
+              <>
+                <Text style={[TYPE.stat, { color: colors.foreground }]}>~{eta.mins} min</Text>
+                <Text style={[TYPE.label, { color: colors.mutedForeground }]}>to your stop</Text>
+              </>
+            ) : busLive ? (
+              <>
+                <Text style={[TYPE.stat, { color: colors.foreground }]}>{Math.round(busLive.speedKmh)}</Text>
+                <Text style={[TYPE.label, { color: colors.mutedForeground }]}>km/h</Text>
+              </>
+            ) : null}
+          </View>
+        </View>
+
+        {myStop && !live?.boarded ? (
+          <Text style={[TYPE.body, { color: colors.mutedForeground }]}>
+            Your stop: <Text style={{ color: colors.foreground, fontWeight: "600" }}>{myStop.name}</Text>
+            {myStop.plannedTime ? ` · planned ${to12h(myStop.plannedTime)}` : ""}
+          </Text>
+        ) : null}
+
+        {canAskToWait || ride?.conductor?.phone ? (
+          <View style={styles.actionRow}>
+            {canAskToWait ? (
+              <Button
+                variant="secondary"
+                loading={haltBusy}
+                disabled={offline}
+                onPress={() => void askBusToWait()}
+                icon={<Hand size={17} color={colors.foreground} />}
+                label="Ask bus to wait"
+                style={{ flex: 1 }}
+              />
+            ) : null}
+            {ride?.conductor?.phone ? (
+              <Button
+                variant="secondary"
+                onPress={() => void Linking.openURL(`tel:${ride.conductor!.phone}`)}
+                icon={<Phone size={17} color={colors.success} />}
+                label="Call conductor"
+                style={{ flex: 1 }}
+              />
+            ) : null}
+          </View>
+        ) : null}
+
+        {haltText ? (
+          <Alert tone={live?.halt?.status === "APPROVED" ? "success" : "info"}>{haltText}</Alert>
+        ) : null}
+        {live?.halt?.status === "REJECTED" ? (
+          <Alert tone="warning">The crew could not wait this time.</Alert>
+        ) : null}
+        {msg ? <Alert tone={msg.tone}>{msg.text}</Alert> : null}
+
+        {stops.length > 0 ? (
+          <View style={[styles.timelineCard, { borderColor: colors.border, backgroundColor: colors.background }]}>
+            {stops.map((s, idx) => {
+              const passed = live?.status === "IN_PROGRESS" && idx <= passedIndex;
+              const next = live?.status === "IN_PROGRESS" && idx === passedIndex + 1;
+              const mine = s.id === ride?.myStopId;
               return (
-                <View key={stop.id} style={styles.stopRow}>
-                  <View style={styles.rail}>
-                    <View
-                      style={[
-                        styles.dot,
-                        passed && styles.dotPassed,
-                        isHere && styles.dotLive,
-                        isMine && !isHere && styles.dotMine,
-                      ]}
-                    />
-                    {idx < ride.stops.length - 1 ? (
-                      <View style={[styles.line, passed && styles.linePassed]} />
-                    ) : null}
-                  </View>
-                  <View style={[styles.stopCopy, isMine && styles.stopMineBox]}>
-                    <Text style={[styles.stopName, stop.skipped && styles.skipped, isHere && styles.stopLiveText]}>
-                      {stop.name}
-                      {isHere ? " · Bus here" : isMine ? " · Your stop" : ""}
+                <Pressable
+                  key={s.id}
+                  onPress={() => {
+                    if (typeof s.latitude === "number" && typeof s.longitude === "number") {
+                      mapRef.current?.focusPoint(s.latitude, s.longitude, 16);
+                    }
+                  }}
+                  style={({ pressed }) => [
+                    styles.stopRow,
+                    pressed && { backgroundColor: colors.subtle },
+                    mine && { backgroundColor: colors.brandSoft },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.stopDot,
+                      {
+                        borderColor: passed
+                          ? colors.border
+                          : next
+                            ? colors.success
+                            : mine
+                              ? colors.primary
+                              : colors.mutedForeground,
+                        backgroundColor: passed
+                          ? colors.border
+                          : next
+                            ? colors.success
+                            : mine
+                              ? colors.primary
+                              : "transparent",
+                      },
+                    ]}
+                  />
+                  <Text
+                    style={[
+                      TYPE.body,
+                      styles.stopName,
+                      {
+                        color: passed ? colors.mutedForeground : colors.foreground,
+                        fontWeight: mine || next ? "600" : "400",
+                      },
+                      s.skipped && styles.skipped,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {s.name}
+                    {mine ? " (your stop)" : ""}
+                  </Text>
+                  {passed || next ? (
+                    <Text style={[TYPE.label, { color: next ? colors.success : colors.mutedForeground }]}>
+                      {passed ? "Passed" : "Next"}
                     </Text>
-                    <Text style={styles.stopTime}>
-                      {stop.plannedTime || "Time not set"}
-                      {stop.skipped ? " · May skip" : ""}
-                    </Text>
-                  </View>
-                </View>
+                  ) : null}
+                  <Text style={[TYPE.label, { color: colors.mutedForeground, fontVariant: ["tabular-nums"] }]}>
+                    {to12h(s.plannedTime) || "—"}
+                  </Text>
+                </Pressable>
               );
             })}
           </View>
-        </View>
-      ) : null}
-    </ScrollView>
+        ) : null}
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 12, paddingBottom: 28 },
-  center: { flex: 1, justifyContent: "center", alignItems: "center", padding: 28, gap: 8 },
-  emptyTitle: { fontSize: 18, fontWeight: "800", color: "#111827" },
-  card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 18,
-    padding: 18,
-    gap: 10,
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
+  root: { flex: 1 },
+  emptyWrap: { flex: 1, justifyContent: "center", padding: 20 },
+  mapPane: { flex: 1.05, minHeight: 240, position: "relative" },
+  floatingControls: {
+    position: "absolute",
+    right: 12,
+    bottom: 20,
+    gap: 8,
   },
-  topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  pillText: { fontSize: 11, fontWeight: "800", letterSpacing: 0.4 },
-  delayText: { fontSize: 12, fontWeight: "700", color: "#b45309" },
-  busTitle: { fontSize: 28, fontWeight: "900", color: "#111827" },
-  routeText: { fontSize: 15, fontWeight: "600", color: "#374151" },
-  muted: { fontSize: 13, color: "#6b7280", lineHeight: 19, textAlign: "left" },
-  telemetry: { flexDirection: "row", gap: 8, marginTop: 4 },
-  metric: { flex: 1, backgroundColor: "#f9fafb", borderRadius: 12, padding: 10, borderWidth: 1, borderColor: "#f3f4f6" },
-  metricLbl: { fontSize: 11, color: "#6b7280", fontWeight: "600" },
-  metricVal: { fontSize: 15, color: "#111827", fontWeight: "800", marginTop: 2 },
-  notice: { fontSize: 13, fontWeight: "600", color: BRAND_COLOR },
-  waitBtn: { backgroundColor: BRAND_COLOR, borderRadius: 12, paddingVertical: 13, alignItems: "center", marginTop: 4 },
-  waitText: { color: "#ffffff", fontWeight: "700", fontSize: 14 },
-  sectionTitle: { fontSize: 15, fontWeight: "800", color: "#111827" },
-  timeline: { marginTop: 4 },
-  stopRow: { flexDirection: "row", gap: 12, minHeight: 52 },
-  rail: { width: 18, alignItems: "center" },
-  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: "#d1d5db", marginTop: 4 },
-  dotPassed: { backgroundColor: "#10b981" },
-  dotLive: { width: 16, height: 16, borderRadius: 8, backgroundColor: BRAND_COLOR, borderWidth: 3, borderColor: "#ddd6fe" },
-  dotMine: { backgroundColor: "#f59e0b" },
-  line: { flex: 1, width: 2, backgroundColor: "#e5e7eb", marginVertical: 2 },
-  linePassed: { backgroundColor: "#10b981" },
-  stopCopy: { flex: 1, paddingBottom: 12, paddingHorizontal: 8, paddingTop: 1, borderRadius: 10 },
-  stopMineBox: { backgroundColor: "#fffbeb" },
-  stopName: { fontSize: 14, fontWeight: "600", color: "#111827" },
-  stopLiveText: { color: BRAND_COLOR, fontWeight: "800" },
-  skipped: { textDecorationLine: "line-through", color: "#9ca3af" },
-  stopTime: { fontSize: 12, color: "#6b7280", marginTop: 1 },
+  fab: {
+    borderRadius: 999,
+    shadowColor: "#000000",
+    shadowOpacity: 0.16,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+  },
+  sheet: {
+    maxHeight: "48%",
+    borderTopWidth: 1,
+    borderTopLeftRadius: RADII.sheet,
+    borderTopRightRadius: RADII.sheet,
+    marginTop: -12,
+  },
+  sheetContent: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 24,
+    gap: 12,
+  },
+  handle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: "center",
+    marginBottom: 4,
+  },
+  summaryRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  summaryLeft: {
+    flex: 1,
+    minWidth: 0,
+    gap: 4,
+  },
+  badgeLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexWrap: "wrap",
+  },
+  etaBlock: {
+    alignItems: "flex-end",
+  },
+  actionRow: {
+    flexDirection: "row",
+    gap: 8,
+    flexWrap: "wrap",
+  },
+  timelineCard: {
+    borderRadius: RADII.control,
+    borderWidth: 1,
+    padding: 6,
+    gap: 2,
+  },
+  stopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 44,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+  },
+  stopDot: {
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    borderWidth: 2,
+  },
+  stopName: {
+    flex: 1,
+    minWidth: 0,
+  },
+  skipped: {
+    textDecorationLine: "line-through",
+  },
 });

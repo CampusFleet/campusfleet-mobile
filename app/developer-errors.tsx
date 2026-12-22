@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
+import { Bug } from "lucide-react-native";
+import { Badge, Button, Card, EmptyState, Segmented } from "@/components/ui";
+import { TYPE } from "@/constants/theme";
 import { apiFetch } from "@/lib/auth";
-import { BRAND_COLOR } from "@/lib/config";
 import { useResponsiveLayout } from "@/lib/layout";
+import { useTheme } from "@/lib/theme-context";
 
 interface ErrorGroup {
   fingerprint: string;
@@ -16,6 +19,7 @@ interface ErrorGroup {
 }
 
 export default function DeveloperErrorsScreen() {
+  const { colors } = useTheme();
   const { contentMaxWidth } = useResponsiveLayout();
   const [filter, setFilter] = useState<"open" | "fixed" | "ignored">("open");
   const [groups, setGroups] = useState<ErrorGroup[]>([]);
@@ -61,71 +65,72 @@ export default function DeveloperErrorsScreen() {
         styles.container,
         contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null,
       ]}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={BRAND_COLOR} />}
+      refreshControl={
+        <RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={colors.primary} />
+      }
     >
-      <View style={styles.segment}>
-        {(["open", "fixed", "ignored"] as const).map((s) => (
-          <Pressable
-            key={s}
-            onPress={() => setFilter(s)}
-            style={[styles.segBtn, filter === s && styles.segActive]}
-          >
-            <Text style={[styles.segText, filter === s && styles.segTextActive]}>
-              {s.toUpperCase()}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <Segmented
+        options={[
+          { value: "open", label: "Open" },
+          { value: "fixed", label: "Fixed" },
+          { value: "ignored", label: "Ignored" },
+        ]}
+        value={filter}
+        onChange={setFilter}
+      />
 
       {loading && !groups.length ? (
-        <ActivityIndicator size="large" color={BRAND_COLOR} style={{ marginTop: 40 }} />
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
       ) : !groups.length ? (
-        <View style={styles.card}>
-          <Text style={styles.title}>No {filter} errors</Text>
-          <Text style={styles.muted}>Pull down to refresh the error inbox.</Text>
-        </View>
+        <Card>
+          <EmptyState
+            icon={<Bug size={26} color={colors.mutedForeground} />}
+            title={`No ${filter} errors`}
+            description="Pull down to refresh the error inbox."
+          />
+        </Card>
       ) : (
         groups.map((g) => (
-          <View key={g.fingerprint} style={styles.card}>
+          <Card key={g.fingerprint}>
             <View style={styles.topRow}>
-              <Text style={styles.kind}>{g.kind.toUpperCase()}</Text>
-              <Text style={styles.count}>{g.count}×</Text>
+              <Badge tone="brand">{g.kind === "server" ? "Server" : "Browser"}</Badge>
+              <Badge tone="red">{g.count}×</Badge>
             </View>
-            <Text style={styles.msg}>{g.message}</Text>
-            <Text style={styles.meta}>
+            <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{g.message}</Text>
+            <Text style={[TYPE.label, { color: colors.mutedForeground }]}>
               {[g.path, new Date(g.lastSeen).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })]
                 .filter(Boolean)
                 .join(" · ")}
             </Text>
             <View style={styles.btnRow}>
               {filter !== "fixed" ? (
-                <Pressable
+                <Button
+                  variant="success"
                   disabled={busyFp === g.fingerprint}
+                  label="Mark fixed"
                   onPress={() => void setStatus(g.fingerprint, "fixed")}
-                  style={styles.primaryBtn}
-                >
-                  <Text style={styles.primaryText}>Mark fixed</Text>
-                </Pressable>
+                  style={{ flex: 1 }}
+                />
               ) : null}
               {filter !== "ignored" ? (
-                <Pressable
+                <Button
+                  variant="secondary"
                   disabled={busyFp === g.fingerprint}
+                  label="Ignore"
                   onPress={() => void setStatus(g.fingerprint, "ignored")}
-                  style={styles.secondaryBtn}
-                >
-                  <Text style={styles.secondaryText}>Ignore</Text>
-                </Pressable>
+                  style={{ flex: 1 }}
+                />
               ) : (
-                <Pressable
+                <Button
+                  variant="secondary"
                   disabled={busyFp === g.fingerprint}
+                  label="Reopen"
                   onPress={() => void setStatus(g.fingerprint, "open")}
-                  style={styles.secondaryBtn}
-                >
-                  <Text style={styles.secondaryText}>Reopen</Text>
-                </Pressable>
+                  style={{ flex: 1 }}
+                />
               )}
             </View>
-          </View>
+          </Card>
         ))
       )}
     </ScrollView>
@@ -133,30 +138,7 @@ export default function DeveloperErrorsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 12, paddingBottom: 28 },
-  segment: { flexDirection: "row", backgroundColor: "#e5e7eb", borderRadius: 12, padding: 4, gap: 4 },
-  segBtn: { flex: 1, paddingVertical: 10, borderRadius: 9, alignItems: "center" },
-  segActive: { backgroundColor: "#ffffff" },
-  segText: { fontSize: 12, fontWeight: "800", color: "#4b5563" },
-  segTextActive: { color: BRAND_COLOR },
-  card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 16,
-    padding: 15,
-    gap: 6,
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-  },
+  container: { padding: 16, gap: 12, paddingBottom: 32 },
   topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  kind: { fontSize: 11, fontWeight: "800", color: BRAND_COLOR, letterSpacing: 0.5 },
-  count: { fontSize: 12, fontWeight: "800", color: "#b91c1c" },
-  title: { fontSize: 16, fontWeight: "800", color: "#111827" },
-  msg: { fontSize: 14, fontWeight: "600", color: "#111827", lineHeight: 20 },
-  muted: { fontSize: 13, color: "#6b7280" },
-  meta: { fontSize: 11, color: "#6b7280" },
-  btnRow: { flexDirection: "row", gap: 8, marginTop: 6 },
-  primaryBtn: { flex: 1, backgroundColor: "#059669", borderRadius: 10, paddingVertical: 9, alignItems: "center" },
-  primaryText: { color: "#ffffff", fontSize: 13, fontWeight: "700" },
-  secondaryBtn: { flex: 1, borderWidth: 1, borderColor: "#d1d5db", borderRadius: 10, paddingVertical: 9, alignItems: "center" },
-  secondaryText: { color: "#374151", fontSize: 13, fontWeight: "700" },
+  btnRow: { flexDirection: "row", gap: 8, marginTop: 4 },
 });

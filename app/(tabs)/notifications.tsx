@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { Bell, CheckCheck } from "lucide-react-native";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import { Button, EmptyState } from "@/components/ui";
+import { RADII, TYPE } from "@/constants/theme";
 import { apiFetch } from "@/lib/auth";
 import { useAuth } from "@/lib/auth-context";
-import { BRAND_COLOR } from "@/lib/config";
+import { useResponsiveLayout } from "@/lib/layout";
 import { readCache, writeCache } from "@/lib/offline-store";
 import { isLikelyOfflineError } from "@/lib/sync";
-import { useResponsiveLayout } from "@/lib/layout";
+import { useTheme } from "@/lib/theme-context";
 import type { NotificationItem } from "@/lib/types";
 
 export default function NotificationsScreen() {
   const { user } = useAuth();
+  const { colors } = useTheme();
   const { contentMaxWidth } = useResponsiveLayout();
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -40,8 +44,7 @@ export default function NotificationsScreen() {
             : [];
         setItems(list);
         setOffline(false);
-        const ts = await writeCache(user.id, "notifications", list);
-        setSavedAt(ts);
+        setSavedAt(await writeCache(user.id, "notifications", list));
       }
     } catch (err) {
       if (isLikelyOfflineError(err)) setOffline(true);
@@ -70,34 +73,59 @@ export default function NotificationsScreen() {
   };
 
   return (
-    <View style={[styles.root, contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null]}>
+    <View
+      style={[
+        styles.root,
+        { backgroundColor: colors.background },
+        contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null,
+      ]}
+    >
       <View style={styles.bannerPad}>
         <OfflineBanner offline={offline} savedAt={savedAt} onSync={() => void load()} syncing={loading} />
       </View>
 
       {items.some((x) => !x.isRead) && !offline ? (
-        <Pressable onPress={() => void markAll()} style={styles.markAllBtn}>
-          <Text style={styles.markAllText}>Mark all read</Text>
-        </Pressable>
+        <View style={styles.topAction}>
+          <Button
+            variant="ghost"
+            label="Mark all read"
+            icon={<CheckCheck size={16} color={colors.primary} />}
+            onPress={() => void markAll()}
+          />
+        </View>
       ) : null}
 
       <FlatList
         data={items}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={BRAND_COLOR} />}
+        refreshControl={
+          <RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={colors.primary} />
+        }
         ListEmptyComponent={
-          <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>No alerts yet</Text>
-            <Text style={styles.emptyText}>Bus changes, seat reminders, and updates appear here.</Text>
-          </View>
+          <EmptyState
+            icon={<Bell size={26} color={colors.mutedForeground} />}
+            title="No alerts yet"
+            description="Bus changes, seat reminders, and updates appear here."
+          />
         }
         renderItem={({ item }) => (
-          <View style={[styles.card, !item.isRead && styles.unread]}>
-            <Text style={styles.title}>{item.title}</Text>
-            <Text style={styles.body}>{item.message}</Text>
+          <View
+            style={[
+              styles.card,
+              {
+                backgroundColor: item.isRead ? colors.card : colors.brandSoft,
+                borderColor: item.isRead ? colors.border : colors.brandBorder,
+              },
+            ]}
+          >
+            <View style={styles.row}>
+              {!item.isRead ? <View style={[styles.unreadDot, { backgroundColor: colors.primary }]} /> : null}
+              <Text style={[TYPE.bodyStrong, { color: colors.foreground, flex: 1 }]}>{item.title}</Text>
+            </View>
+            <Text style={[TYPE.body, { fontSize: 13, color: colors.mutedForeground }]}>{item.message}</Text>
             {item.createdAt ? (
-              <Text style={styles.time}>
+              <Text style={[TYPE.label, { color: colors.mutedForeground }]}>
                 {new Date(item.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
               </Text>
             ) : null}
@@ -111,22 +139,14 @@ export default function NotificationsScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   bannerPad: { paddingHorizontal: 16, paddingTop: 12 },
-  markAllBtn: { alignSelf: "flex-end", paddingHorizontal: 16, paddingVertical: 10 },
-  markAllText: { color: BRAND_COLOR, fontWeight: "700", fontSize: 13 },
+  topAction: { alignItems: "flex-end", paddingHorizontal: 12, paddingTop: 4 },
   list: { padding: 16, gap: 10 },
   card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 14,
+    borderRadius: RADII.card,
     padding: 14,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
     gap: 4,
   },
-  unread: { borderColor: "#c4b5fd", backgroundColor: "#faf5ff" },
-  title: { fontSize: 14, fontWeight: "700", color: "#111827" },
-  body: { fontSize: 13, color: "#4b5563", lineHeight: 18 },
-  time: { fontSize: 11, color: "#9ca3af", marginTop: 2 },
-  empty: { alignItems: "center", paddingTop: 60, gap: 6 },
-  emptyTitle: { fontSize: 16, fontWeight: "700", color: "#111827" },
-  emptyText: { fontSize: 13, color: "#6b7280", textAlign: "center" },
+  row: { flexDirection: "row", alignItems: "center", gap: 8 },
+  unreadDot: { width: 8, height: 8, borderRadius: 4 },
 });

@@ -1,15 +1,46 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert as NativeAlert,
+  Animated,
+  Image,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useRouter } from "expo-router";
-import { BRAND_COLOR } from "@/lib/config";
+import {
+  Bell,
+  Bug,
+  CalendarDays,
+  ChevronRight,
+  Download,
+  HardDrive,
+  LogOut,
+  MapPin,
+  ReceiptIndianRupee,
+  RefreshCw,
+  ShieldAlert,
+  TicketCheck,
+  Trash2,
+  Wallet,
+} from "lucide-react-native";
+import { Badge, Button, Card, SectionTitle, Segmented } from "@/components/ui";
+import { RADII, TYPE } from "@/constants/theme";
 import { useAuth } from "@/lib/auth-context";
-import { useAppUpdate } from "@/lib/update-context";
-import { clearUserOfflineData, loadOutbox } from "@/lib/offline-store";
+import { formatRoleLabel, initialsOf } from "@/lib/format";
 import { useResponsiveLayout } from "@/lib/layout";
+import { clearUserOfflineData, loadOutbox } from "@/lib/offline-store";
+import { useTheme, type ThemeMode } from "@/lib/theme-context";
+import { useAppUpdate } from "@/lib/update-context";
 import { formatMb } from "@/lib/updates";
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const { colors, mode, setMode } = useTheme();
   const { user, pushStatus, refreshPush, signOut } = useAuth();
   const { state: updateState, currentVersion, checkNow, retryDownload, installReady } = useAppUpdate();
   const { contentMaxWidth } = useResponsiveLayout();
@@ -49,7 +80,7 @@ export default function ProfileScreen() {
       setCacheMsg("Offline cache cleared.");
     };
     if (pendingCount > 0) {
-      Alert.alert(
+      NativeAlert.alert(
         "Unsynced attendance marks",
         `${pendingCount} attendance mark${pendingCount === 1 ? "" : "s"} have not synced yet. Clear them anyway?`,
         [
@@ -64,7 +95,7 @@ export default function ProfileScreen() {
 
   const onSignOutPress = async () => {
     if (pendingCount > 0) {
-      Alert.alert(
+      NativeAlert.alert(
         "Unsynced attendance marks",
         `${pendingCount} attendance mark${pendingCount === 1 ? "" : "s"} are still waiting to sync. Signing out clears this device's offline cache.`,
         [
@@ -95,8 +126,8 @@ export default function ProfileScreen() {
         return `Up to date (v${currentVersion})`;
       case "downloading":
         return updateState.totalBytes > 0
-          ? `Downloading ${updateState.version} in background · ${pct ?? 0}% (${formatMb(updateState.bytesWritten)} / ${formatMb(updateState.totalBytes)})`
-          : `Downloading ${updateState.version} in background… (${formatMb(updateState.bytesWritten)})`;
+          ? `Downloading ${updateState.version} · ${pct ?? 0}% (${formatMb(updateState.bytesWritten)} / ${formatMb(updateState.totalBytes)})`
+          : `Downloading ${updateState.version}… (${formatMb(updateState.bytesWritten)})`;
       case "ready":
         return `Update ${updateState.version} downloaded and ready to install`;
       case "error":
@@ -106,6 +137,53 @@ export default function ProfileScreen() {
     }
   })();
 
+  const quickLinks = [
+    { label: "Alerts & notifications", icon: Bell, onPress: () => router.push("/(tabs)/notifications") },
+    ...(user?.role === "student"
+      ? [
+          { label: "Onboarding & Face ID", icon: TicketCheck, onPress: () => router.push("/onboarding") },
+          { label: "Pass & wallet", icon: Wallet, onPress: () => router.push("/wallet") },
+          { label: "Leave early request", icon: LogOut, onPress: () => router.push("/leave-early") },
+        ]
+      : user?.role === "teacher" || user?.role === "faculty"
+        ? [
+            { label: "Gate passes", icon: TicketCheck, onPress: () => router.push("/teacher-gate-passes") },
+            { label: "Class schedule", icon: CalendarDays, onPress: () => router.push("/teacher-schedule") },
+            { label: "My commute", icon: MapPin, onPress: () => router.push("/teacher-commute") },
+          ]
+        : user?.role === "developer"
+          ? [{ label: "Error inbox", icon: Bug, onPress: () => router.push("/developer-errors") }]
+          : user?.role === "super_admin"
+            ? [
+                { label: "Campuses", icon: MapPin, onPress: () => router.push("/super-admin-campuses") },
+                { label: "Inter-campus trips", icon: CalendarDays, onPress: () => router.push("/super-admin-trips") },
+                { label: "Accounts & roles", icon: ShieldAlert, onPress: () => router.push("/admin-users") },
+              ]
+            : user?.role === "transport_engineer"
+              ? [
+                  { label: "Hardware & transit locks", icon: ShieldAlert, onPress: () => router.push("/engineer-hardware") },
+                ]
+              : user?.role === "admin"
+                ? [
+                    { label: "Accounts & roles", icon: ShieldAlert, onPress: () => router.push("/admin-users") },
+                    { label: "Zones & payroll", icon: ReceiptIndianRupee, onPress: () => router.push("/admin-zones") },
+                    { label: "Campuses", icon: MapPin, onPress: () => router.push("/super-admin-campuses") },
+                  ]
+                : user?.role === "transport_manager" || user?.role === "transport_admin"
+                  ? [
+                      { label: "Security alerts", icon: ShieldAlert, onPress: () => router.push("/manager-security") },
+                      { label: "Live fleet map", icon: MapPin, onPress: () => router.push("/manager-fleet") },
+                      { label: "Fee submissions", icon: ReceiptIndianRupee, onPress: () => router.push("/manager-payments") },
+                      ...(user.role === "transport_admin"
+                        ? [
+                            { label: "Accounts & roles", icon: ShieldAlert, onPress: () => router.push("/admin-users") },
+                            { label: "Zones & payroll", icon: ReceiptIndianRupee, onPress: () => router.push("/admin-zones") },
+                          ]
+                        : []),
+                    ]
+                  : []),
+  ];
+
   return (
     <ScrollView
       contentContainerStyle={[
@@ -113,199 +191,197 @@ export default function ProfileScreen() {
         contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null,
       ]}
     >
-      <View style={styles.card}>
-        <Text style={styles.name}>{user?.fullName || "User"}</Text>
-        <Text style={styles.email}>{user?.email}</Text>
-        <View style={styles.roleBadge}>
-          <Text style={styles.roleText}>{(user?.role || "student").replace(/_/g, " ")}</Text>
+      <Card>
+        <View style={styles.profileRow}>
+          {user?.photoUrl ? (
+            <Image source={{ uri: user.photoUrl }} style={[styles.avatar, { borderColor: colors.border }]} />
+          ) : (
+            <View style={[styles.avatarFallback, { backgroundColor: colors.brandSoft, borderColor: colors.brandBorder }]}>
+              <Text style={[TYPE.sectionTitle, { color: colors.primary }]}>
+                {initialsOf(user?.fullName)}
+              </Text>
+            </View>
+          )}
+          <View style={styles.profileMeta}>
+            <Text style={[TYPE.pageTitle, { fontSize: 20, color: colors.foreground }]} numberOfLines={1}>
+              {user?.fullName || "User"}
+            </Text>
+            <Text style={[TYPE.body, { color: colors.mutedForeground }]} numberOfLines={1}>
+              {user?.email}
+            </Text>
+            <View style={{ marginTop: 4 }}>
+              <Badge tone="brand">{formatRoleLabel(user?.role)}</Badge>
+            </View>
+          </View>
         </View>
-      </View>
+      </Card>
 
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Quick access</Text>
-        <Pressable onPress={() => router.push("/(tabs)/notifications")} style={styles.secondaryBtn}>
-          <Text style={styles.secondaryText}>Alerts &amp; notifications</Text>
-        </Pressable>
-        {user?.role === "student" ? (
-          <>
-            <Pressable onPress={() => router.push("/wallet")} style={styles.secondaryBtn}>
-              <Text style={styles.secondaryText}>Pass &amp; wallet</Text>
-            </Pressable>
-            <Pressable onPress={() => router.push("/leave-early")} style={styles.secondaryBtn}>
-              <Text style={styles.secondaryText}>Leave early request</Text>
-            </Pressable>
-          </>
-        ) : user?.role === "teacher" || user?.role === "faculty" ? (
-          <>
-            <Pressable onPress={() => router.push("/teacher-gate-passes")} style={styles.secondaryBtn}>
-              <Text style={styles.secondaryText}>Gate passes</Text>
-            </Pressable>
-            <Pressable onPress={() => router.push("/teacher-schedule")} style={styles.secondaryBtn}>
-              <Text style={styles.secondaryText}>Class schedule</Text>
-            </Pressable>
-            <Pressable onPress={() => router.push("/teacher-commute")} style={styles.secondaryBtn}>
-              <Text style={styles.secondaryText}>My commute</Text>
-            </Pressable>
-          </>
-        ) : user?.role === "developer" ? (
-          <Pressable onPress={() => router.push("/developer-errors")} style={styles.secondaryBtn}>
-            <Text style={styles.secondaryText}>Error inbox</Text>
+      <Card>
+        <SectionTitle>Appearance</SectionTitle>
+        <Segmented<ThemeMode>
+          options={[
+            { value: "system", label: "System" },
+            { value: "light", label: "Light" },
+            { value: "dark", label: "Dark" },
+          ]}
+          value={mode}
+          onChange={setMode}
+        />
+      </Card>
+
+      <Card style={{ gap: 6 }}>
+        <SectionTitle>Quick access</SectionTitle>
+        {quickLinks.map((item) => (
+          <Pressable
+            key={item.label}
+            onPress={item.onPress}
+            style={({ pressed }) => [
+              styles.linkRow,
+              { borderColor: colors.border, backgroundColor: pressed ? colors.subtle : colors.card },
+            ]}
+          >
+            <item.icon size={18} color={colors.primary} />
+            <Text style={[TYPE.bodyStrong, { flex: 1, color: colors.foreground }]}>{item.label}</Text>
+            <ChevronRight size={18} color={colors.mutedForeground} />
           </Pressable>
-        ) : user?.role === "transport_manager" || user?.role === "transport_admin" || user?.role === "admin" ? (
-          <>
-            <Pressable onPress={() => router.push("/manager-security")} style={styles.secondaryBtn}>
-              <Text style={styles.secondaryText}>Security alerts</Text>
-            </Pressable>
-            <Pressable onPress={() => router.push("/manager-fleet")} style={styles.secondaryBtn}>
-              <Text style={styles.secondaryText}>Live fleet</Text>
-            </Pressable>
-            <Pressable onPress={() => router.push("/manager-payments")} style={styles.secondaryBtn}>
-              <Text style={styles.secondaryText}>Pending fee submissions</Text>
-            </Pressable>
-          </>
-        ) : null}
-      </View>
+        ))}
+      </Card>
 
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Offline storage</Text>
-        <Text style={styles.muted}>{cacheMsg}</Text>
+      <Card>
+        <View style={styles.headerRow}>
+          <HardDrive size={18} color={colors.primary} />
+          <SectionTitle>Offline storage</SectionTitle>
+        </View>
+        <Text style={[TYPE.body, { fontSize: 13, color: colors.mutedForeground }]}>{cacheMsg}</Text>
         {pendingCount > 0 ? (
-          <Text style={styles.warn}>{pendingCount} attendance mark{pendingCount === 1 ? "" : "s"} waiting to sync.</Text>
+          <Text style={[TYPE.labelStrong, { color: colors.warning }]}>
+            {pendingCount} attendance mark{pendingCount === 1 ? "" : "s"} waiting to sync.
+          </Text>
         ) : null}
-        <Pressable onPress={() => void onClearCache()} style={styles.secondaryBtn}>
-          <Text style={styles.secondaryText}>Clear offline cache</Text>
-        </Pressable>
-      </View>
+        <Button
+          variant="secondary"
+          label="Clear offline cache"
+          icon={<Trash2 size={16} color={colors.foreground} />}
+          onPress={() => void onClearCache()}
+        />
+      </Card>
 
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Push notifications</Text>
-        <Text style={styles.muted}>{pushStatus}</Text>
-        <Pressable onPress={() => void refreshPush()} style={styles.secondaryBtn}>
-          <Text style={styles.secondaryText}>Refresh push registration</Text>
-        </Pressable>
-      </View>
+      <Card>
+        <View style={styles.headerRow}>
+          <Bell size={18} color={colors.primary} />
+          <SectionTitle>Push notifications</SectionTitle>
+        </View>
+        <Text style={[TYPE.body, { fontSize: 13, color: colors.mutedForeground }]}>{pushStatus}</Text>
+        <Button
+          variant="secondary"
+          label="Refresh push registration"
+          icon={<RefreshCw size={16} color={colors.foreground} />}
+          onPress={() => void refreshPush()}
+        />
+      </Card>
 
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>App updates</Text>
-        <Text style={[styles.muted, updateState.phase === "error" && styles.errText]}>{updateSummary}</Text>
+      <Card>
+        <View style={styles.headerRow}>
+          <Download size={18} color={colors.primary} />
+          <SectionTitle>App updates</SectionTitle>
+        </View>
+        <Text
+          style={[
+            TYPE.body,
+            { fontSize: 13, color: updateState.phase === "error" ? colors.danger : colors.mutedForeground },
+          ]}
+        >
+          {updateSummary}
+        </Text>
 
         {updateState.phase === "downloading" ? (
-          <View style={styles.track}>
-            <Animated.View style={[styles.fill, { width: pct !== null ? progressWidth : "35%" }]} />
+          <View style={[styles.track, { backgroundColor: colors.brandSoft }]}>
+            <Animated.View
+              style={[
+                styles.fill,
+                { backgroundColor: colors.primary, width: pct !== null ? progressWidth : "35%" },
+              ]}
+            />
           </View>
         ) : null}
 
         {Platform.OS === "android" ? (
           updateState.phase === "ready" ? (
-            <View style={styles.updateActions}>
-              <Pressable onPress={() => void installReady()} style={styles.primaryBtn}>
-                <Text style={styles.primaryText}>Install update {updateState.version}</Text>
-              </Pressable>
-              <Pressable onPress={() => void checkNow(true)} style={styles.secondaryBtn}>
-                <Text style={styles.secondaryText}>Check again</Text>
-              </Pressable>
+            <View style={{ gap: 8 }}>
+              <Button variant="primary" label={`Install update ${updateState.version}`} onPress={() => void installReady()} />
+              <Button variant="secondary" label="Check again" onPress={() => void checkNow(true)} />
             </View>
           ) : updateState.phase === "downloading" ? (
-            <View style={[styles.secondaryBtn, styles.rowBtn]}>
-              <ActivityIndicator size="small" color={BRAND_COLOR} />
-              <Text style={styles.secondaryText}>
+            <View style={[styles.downloadingRow, { borderColor: colors.border, backgroundColor: colors.subtle }]}>
+              <ActivityIndicator size="small" color={colors.primary} />
+              <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>
                 Downloading in background{pct !== null ? ` (${pct}%)` : "…"}
               </Text>
             </View>
           ) : updateState.phase === "error" && updateState.version ? (
-            <Pressable onPress={() => void retryDownload()} style={styles.primaryBtn}>
-              <Text style={styles.primaryText}>Retry download</Text>
-            </Pressable>
+            <Button variant="primary" label="Retry download" onPress={() => void retryDownload()} />
           ) : (
-            <Pressable
+            <Button
+              variant="secondary"
+              loading={updateState.phase === "checking"}
+              label={updateState.phase === "checking" ? "Checking…" : "Check for updates"}
               onPress={() => void checkNow(true)}
-              disabled={updateState.phase === "checking"}
-              style={[styles.secondaryBtn, styles.rowBtn]}
-            >
-              {updateState.phase === "checking" ? <ActivityIndicator size="small" color={BRAND_COLOR} /> : null}
-              <Text style={styles.secondaryText}>
-                {updateState.phase === "checking" ? "Checking…" : "Check for updates"}
-              </Text>
-            </Pressable>
+            />
           )
         ) : null}
-      </View>
+      </Card>
 
-      <Pressable onPress={() => void onSignOutPress()} style={styles.signOutBtn}>
-        <Text style={styles.signOutText}>Sign out</Text>
-      </Pressable>
+      <Button
+        variant="danger"
+        size="lg"
+        block
+        label="Sign out"
+        icon={<LogOut size={18} color={colors.danger} />}
+        onPress={() => void onSignOutPress()}
+      />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { padding: 16, gap: 12, paddingBottom: 28 },
-  card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 16,
-    padding: 16,
-    gap: 6,
+  root: { padding: 16, gap: 12, paddingBottom: 32 },
+  profileRow: { flexDirection: "row", alignItems: "center", gap: 14 },
+  avatar: { width: 56, height: 56, borderRadius: 28, borderWidth: 1 },
+  avatarFallback: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  name: { fontSize: 19, fontWeight: "800", color: "#111827" },
-  email: { fontSize: 14, color: "#6b7280" },
-  roleBadge: {
-    alignSelf: "flex-start",
-    backgroundColor: "#ede9fe",
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    marginTop: 4,
+  profileMeta: { flex: 1, minWidth: 0, gap: 2 },
+  headerRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  linkRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 48,
+    paddingHorizontal: 12,
+    borderRadius: RADII.control,
+    borderWidth: 1,
   },
-  roleText: { color: BRAND_COLOR, fontWeight: "700", fontSize: 12, textTransform: "capitalize" },
-  sectionTitle: { fontSize: 15, fontWeight: "700", color: "#111827" },
-  muted: { fontSize: 13, color: "#6b7280" },
-  errText: { color: "#b91c1c" },
-  warn: { fontSize: 12, color: "#92400e", fontWeight: "600" },
   track: {
     height: 7,
     borderRadius: 999,
-    backgroundColor: "#ede9fe",
     overflow: "hidden",
-    marginTop: 4,
   },
   fill: {
     height: "100%",
     borderRadius: 999,
-    backgroundColor: BRAND_COLOR,
   },
-  updateActions: { gap: 8, marginTop: 4 },
-  primaryBtn: {
-    backgroundColor: BRAND_COLOR,
-    borderRadius: 10,
-    paddingVertical: 11,
-    alignItems: "center",
-    marginTop: 4,
-  },
-  primaryText: { fontSize: 14, fontWeight: "700", color: "#ffffff" },
-  secondaryBtn: {
+  downloadingRow: {
+    minHeight: 44,
+    borderRadius: RADII.control,
     borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 10,
-    paddingVertical: 10,
-    alignItems: "center",
-    marginTop: 6,
-  },
-  rowBtn: {
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "center",
     gap: 8,
   },
-  secondaryText: { fontSize: 14, fontWeight: "600", color: "#111827" },
-  signOutBtn: {
-    backgroundColor: "#fef2f2",
-    borderWidth: 1,
-    borderColor: "#fecaca",
-    borderRadius: 12,
-    paddingVertical: 13,
-    alignItems: "center",
-    marginTop: 8,
-  },
-  signOutText: { color: "#b91c1c", fontWeight: "700", fontSize: 15 },
 });

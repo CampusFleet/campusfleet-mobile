@@ -1,15 +1,17 @@
 import { useEffect, useRef } from "react";
 import { ActivityIndicator, Animated, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { BRAND_COLOR } from "@/lib/config";
+import { TYPE } from "@/constants/theme";
+import { useTheme } from "@/lib/theme-context";
 import { useAppUpdate } from "@/lib/update-context";
 import { formatMb } from "@/lib/updates";
 
 /**
  * Top bar showing background APK download progress in real time, then a one-tap
- * "Install now" button as soon as the APK finishes downloading.
+ * "Install" button as soon as the APK finishes downloading.
  */
 export function UpdateBanner() {
+  const { colors } = useTheme();
   const { state, bannerDismissed, dismissBanner, installReady, retryDownload } = useAppUpdate();
   const barAnim = useRef(new Animated.Value(0)).current;
 
@@ -40,63 +42,76 @@ export function UpdateBanner() {
     outputRange: ["0%", "100%"],
   });
 
+  const isErr = state.phase === "error";
+  const bg = isErr ? colors.dangerSoft : colors.brandSoft;
+  const border = isErr ? colors.dangerBorder : colors.brandBorder;
+  const titleColor = isErr ? colors.danger : colors.brandText;
+
   return (
-    <SafeAreaView edges={["top"]} style={styles.safe}>
-      <View style={styles.wrap}>
+    <SafeAreaView edges={["top"]} style={{ backgroundColor: bg }}>
+      <View style={[styles.wrap, { backgroundColor: bg, borderBottomColor: border }]}>
         {state.phase === "downloading" ? (
           <>
             <View style={styles.row}>
-              <ActivityIndicator size="small" color={BRAND_COLOR} />
+              <ActivityIndicator size="small" color={colors.primary} />
               <View style={styles.copy}>
-                <Text style={styles.title} numberOfLines={1}>
+                <Text style={[TYPE.bodyStrong, { fontSize: 13, color: titleColor }]} numberOfLines={1}>
                   Downloading update {state.version}… {pct !== null ? `${pct}%` : ""}
                 </Text>
-                <Text style={styles.sub} numberOfLines={1}>
+                <Text style={[TYPE.label, { color: colors.mutedForeground }]} numberOfLines={1}>
                   {state.totalBytes > 0
                     ? `${formatMb(state.bytesWritten)} / ${formatMb(state.totalBytes)}`
                     : formatMb(state.bytesWritten)}
                 </Text>
               </View>
               <Pressable onPress={dismissBanner} style={styles.dismiss}>
-                <Text style={styles.dismissText}>Hide</Text>
+                <Text style={[TYPE.labelStrong, { color: titleColor }]}>Hide</Text>
               </Pressable>
             </View>
-            <View style={styles.track}>
-              <Animated.View style={[styles.fill, { width: pct !== null ? progressWidth : "35%" }]} />
+            <View style={[styles.track, { backgroundColor: colors.border }]}>
+              <Animated.View
+                style={[styles.fill, { backgroundColor: colors.primary, width: pct !== null ? progressWidth : "35%" }]}
+              />
             </View>
           </>
         ) : state.phase === "ready" ? (
           <View style={styles.row}>
             <View style={styles.copy}>
-              <Text style={styles.title} numberOfLines={1}>
+              <Text style={[TYPE.bodyStrong, { fontSize: 13, color: titleColor }]} numberOfLines={1}>
                 Update {state.version} ready to install
               </Text>
-              <Text style={styles.sub} numberOfLines={1}>
+              <Text style={[TYPE.label, { color: colors.mutedForeground }]} numberOfLines={1}>
                 Downloaded in background · Tap Install when ready
               </Text>
             </View>
-            <Pressable onPress={() => void installReady()} style={styles.primary}>
-              <Text style={styles.primaryText}>Install</Text>
+            <Pressable
+              onPress={() => void installReady()}
+              style={[styles.primary, { backgroundColor: colors.primary }]}
+            >
+              <Text style={[TYPE.labelStrong, { color: colors.primaryForeground }]}>Install</Text>
             </Pressable>
             <Pressable onPress={dismissBanner} style={styles.dismiss}>
-              <Text style={styles.dismissText}>Later</Text>
+              <Text style={[TYPE.labelStrong, { color: titleColor }]}>Later</Text>
             </Pressable>
           </View>
         ) : (
           <View style={styles.row}>
             <View style={styles.copy}>
-              <Text style={[styles.title, styles.errTitle]} numberOfLines={1}>
+              <Text style={[TYPE.bodyStrong, { fontSize: 13, color: titleColor }]} numberOfLines={1}>
                 Update {state.version} download failed
               </Text>
-              <Text style={styles.sub} numberOfLines={1}>
+              <Text style={[TYPE.label, { color: colors.mutedForeground }]} numberOfLines={1}>
                 {state.message}
               </Text>
             </View>
-            <Pressable onPress={() => void retryDownload()} style={styles.primary}>
-              <Text style={styles.primaryText}>Retry</Text>
+            <Pressable
+              onPress={() => void retryDownload()}
+              style={[styles.primary, { backgroundColor: colors.primary }]}
+            >
+              <Text style={[TYPE.labelStrong, { color: colors.primaryForeground }]}>Retry</Text>
             </Pressable>
             <Pressable onPress={dismissBanner} style={styles.dismiss}>
-              <Text style={styles.dismissText}>Hide</Text>
+              <Text style={[TYPE.labelStrong, { color: titleColor }]}>Hide</Text>
             </Pressable>
           </View>
         )}
@@ -106,42 +121,36 @@ export function UpdateBanner() {
 }
 
 const styles = StyleSheet.create({
-  safe: { backgroundColor: "#ede9fe" },
   wrap: {
     paddingHorizontal: 14,
     paddingVertical: 9,
     gap: 7,
     borderBottomWidth: 1,
-    borderBottomColor: "#c4b5fd",
-    backgroundColor: "#ede9fe",
   },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
   },
-  copy: { flex: 1, gap: 1 },
-  title: { color: "#4c1d95", fontSize: 13, fontWeight: "700" },
-  errTitle: { color: "#991b1b" },
-  sub: { color: "#5b21b6", fontSize: 11 },
+  copy: { flex: 1, gap: 1, minWidth: 0 },
   track: {
     height: 5,
     borderRadius: 999,
-    backgroundColor: "#ddd6fe",
     overflow: "hidden",
   },
   fill: {
     height: "100%",
     borderRadius: 999,
-    backgroundColor: BRAND_COLOR,
   },
   primary: {
-    backgroundColor: BRAND_COLOR,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    minHeight: 36,
+    borderRadius: 9,
+    paddingHorizontal: 14,
+    justifyContent: "center",
   },
-  primaryText: { color: "#ffffff", fontSize: 12, fontWeight: "700" },
-  dismiss: { paddingHorizontal: 6, paddingVertical: 6 },
-  dismissText: { color: "#5b21b6", fontSize: 12, fontWeight: "600" },
+  dismiss: {
+    minHeight: 36,
+    paddingHorizontal: 8,
+    justifyContent: "center",
+  },
 });

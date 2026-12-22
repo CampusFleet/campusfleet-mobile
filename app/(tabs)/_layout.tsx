@@ -1,31 +1,35 @@
 import { Pressable } from "react-native";
-import { SymbolView } from "expo-symbols";
 import { Tabs, useRouter } from "expo-router";
+import { Bell, BusFront, MapPin, MessageSquare, QrCode, User } from "lucide-react-native";
 import { useAuth } from "@/lib/auth-context";
-import { BRAND_COLOR } from "@/lib/config";
 import { isCrewOrManageRole, isTeacherRole } from "@/lib/format";
+import { useTheme } from "@/lib/theme-context";
 
 function HeaderAlertsButton() {
   const router = useRouter();
+  const { colors } = useTheme();
   return (
     <Pressable
       onPress={() => router.push("/(tabs)/notifications")}
       accessibilityRole="button"
       accessibilityLabel="Open alerts"
       hitSlop={8}
-      style={{ marginRight: 14 }}
+      style={{
+        width: 44,
+        height: 44,
+        marginRight: 6,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
     >
-      <SymbolView
-        name={{ ios: "bell.fill", android: "notifications", web: "notifications" }}
-        tintColor={BRAND_COLOR}
-        size={22}
-      />
+      <Bell size={22} color={colors.foreground} strokeWidth={2} />
     </Pressable>
   );
 }
 
 export default function TabLayout() {
   const { user } = useAuth();
+  const { colors } = useTheme();
   const isCrew = isCrewOrManageRole(user?.role);
   const isTeacher = isTeacherRole(user?.role);
   const isStudent = user?.role === "student";
@@ -34,8 +38,24 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: BRAND_COLOR,
-        headerTitleStyle: { fontWeight: "700" },
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.mutedForeground,
+        tabBarStyle: {
+          backgroundColor: colors.tabBar,
+          borderTopColor: colors.border,
+        },
+        tabBarLabelStyle: {
+          fontSize: 12,
+          fontWeight: "600",
+        },
+        headerStyle: {
+          backgroundColor: colors.card,
+          borderBottomColor: colors.border,
+          borderBottomWidth: 1,
+        },
+        headerShadowVisible: false,
+        headerTintColor: colors.foreground,
+        headerTitleStyle: { fontWeight: "700", fontSize: 18 },
         headerRight: () => (isStudent ? <HeaderAlertsButton /> : null),
       }}
     >
@@ -51,13 +71,7 @@ export default function TabLayout() {
                 : user?.role === "student"
                   ? "My Commute"
                   : "Home",
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{ ios: "bus.fill", android: "directions_bus", web: "directions_bus" }}
-              tintColor={color}
-              size={24}
-            />
-          ),
+          tabBarIcon: ({ color }) => <BusFront size={23} color={color} strokeWidth={2} />,
         }}
       />
       <Tabs.Screen
@@ -65,13 +79,7 @@ export default function TabLayout() {
         options={{
           title: "Pass",
           href: hideStudentTabs ? null : undefined,
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{ ios: "qrcode", android: "qr_code_2", web: "qr_code_2" }}
-              tintColor={color}
-              size={24}
-            />
-          ),
+          tabBarIcon: ({ color }) => <QrCode size={23} color={color} strokeWidth={2} />,
         }}
       />
       <Tabs.Screen
@@ -79,26 +87,14 @@ export default function TabLayout() {
         options={{
           title: "Radar",
           href: hideStudentTabs ? null : undefined,
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{ ios: "location.fill", android: "my_location", web: "my_location" }}
-              tintColor={color}
-              size={24}
-            />
-          ),
+          tabBarIcon: ({ color }) => <MapPin size={23} color={color} strokeWidth={2} />,
         }}
       />
       <Tabs.Screen
         name="chat"
         options={{
           title: "Chat",
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{ ios: "bubble.left.and.bubble.right.fill", android: "chat", web: "chat" }}
-              tintColor={color}
-              size={24}
-            />
-          ),
+          tabBarIcon: ({ color }) => <MessageSquare size={23} color={color} strokeWidth={2} />,
         }}
       />
       <Tabs.Screen
@@ -106,26 +102,14 @@ export default function TabLayout() {
         options={{
           title: "Alerts",
           href: hideStudentTabs ? undefined : null,
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{ ios: "bell.fill", android: "notifications", web: "notifications" }}
-              tintColor={color}
-              size={24}
-            />
-          ),
+          tabBarIcon: ({ color }) => <Bell size={23} color={color} strokeWidth={2} />,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: "Account",
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{ ios: "person.fill", android: "person", web: "person" }}
-              tintColor={color}
-              size={24}
-            />
-          ),
+          tabBarIcon: ({ color }) => <User size={23} color={color} strokeWidth={2} />,
         }}
       />
     </Tabs>

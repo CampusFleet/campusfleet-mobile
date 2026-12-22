@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Card, SectionTitle } from "@/components/ui";
+import { TYPE } from "@/constants/theme";
 import { apiFetch } from "@/lib/auth";
-import { BRAND_COLOR } from "@/lib/config";
+import { to12h } from "@/lib/format";
 import { useResponsiveLayout } from "@/lib/layout";
+import { useTheme } from "@/lib/theme-context";
 
 interface ClassItem {
   id: string;
@@ -28,6 +31,7 @@ interface ScheduleRow {
 }
 
 export default function TeacherScheduleScreen() {
+  const { colors } = useTheme();
   const { contentMaxWidth } = useResponsiveLayout();
   const [classes, setClasses] = useState<ClassItem[]>([]);
   const [shifts, setShifts] = useState<ShiftItem[]>([]);
@@ -61,28 +65,30 @@ export default function TeacherScheduleScreen() {
         styles.container,
         contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null,
       ]}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={BRAND_COLOR} />}
+      refreshControl={
+        <RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={colors.primary} />
+      }
     >
       {loading && !classes.length ? (
-        <ActivityIndicator size="large" color={BRAND_COLOR} style={{ marginTop: 40 }} />
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
       ) : (
         <>
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Assigned classes ({classes.length})</Text>
+          <Card>
+            <SectionTitle>Assigned classes ({classes.length})</SectionTitle>
             {!classes.length ? (
-              <Text style={styles.muted}>No classes assigned yet.</Text>
+              <Text style={[TYPE.body, { color: colors.mutedForeground }]}>No classes assigned yet.</Text>
             ) : (
               classes.map((cls) => {
                 const classSched = schedules.filter((r) => r.class_id === cls.id);
                 return (
-                  <View key={cls.id} style={styles.item}>
-                    <Text style={styles.itemTitle}>{cls.name}</Text>
-                    <Text style={styles.muted}>
+                  <View key={cls.id} style={[styles.item, { borderTopColor: colors.border }]}>
+                    <Text style={[TYPE.bodyStrong, { fontSize: 15, color: colors.foreground }]}>{cls.name}</Text>
+                    <Text style={[TYPE.label, { color: colors.mutedForeground }]}>
                       {[cls.department, cls.semester ? `Sem ${cls.semester}` : null]
                         .filter(Boolean)
                         .join(" · ") || "Class section"}
                     </Text>
-                    <Text style={styles.meta}>
+                    <Text style={[TYPE.labelStrong, { color: colors.primary }]}>
                       {cls.activeCommuters ?? 0} commuters / {cls.studentCount ?? 0} enrolled
                     </Text>
                     {classSched.length ? (
@@ -90,9 +96,9 @@ export default function TeacherScheduleScreen() {
                         {classSched.slice(0, 7).map((sc, idx) => {
                           const sh = sc.shift_id ? shiftMap.get(sc.shift_id) : null;
                           return (
-                            <Text key={`${cls.id}-${sc.day_of_week}-${idx}`} style={styles.schedLine}>
+                            <Text key={`${cls.id}-${sc.day_of_week}-${idx}`} style={[TYPE.label, { color: colors.foreground }]}>
                               {sc.day_of_week}: {sh?.name || "Shift"}{" "}
-                              {sh?.start_time ? `(${sh.start_time.slice(0, 5)})` : ""}
+                              {sh?.start_time ? `(${to12h(sh.start_time)})` : ""}
                             </Text>
                           );
                         })}
@@ -102,19 +108,21 @@ export default function TeacherScheduleScreen() {
                 );
               })
             )}
-          </View>
+          </Card>
 
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Daily commuter shifts</Text>
+          <Card>
+            <SectionTitle>Daily commuter shifts</SectionTitle>
             {!shifts.length ? (
-              <Text style={styles.muted}>No active shifts available.</Text>
+              <Text style={[TYPE.body, { color: colors.mutedForeground }]}>No active shifts available.</Text>
             ) : (
               shifts.map((s) => (
-                <View key={s.id} style={styles.item}>
-                  <Text style={styles.itemTitle}>{s.name}</Text>
-                  <Text style={styles.muted}>
+                <View key={s.id} style={[styles.item, { borderTopColor: colors.border }]}>
+                  <Text style={[TYPE.bodyStrong, { fontSize: 15, color: colors.foreground }]}>{s.name}</Text>
+                  <Text style={[TYPE.label, { color: colors.mutedForeground }]}>
                     {[
-                      s.start_time && s.end_time ? `${s.start_time.slice(0, 5)} – ${s.end_time.slice(0, 5)}` : s.start_time?.slice(0, 5),
+                      s.start_time && s.end_time
+                        ? `${to12h(s.start_time)} – ${to12h(s.end_time)}`
+                        : to12h(s.start_time),
                       s.direction?.replace(/_/g, " "),
                     ]
                       .filter(Boolean)
@@ -123,7 +131,7 @@ export default function TeacherScheduleScreen() {
                 </View>
               ))
             )}
-          </View>
+          </Card>
         </>
       )}
     </ScrollView>
@@ -131,25 +139,7 @@ export default function TeacherScheduleScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 12, paddingBottom: 28 },
-  card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 16,
-    padding: 16,
-    gap: 10,
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-  },
-  sectionTitle: { fontSize: 15, fontWeight: "800", color: "#111827" },
-  item: {
-    borderTopWidth: 1,
-    borderTopColor: "#f3f4f6",
-    paddingTop: 10,
-    gap: 2,
-  },
-  itemTitle: { fontSize: 15, fontWeight: "700", color: "#111827" },
-  muted: { fontSize: 13, color: "#6b7280" },
-  meta: { fontSize: 12, color: BRAND_COLOR, fontWeight: "700", marginTop: 2 },
+  container: { padding: 16, gap: 12, paddingBottom: 32 },
+  item: { borderTopWidth: 1, paddingTop: 10, gap: 2 },
   schedList: { marginTop: 4, gap: 2 },
-  schedLine: { fontSize: 12, color: "#374151" },
 });

@@ -1,18 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
+import { TicketCheck } from "lucide-react-native";
+import { Alert, Badge, Button, Card, EmptyState, Input } from "@/components/ui";
+import { TYPE } from "@/constants/theme";
 import { apiFetch } from "@/lib/auth";
-import { BRAND_COLOR } from "@/lib/config";
+import { to12h } from "@/lib/format";
 import { useResponsiveLayout } from "@/lib/layout";
+import { useTheme } from "@/lib/theme-context";
 
 interface GatePassItem {
   id: string;
@@ -27,12 +22,13 @@ interface GatePassItem {
 }
 
 export default function TeacherGatePassesScreen() {
+  const { colors } = useTheme();
   const { contentMaxWidth } = useResponsiveLayout();
   const [items, setItems] = useState<GatePassItem[]>([]);
   const [remarks, setRemarks] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -66,10 +62,10 @@ export default function TeacherGatePassesScreen() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) throw new Error(data.error || "Could not update request.");
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      setMsg(status === "APPROVED" ? "Gate pass approved." : "Gate pass rejected.");
+      setMsg({ tone: "success", text: status === "APPROVED" ? "Gate pass approved." : "Gate pass rejected." });
       void load();
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Could not update request.");
+      setMsg({ tone: "danger", text: e instanceof Error ? e.message : "Could not update request." });
     } finally {
       setBusyId(null);
     }
@@ -81,73 +77,82 @@ export default function TeacherGatePassesScreen() {
         styles.container,
         contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null,
       ]}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={BRAND_COLOR} />}
+      refreshControl={
+        <RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={colors.primary} />
+      }
     >
-      {msg ? (
-        <View style={styles.noticeBox}>
-          <Text style={styles.noticeText}>{msg}</Text>
-        </View>
-      ) : null}
+      {msg ? <Alert tone={msg.tone}>{msg.text}</Alert> : null}
 
       {loading && !items.length ? (
-        <ActivityIndicator size="large" color={BRAND_COLOR} style={{ marginTop: 40 }} />
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
       ) : !items.length ? (
-        <View style={styles.card}>
-          <Text style={styles.title}>No gate pass requests</Text>
-          <Text style={styles.muted}>Leave-early requests from your students appear here.</Text>
-        </View>
+        <Card>
+          <EmptyState
+            icon={<TicketCheck size={26} color={colors.mutedForeground} />}
+            title="No gate pass requests"
+            description="Leave-early requests from your students appear here."
+          />
+        </Card>
       ) : (
         items.map((item) => (
-          <View key={item.id} style={styles.card}>
+          <Card key={item.id}>
             <View style={styles.topRow}>
-              <Text style={styles.title}>{item.studentName || "Student"}</Text>
-              <Text
-                style={[
-                  styles.badge,
-                  item.status === "APPROVED" && styles.okBadge,
-                  item.status === "REJECTED" && styles.errBadge,
-                ]}
+              <Text style={[TYPE.sectionTitle, { flex: 1, color: colors.foreground }]}>
+                {item.studentName || "Student"}
+              </Text>
+              <Badge
+                tone={
+                  item.status === "APPROVED"
+                    ? "green"
+                    : item.status === "REJECTED"
+                      ? "red"
+                      : item.status === "PENDING"
+                        ? "amber"
+                        : "neutral"
+                }
               >
                 {item.status}
-              </Text>
+              </Badge>
             </View>
-            <Text style={styles.meta}>
-              {[item.className, item.shiftName, item.departs ? `Departs ${item.departs}` : null]
+            <Text style={[TYPE.labelStrong, { color: colors.primary }]}>
+              {[item.className, item.shiftName, item.departs ? `Departs ${to12h(item.departs)}` : null]
                 .filter(Boolean)
                 .join(" · ")}
             </Text>
-            <Text style={styles.reason}>{item.reason}</Text>
-            {item.busNumber ? <Text style={styles.okText}>Assigned bus: Bus {item.busNumber}</Text> : null}
-            {item.teacherRemarks ? <Text style={styles.muted}>Remarks: {item.teacherRemarks}</Text> : null}
+            <Text style={[TYPE.body, { color: colors.foreground }]}>{item.reason}</Text>
+            {item.busNumber ? (
+              <Text style={[TYPE.labelStrong, { color: colors.success }]}>Assigned bus: Bus {item.busNumber}</Text>
+            ) : null}
+            {item.teacherRemarks ? (
+              <Text style={[TYPE.label, { color: colors.mutedForeground }]}>Remarks: {item.teacherRemarks}</Text>
+            ) : null}
 
             {item.status === "PENDING" ? (
-              <View style={styles.actionsWrap}>
-                <TextInput
+              <View style={{ gap: 8, marginTop: 4 }}>
+                <Input
                   value={remarks[item.id] || ""}
                   onChangeText={(text) => setRemarks((prev) => ({ ...prev, [item.id]: text }))}
                   placeholder="Optional remark…"
-                  placeholderTextColor="#9ca3af"
-                  style={styles.input}
                 />
                 <View style={styles.btnRow}>
-                  <Pressable
+                  <Button
+                    variant="success"
                     disabled={busyId === item.id}
+                    label="Approve"
                     onPress={() => void review(item.id, "APPROVED")}
-                    style={styles.approveBtn}
-                  >
-                    <Text style={styles.approveText}>Approve</Text>
-                  </Pressable>
-                  <Pressable
+                    style={{ flex: 1 }}
+                  />
+                  <Button
+                    variant="danger"
                     disabled={busyId === item.id}
+                    label="Reject"
                     onPress={() => void review(item.id, "REJECTED")}
-                    style={styles.rejectBtn}
-                  >
-                    <Text style={styles.rejectText}>Reject</Text>
-                  </Pressable>
+                    style={{ flex: 1 }}
+                  />
                 </View>
               </View>
             ) : null}
-          </View>
+          </Card>
         ))
       )}
     </ScrollView>
@@ -155,40 +160,7 @@ export default function TeacherGatePassesScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 12, paddingBottom: 28 },
-  card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 16,
-    padding: 16,
-    gap: 6,
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-  },
+  container: { padding: 16, gap: 12, paddingBottom: 32 },
   topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  title: { flex: 1, fontSize: 16, fontWeight: "800", color: "#111827" },
-  meta: { fontSize: 12, color: BRAND_COLOR, fontWeight: "600" },
-  reason: { fontSize: 14, color: "#374151", lineHeight: 20, marginTop: 2 },
-  muted: { fontSize: 12, color: "#6b7280" },
-  okText: { fontSize: 12, color: "#059669", fontWeight: "700" },
-  badge: { fontSize: 10, fontWeight: "800", backgroundColor: "#fef3c7", color: "#92400e", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
-  okBadge: { backgroundColor: "#d1fae5", color: "#065f46" },
-  errBadge: { backgroundColor: "#fee2e2", color: "#991b1b" },
-  actionsWrap: { gap: 8, marginTop: 6 },
-  input: {
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 13,
-    color: "#111827",
-    backgroundColor: "#f9fafb",
-  },
   btnRow: { flexDirection: "row", gap: 8 },
-  approveBtn: { flex: 1, backgroundColor: "#059669", borderRadius: 10, paddingVertical: 11, alignItems: "center" },
-  approveText: { color: "#ffffff", fontWeight: "700", fontSize: 14 },
-  rejectBtn: { flex: 1, backgroundColor: "#fef2f2", borderWidth: 1, borderColor: "#fecaca", borderRadius: 10, paddingVertical: 11, alignItems: "center" },
-  rejectText: { color: "#b91c1c", fontWeight: "700", fontSize: 14 },
-  noticeBox: { backgroundColor: "#f5f3ff", padding: 12, borderRadius: 12, borderWidth: 1, borderColor: "#ddd6fe" },
-  noticeText: { color: BRAND_COLOR, fontSize: 13, fontWeight: "700" },
 });

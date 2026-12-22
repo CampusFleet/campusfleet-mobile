@@ -10,19 +10,44 @@ import {
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
+import {
+  AlertTriangle,
+  BusFront,
+  ChevronRight,
+  Clock,
+  LogOut,
+  MapPin,
+  MessageSquare,
+  Navigation,
+  Phone,
+  QrCode,
+  ShieldAlert,
+  Wallet,
+} from "lucide-react-native";
 import { CrewDutyView } from "@/components/CrewDutyView";
 import { InterCampusRsvpCard } from "@/components/InterCampusRsvpCard";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { RollCallCard } from "@/components/RollCallCard";
 import { TeacherHomeView } from "@/components/TeacherHomeView";
+import { Alert, Badge, Button, Card, EmptyState, SectionTitle } from "@/components/ui";
+import { RADII, TYPE } from "@/constants/theme";
 import DeveloperErrorsScreen from "@/app/developer-errors";
 import { apiFetch } from "@/lib/auth";
 import { useAuth } from "@/lib/auth-context";
-import { BRAND_COLOR } from "@/lib/config";
-import { describeBoardingMethods, isCrewOrManageRole, isTeacherRole } from "@/lib/format";
+import {
+  describeBoardingMethods,
+  formatRideDateLabel,
+  formatRoleLabel,
+  formatRupees,
+  isCrewOrManageRole,
+  isTeacherRole,
+  rideTimes,
+  to12h,
+} from "@/lib/format";
+import { useResponsiveLayout } from "@/lib/layout";
 import { readCache, writeCache } from "@/lib/offline-store";
 import { isLikelyOfflineError } from "@/lib/sync";
-import { useResponsiveLayout } from "@/lib/layout";
+import { useTheme } from "@/lib/theme-context";
 import type { BoardingSettings, PublicRide, PublicRsvpInvite, StudentRollCallView } from "@/lib/types";
 
 export default function HomeScreen() {
@@ -38,25 +63,77 @@ export default function HomeScreen() {
     return <DeveloperErrorsScreen />;
   }
   if (user.role === "super_admin" || user.role === "transport_engineer") {
-    return (
-      <ScrollView contentContainerStyle={styles.container}>
-        <View style={styles.card}>
-          <Text style={styles.kicker}>{user.role.replace(/_/g, " ").toUpperCase()}</Text>
-          <Text style={styles.heading}>Welcome, {user.fullName}</Text>
-          <Text style={styles.muted}>
-            {user.role === "super_admin"
-              ? "Heavy multi-campus setup, corridor editing, and inter-campus trip scheduling run on CampusFleet Desktop. Use Alerts and Chat here for instant updates."
-              : "Hardware calibration, ESP32/RFID provisioning, and camera channel settings run on CampusFleet Desktop. Use Alerts and Chat here for instant updates."}
-          </Text>
-        </View>
-      </ScrollView>
-    );
+    return <OpsRoleHomeView fullName={user.fullName} role={user.role} />;
   }
   return <StudentHomeView userId={user.id} />;
 }
 
+function OpsRoleHomeView({ fullName, role }: { fullName: string; role: string }) {
+  const router = useRouter();
+  const { colors } = useTheme();
+  const { contentMaxWidth } = useResponsiveLayout();
+  const isSuperAdmin = role === "super_admin";
+
+  const rows = isSuperAdmin
+    ? [
+        { label: "Campuses", sub: "Add, edit, map pin, and manage campus geofences", icon: MapPin, route: "/super-admin-campuses" as const },
+        { label: "Inter-campus trips", sub: "Schedule shuttles and send RSVP invites", icon: BusFront, route: "/super-admin-trips" as const },
+        { label: "Accounts & roles", sub: "Promote admins and assign campuses", icon: ShieldAlert, route: "/admin-users" as const },
+        { label: "Alerts & notifications", sub: "System updates and dispatch alerts", icon: AlertTriangle, route: "/(tabs)/notifications" as const },
+        { label: "Staff chat", sub: "Coordinate with campus admins and transport desks", icon: MessageSquare, route: "/(tabs)/chat" as const },
+      ]
+    : [
+        { label: "Hardware & transit locks", sub: "Boarding locks, data sources, ESP32, and RFID cards", icon: ShieldAlert, route: "/engineer-hardware" as const },
+        { label: "Alerts & notifications", sub: "Hardware, camera, and RFID reader status updates", icon: AlertTriangle, route: "/(tabs)/notifications" as const },
+        { label: "Team chat", sub: "Coordinate with transport admins and crew", icon: MessageSquare, route: "/(tabs)/chat" as const },
+      ];
+
+  return (
+    <ScrollView
+      contentContainerStyle={[
+        styles.container,
+        contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null,
+      ]}
+    >
+      <Card>
+        <Badge tone="brand">{formatRoleLabel(role)}</Badge>
+        <Text style={[TYPE.pageTitle, { color: colors.foreground }]}>Welcome, {fullName}</Text>
+        <Text style={[TYPE.body, { color: colors.mutedForeground }]}>
+          {isSuperAdmin
+            ? "Manage campuses, inter-campus trips, admin accounts, and alerts directly from your phone."
+            : "Configure boarding locks, location data sources, ESP32 readers, and RFID smart cards directly from your phone."}
+        </Text>
+      </Card>
+
+      <Card style={{ gap: 6 }}>
+        <SectionTitle>Quick access</SectionTitle>
+        {rows.map((row) => (
+          <Pressable
+            key={row.label}
+            onPress={() => router.push(row.route)}
+            style={({ pressed }) => [
+              styles.opsRow,
+              { borderColor: colors.border, backgroundColor: pressed ? colors.subtle : colors.card },
+            ]}
+          >
+            <View style={[styles.opsIcon, { backgroundColor: colors.brandSoft }]}>
+              <row.icon size={18} color={colors.primary} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{row.label}</Text>
+              <Text style={[TYPE.label, { color: colors.mutedForeground }]}>{row.sub}</Text>
+            </View>
+            <ChevronRight size={18} color={colors.mutedForeground} />
+          </Pressable>
+        ))}
+      </Card>
+    </ScrollView>
+  );
+}
+
 function StudentHomeView({ userId }: { userId: string }) {
   const router = useRouter();
+  const { colors } = useTheme();
   const { isTablet, contentMaxWidth } = useResponsiveLayout();
   const [ride, setRide] = useState<PublicRide | null>(null);
   const [settings, setSettings] = useState<BoardingSettings | null>(null);
@@ -96,8 +173,7 @@ function StudentHomeView({ userId }: { userId: string }) {
       const nextRide = data.ride as PublicRide;
       setRide(nextRide);
       setOffline(false);
-      const ts = await writeCache(userId, "ride", nextRide);
-      setSavedAt(ts);
+      setSavedAt(await writeCache(userId, "ride", nextRide));
 
       if (settingsRes?.ok) {
         const sData = await settingsRes.json().catch(() => ({}));
@@ -121,11 +197,8 @@ function StudentHomeView({ userId }: { userId: string }) {
         setInvites(rvData?.success && Array.isArray(rvData.invites) ? (rvData.invites as PublicRsvpInvite[]) : []);
       }
     } catch (err) {
-      if (isLikelyOfflineError(err)) {
-        setOffline(true);
-      } else {
-        setError(err instanceof Error ? err.message : "Could not load your ride.");
-      }
+      if (isLikelyOfflineError(err)) setOffline(true);
+      else setError(err instanceof Error ? err.message : "Could not load your ride.");
     } finally {
       setLoading(false);
     }
@@ -137,6 +210,31 @@ function StudentHomeView({ userId }: { userId: string }) {
 
   const myStop = ride?.stops.find((s) => s.id === ride.myStopId) ?? null;
   const boardingMethods = describeBoardingMethods(settings?.validationLocks);
+  const dateLabel = formatRideDateLabel(ride?.tripDate);
+  const times = ride ? rideTimes(ride) : null;
+  const away = ride?.interCampusNotice;
+
+  const awayBody = away
+    ? [
+        away.originCampusName && away.destinationCampusName
+          ? `${away.originCampusName} → ${away.destinationCampusName}.`
+          : null,
+        away.pausedScopes?.includes("FULL_DAY")
+          ? "Your regular daily bus is paused today."
+          : away.pausedScopes?.includes("HOME_TO_CAMPUS") && away.pausedScopes?.includes("CAMPUS_TO_HOME")
+            ? "Your morning and evening buses are paused today."
+            : away.pausedScopes?.includes("HOME_TO_CAMPUS")
+              ? "Your morning pickup is paused today."
+              : away.pausedScopes?.includes("CAMPUS_TO_HOME")
+                ? "Your evening bus home is paused today."
+                : null,
+        away.returnDate
+          ? `Returning ${formatRideDateLabel(away.returnDate) || away.returnDate}${away.returnDepartureTime ? ` at ${to12h(away.returnDepartureTime)}` : ""}.`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" ")
+    : "";
 
   return (
     <ScrollView
@@ -144,15 +242,13 @@ function StudentHomeView({ userId }: { userId: string }) {
         styles.container,
         contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null,
       ]}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={BRAND_COLOR} />}
+      refreshControl={
+        <RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={colors.primary} />
+      }
     >
       <OfflineBanner offline={offline} savedAt={savedAt} onSync={() => void load()} syncing={loading} />
 
-      {error ? (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      ) : null}
+      {error ? <Alert tone="danger">{error}</Alert> : null}
 
       {rollCall ? <RollCallCard active={rollCall} onUpdated={() => void load()} /> : null}
 
@@ -160,138 +256,242 @@ function StudentHomeView({ userId }: { userId: string }) {
         <InterCampusRsvpCard key={inv.groupRef || `${inv.title}-${idx}`} invite={inv} onUpdated={() => void load()} />
       ))}
 
-      {ride?.interCampusNotice ? (
-        <View style={styles.noticeCard}>
-          <Text style={styles.noticeTitle}>{ride.interCampusNotice.title}</Text>
-          <Text style={styles.noticeBody}>
-            {[ride.interCampusNotice.originCampusName, ride.interCampusNotice.destinationCampusName]
-              .filter(Boolean)
-              .join(" → ")}
-          </Text>
-        </View>
+      {away ? (
+        <Alert tone="info" title={`Inter-campus trip: ${away.title}`}>
+          {awayBody || "Your regular daily commute is paused today."}
+        </Alert>
+      ) : null}
+
+      {ride?.paymentPending ? (
+        <Card style={{ borderColor: colors.warningBorder }}>
+          <View style={styles.pendingHeader}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <SectionTitle>Pay to get your bus details</SectionTitle>
+              <Text style={[TYPE.label, { color: colors.mutedForeground }]}>
+                {[
+                  formatRideDateLabel(ride.paymentPending.date) || ride.paymentPending.date,
+                  ride.paymentPending.shiftName || "Your ride",
+                  to12h(ride.paymentPending.departureTime),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Text>
+            </View>
+            <Badge tone="amber" dot icon={<Clock size={12} color={colors.warning} />}>
+              Pending
+            </Badge>
+          </View>
+          <View style={styles.pendingRow}>
+            <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Fare due</Text>
+            <Text style={[TYPE.bodyStrong, { color: colors.foreground, fontVariant: ["tabular-nums"] }]}>
+              {formatRupees(ride.paymentPending.shortPaise)}
+            </Text>
+          </View>
+          <Button
+            variant="primary"
+            label="Open Pass & wallet"
+            icon={<Wallet size={17} color={colors.primaryForeground} />}
+            onPress={() => router.push("/wallet")}
+          />
+        </Card>
+      ) : null}
+
+      {ride?.cancelledReturnNote ? (
+        <Alert tone="warning">{ride.cancelledReturnNote}</Alert>
       ) : null}
 
       {loading && !ride ? (
-        <ActivityIndicator size="large" color={BRAND_COLOR} style={{ marginTop: 40 }} />
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
       ) : ride?.hasRide ? (
         <View style={[styles.responsiveGrid, isTablet && styles.responsiveGridWide]}>
-          <View style={[styles.card, isTablet && styles.primaryPane]}>
-            <Text style={styles.kicker}>
-              {[ride.shiftName, ride.tripDate].filter(Boolean).join(" · ") || "Next ride"}
-            </Text>
-            <Text style={styles.busTitle}>
-              {ride.busNumber ? `Bus ${ride.busNumber}` : "Bus not assigned yet"}
-            </Text>
-            <Text style={styles.routeText}>{ride.routeName || "Route not set"}</Text>
-            {ride.registrationNo ? (
-              <Text style={styles.muted}>
-                {[ride.busModel, ride.registrationNo].filter(Boolean).join(" · ")}
-              </Text>
-            ) : null}
+          <Card style={isTablet ? styles.primaryPane : undefined}>
+            <View style={styles.badgeRow}>
+              <Badge tone="brand">
+                {[ride.shiftName, dateLabel].filter(Boolean).join(" · ") || "Next ride"}
+              </Badge>
+              {ride.reservationStatus === "BOARDED" ? (
+                <Badge tone="green" dot>On board</Badge>
+              ) : null}
+            </View>
 
-            <View style={styles.grid}>
-              <View style={styles.cell}>
-                <Text style={styles.cellLabel}>Departs</Text>
-                <Text style={styles.cellValue}>{ride.departureTime || "Not set"}</Text>
+            <View>
+              <Text style={[TYPE.busHero, { color: colors.foreground }]}>
+                {ride.busNumber ? `Bus ${ride.busNumber}` : "Bus not assigned yet"}
+              </Text>
+              <Text style={[TYPE.bodyStrong, { color: colors.mutedForeground, marginTop: 2 }]}>
+                {ride.routeName || "Route not set"}
+              </Text>
+              {ride.registrationNo ? (
+                <Text style={[TYPE.label, { color: colors.mutedForeground, marginTop: 2 }]}>
+                  {[ride.busModel, ride.registrationNo].filter(Boolean).join(" · ")}
+                </Text>
+              ) : null}
+            </View>
+
+            <View style={styles.metricsRow}>
+              <View style={[styles.metricBox, { backgroundColor: colors.subtle, borderColor: colors.border }]}>
+                <Text style={[TYPE.label, { color: colors.mutedForeground }]}>Departs</Text>
+                <Text style={[TYPE.sectionTitle, { color: colors.foreground, fontVariant: ["tabular-nums"] }]}>
+                  {to12h(times?.departs) || "Not set"}
+                </Text>
               </View>
-              <View style={styles.cell}>
-                <Text style={styles.cellLabel}>At your stop</Text>
-                <Text style={styles.cellValue}>{myStop?.plannedTime || "Not set"}</Text>
+              <View style={[styles.metricBox, { backgroundColor: colors.subtle, borderColor: colors.border }]}>
+                <Text style={[TYPE.label, { color: colors.mutedForeground }]}>At your stop</Text>
+                <Text style={[TYPE.sectionTitle, { color: colors.foreground, fontVariant: ["tabular-nums"] }]}>
+                  {to12h(times?.atMyStop) || "Not set"}
+                </Text>
               </View>
             </View>
 
-            <View style={styles.infoBox}>
-              <Text style={styles.cellLabel}>Pickup stop</Text>
-              <Text style={styles.stopName}>{myStop?.name || "Not set"}</Text>
-              {ride.myStopLandmark ? <Text style={styles.muted}>{ride.myStopLandmark}</Text> : null}
+            {times?.reaches ? (
+              <View style={[styles.infoBox, { backgroundColor: colors.subtle, borderColor: colors.border }]}>
+                <Text style={[TYPE.label, { color: colors.mutedForeground }]}>{times.reachLabel}</Text>
+                <Text style={[TYPE.bodyStrong, { color: colors.foreground, fontVariant: ["tabular-nums"] }]}>
+                  {to12h(times.reaches)}
+                  {times.rideMinutes ? ` · ~${times.rideMinutes} min ride` : ""}
+                </Text>
+              </View>
+            ) : null}
+
+            <View style={[styles.infoBox, { backgroundColor: colors.subtle, borderColor: colors.border }]}>
+              <View style={styles.infoTitleRow}>
+                <MapPin size={15} color={colors.primary} />
+                <Text style={[TYPE.label, { color: colors.mutedForeground }]}>Pickup stop</Text>
+              </View>
+              <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{myStop?.name || "Not set"}</Text>
+              {ride.myStopLandmark ? (
+                <Text style={[TYPE.label, { color: colors.mutedForeground }]}>{ride.myStopLandmark}</Text>
+              ) : null}
             </View>
 
             {ride.conductor?.name ? (
-              <View style={styles.infoBox}>
-                <Text style={styles.cellLabel}>Conductor</Text>
-                <Text style={styles.stopName}>{ride.conductor.name}</Text>
+              <View style={[styles.conductorBox, { backgroundColor: colors.subtle, borderColor: colors.border }]}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={[TYPE.label, { color: colors.mutedForeground }]}>Conductor</Text>
+                  <Text style={[TYPE.bodyStrong, { color: colors.foreground }]} numberOfLines={1}>
+                    {ride.conductor.name}
+                  </Text>
+                </View>
                 {ride.conductor.phone ? (
-                  <Pressable onPress={() => void Linking.openURL(`tel:${ride.conductor!.phone}`)}>
-                    <Text style={styles.callLink}>{ride.conductor.phone}</Text>
-                  </Pressable>
+                  <Button
+                    variant="secondary"
+                    label="Call"
+                    icon={<Phone size={16} color={colors.success} />}
+                    onPress={() => void Linking.openURL(`tel:${ride.conductor!.phone}`)}
+                  />
                 ) : null}
               </View>
             ) : null}
 
-            <Pressable
+            <Button
+              variant="primary"
+              size="lg"
+              block
+              label="Open boarding pass"
+              icon={<QrCode size={18} color={colors.primaryForeground} />}
               onPress={() => router.push("/(tabs)/pass")}
-              style={styles.button}
-            >
-              <Text style={styles.buttonText}>Open boarding pass</Text>
-            </Pressable>
+            />
 
             <View style={styles.quickRow}>
-              <Pressable onPress={() => router.push("/(tabs)/radar")} style={styles.quickBtn}>
-                <Text style={styles.quickText}>Live radar</Text>
-              </Pressable>
-              <Pressable onPress={() => router.push("/leave-early")} style={styles.quickBtn}>
-                <Text style={styles.quickText}>Leave early</Text>
-              </Pressable>
-              <Pressable onPress={() => router.push("/wallet")} style={styles.quickBtn}>
-                <Text style={styles.quickText}>Pass &amp; wallet</Text>
-              </Pressable>
+              <Button
+                variant="secondary"
+                label="Live map"
+                icon={<Navigation size={16} color={colors.primary} />}
+                onPress={() => router.push("/(tabs)/radar")}
+                style={styles.quickFlex}
+              />
+              <Button
+                variant="secondary"
+                label="Leave early"
+                icon={<LogOut size={16} color={colors.foreground} />}
+                onPress={() => router.push("/leave-early")}
+                style={styles.quickFlex}
+              />
+              <Button
+                variant="secondary"
+                label="Wallet"
+                icon={<Wallet size={16} color={colors.foreground} />}
+                onPress={() => router.push("/wallet")}
+                style={styles.quickFlex}
+              />
             </View>
-          </View>
+          </Card>
 
-          {(boardingMethods.length > 0 || ride.stops.length > 0) ? (
+          {boardingMethods.length > 0 || ride.stops.length > 0 ? (
             <View style={[styles.sideStack, isTablet && styles.sidePane]}>
               {boardingMethods.length > 0 ? (
-                <View style={styles.card}>
-                  <Text style={styles.sectionTitle}>How to board</Text>
+                <Card>
+                  <View style={styles.infoTitleRow}>
+                    <ShieldAlert size={16} color={colors.primary} />
+                    <SectionTitle>How to board</SectionTitle>
+                  </View>
                   {boardingMethods.map((m) => (
-                    <Text key={m} style={styles.muted}>
+                    <Text key={m} style={[TYPE.body, { color: colors.mutedForeground }]}>
                       • {m}
                     </Text>
                   ))}
-                </View>
+                </Card>
               ) : null}
 
               {ride.stops.length > 0 ? (
-                <View style={styles.card}>
-                  <Text style={styles.sectionTitle}>Stops on your route</Text>
+                <Card>
+                  <SectionTitle>Stops on your route</SectionTitle>
                   <View style={styles.stopList}>
                     {ride.stops.map((stop, idx) => {
                       const isMine = stop.id === ride.myStopId;
                       return (
-                        <View key={stop.id} style={[styles.routeStopRow, isMine && styles.routeStopMine]}>
-                          <Text style={styles.stopIdx}>{stop.order ?? idx + 1}</Text>
-                          <Text style={[styles.routeStopName, isMine && styles.routeStopNameMine, stop.skipped && styles.stopSkipped]}>
+                        <View
+                          key={stop.id}
+                          style={[
+                            styles.routeStopRow,
+                            isMine && { backgroundColor: colors.brandSoft },
+                          ]}
+                        >
+                          <Text style={[TYPE.labelStrong, styles.stopIdx, { color: isMine ? colors.primary : colors.mutedForeground }]}>
+                            {stop.order ?? idx + 1}
+                          </Text>
+                          <Text
+                            style={[
+                              TYPE.body,
+                              {
+                                flex: 1,
+                                color: stop.skipped ? colors.mutedForeground : isMine ? colors.brandText : colors.foreground,
+                                fontWeight: isMine ? "600" : "400",
+                                textDecorationLine: stop.skipped ? "line-through" : "none",
+                              },
+                            ]}
+                            numberOfLines={1}
+                          >
                             {stop.name}
                             {isMine ? " (You)" : ""}
                           </Text>
-                          <Text style={styles.stopTime}>{stop.plannedTime || "—"}</Text>
+                          <Text style={[TYPE.labelStrong, { color: colors.foreground, fontVariant: ["tabular-nums"] }]}>
+                            {to12h(stop.plannedTime) || "—"}
+                          </Text>
                         </View>
                       );
                     })}
                   </View>
-                </View>
+                </Card>
               ) : null}
             </View>
           ) : null}
         </View>
       ) : (
-        <View style={styles.card}>
-          <Text style={styles.heading}>No ride scheduled right now</Text>
-          <Text style={styles.muted}>
-            Pull down to refresh once your next shift is published.
-          </Text>
-          <View style={styles.quickRow}>
-            <Pressable onPress={() => router.push("/(tabs)/pass")} style={styles.quickBtn}>
-              <Text style={styles.quickText}>Boarding pass</Text>
-            </Pressable>
-            <Pressable onPress={() => router.push("/leave-early")} style={styles.quickBtn}>
-              <Text style={styles.quickText}>Leave early</Text>
-            </Pressable>
-            <Pressable onPress={() => router.push("/wallet")} style={styles.quickBtn}>
-              <Text style={styles.quickText}>Pass &amp; wallet</Text>
-            </Pressable>
-          </View>
-        </View>
+        <Card>
+          <EmptyState
+            icon={<BusFront size={26} color={colors.mutedForeground} />}
+            title="No ride scheduled right now"
+            description="Pull down to refresh once your next shift is published."
+            action={
+              <View style={styles.emptyActions}>
+                <Button variant="primary" label="Onboarding & Face ID" onPress={() => router.push("/onboarding")} />
+                <Button variant="secondary" label="Open pass" onPress={() => router.push("/(tabs)/pass")} />
+                <Button variant="secondary" label="Wallet" onPress={() => router.push("/wallet")} />
+              </View>
+            }
+          />
+        </Card>
       )}
     </ScrollView>
   );
@@ -304,83 +504,64 @@ const styles = StyleSheet.create({
   primaryPane: { flex: 1 },
   sideStack: { gap: 12 },
   sidePane: { flex: 1 },
-  card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 18,
-    padding: 18,
-    gap: 10,
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-  },
-  noticeCard: {
-    backgroundColor: "#ede9fe",
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: "#ddd6fe",
-  },
-  noticeTitle: { fontSize: 14, fontWeight: "700", color: BRAND_COLOR },
-  noticeBody: { fontSize: 13, color: "#4c1d95", marginTop: 2 },
-  kicker: { fontSize: 12, fontWeight: "700", color: BRAND_COLOR, letterSpacing: 0.4 },
-  heading: { fontSize: 20, fontWeight: "800", color: "#111827" },
-  sectionTitle: { fontSize: 15, fontWeight: "800", color: "#111827" },
-  busTitle: { fontSize: 30, fontWeight: "900", color: "#111827" },
-  routeText: { fontSize: 15, fontWeight: "600", color: "#374151" },
-  muted: { fontSize: 13, color: "#6b7280", lineHeight: 19 },
-  grid: { flexDirection: "row", gap: 10, marginTop: 4 },
-  cell: {
+  badgeRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  metricsRow: { flexDirection: "row", gap: 10 },
+  metricBox: {
     flex: 1,
-    backgroundColor: "#f9fafb",
-    borderRadius: 12,
+    minWidth: 0,
+    borderRadius: RADII.control,
     padding: 12,
     borderWidth: 1,
-    borderColor: "#f3f4f6",
+    gap: 2,
   },
   infoBox: {
-    backgroundColor: "#f9fafb",
-    borderRadius: 12,
+    borderRadius: RADII.control,
     padding: 12,
     borderWidth: 1,
-    borderColor: "#f3f4f6",
+    gap: 2,
   },
-  cellLabel: { fontSize: 12, color: "#6b7280", fontWeight: "600" },
-  cellValue: { fontSize: 18, color: "#111827", fontWeight: "800", marginTop: 2 },
-  stopName: { fontSize: 15, color: "#111827", fontWeight: "700", marginTop: 2 },
-  callLink: { color: BRAND_COLOR, fontSize: 14, fontWeight: "600", marginTop: 4 },
-  button: {
-    backgroundColor: BRAND_COLOR,
-    borderRadius: 12,
-    paddingVertical: 13,
+  infoTitleRow: {
+    flexDirection: "row",
     alignItems: "center",
-    marginTop: 6,
+    gap: 6,
   },
-  buttonText: { color: "#ffffff", fontWeight: "700", fontSize: 15 },
-  quickRow: { flexDirection: "row", gap: 8, marginTop: 2 },
-  quickBtn: {
-    flex: 1,
+  conductorBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderRadius: RADII.control,
+    padding: 12,
     borderWidth: 1,
-    borderColor: "#ddd6fe",
-    backgroundColor: "#faf5ff",
-    borderRadius: 10,
-    paddingVertical: 9,
-    alignItems: "center",
   },
-  quickText: { color: BRAND_COLOR, fontSize: 12, fontWeight: "700" },
-  stopList: { gap: 6 },
+  quickRow: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
+  quickFlex: { flex: 1, minWidth: 100, paddingHorizontal: 10 },
+  pendingHeader: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  pendingRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  stopList: { gap: 4 },
   routeStopRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingVertical: 6,
+    minHeight: 38,
     paddingHorizontal: 8,
     borderRadius: 10,
   },
-  routeStopMine: { backgroundColor: "#f5f3ff" },
-  stopIdx: { width: 22, fontSize: 12, fontWeight: "700", color: "#6b7280" },
-  routeStopName: { flex: 1, fontSize: 13, color: "#374151" },
-  routeStopNameMine: { fontWeight: "700", color: BRAND_COLOR },
-  stopSkipped: { textDecorationLine: "line-through", color: "#9ca3af" },
-  stopTime: { fontSize: 12, fontWeight: "700", color: "#111827" },
-  errorBox: { backgroundColor: "#fef2f2", padding: 12, borderRadius: 12, borderWidth: 1, borderColor: "#fecaca" },
-  errorText: { color: "#b91c1c", fontSize: 13 },
+  stopIdx: { width: 22, fontVariant: ["tabular-nums"] },
+  emptyActions: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8 },
+  opsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 56,
+    padding: 12,
+    borderRadius: RADII.control,
+    borderWidth: 1,
+  },
+  opsIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

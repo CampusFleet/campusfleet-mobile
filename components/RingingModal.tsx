@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, Vibration, View } from "react-native";
 import * as Notifications from "expo-notifications";
 import { useRouter } from "expo-router";
-import { BRAND_COLOR } from "@/lib/config";
+import { BusFront, PhoneCall, Siren } from "lucide-react-native";
+import { RADII, TYPE } from "@/constants/theme";
 import {
   RING_VIBRATE,
   ackRingOnServer,
@@ -137,8 +138,17 @@ export function RingingModal() {
   return (
     <Modal visible animationType="fade" transparent={false} statusBarTranslucent>
       <View style={[styles.screen, isSos ? styles.sosBg : styles.callBg]}>
-        <Text style={styles.kicker}>
-          {isSos ? "EMERGENCY SOS" : ring.kind === "BUS_STOP" ? "BUS ARRIVING" : "ROLL CALL"}
+        <View style={[styles.iconHalo, isSos ? styles.sosHalo : styles.callHalo]}>
+          {isSos ? (
+            <Siren size={36} color="#fef2f2" strokeWidth={2.2} />
+          ) : ring.kind === "BUS_STOP" ? (
+            <BusFront size={36} color="#f5f3ff" strokeWidth={2.2} />
+          ) : (
+            <PhoneCall size={36} color="#f5f3ff" strokeWidth={2.2} />
+          )}
+        </View>
+        <Text style={[TYPE.labelStrong, styles.kicker]}>
+          {isSos ? "Emergency SOS" : ring.kind === "BUS_STOP" ? "Bus arriving" : "Roll call"}
         </Text>
         <Text style={styles.title}>{ring.title}</Text>
         {ring.body ? <Text style={styles.body}>{ring.body}</Text> : null}
@@ -211,21 +221,29 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   sosBg: { backgroundColor: "#7f1d1d" },
-  callBg: { backgroundColor: "#3b0764" },
+  callBg: { backgroundColor: "#2e1065" },
+  iconHalo: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 8,
+  },
+  sosHalo: { backgroundColor: "rgba(254, 202, 202, 0.18)", borderWidth: 1.5, borderColor: "rgba(254, 202, 202, 0.45)" },
+  callHalo: { backgroundColor: "rgba(221, 214, 254, 0.18)", borderWidth: 1.5, borderColor: "rgba(221, 214, 254, 0.45)" },
   kicker: {
     color: "#fde68a",
     fontSize: 13,
-    fontWeight: "800",
-    letterSpacing: 1.4,
   },
   title: {
     color: "#ffffff",
-    fontSize: 30,
-    fontWeight: "900",
+    fontSize: 28,
+    fontWeight: "800",
     textAlign: "center",
   },
   body: {
-    color: "rgba(255,255,255,0.9)",
+    color: "rgba(255,255,255,0.92)",
     fontSize: 16,
     lineHeight: 23,
     textAlign: "center",
@@ -238,13 +256,15 @@ const styles = StyleSheet.create({
     marginTop: 28,
   },
   btn: {
-    borderRadius: 14,
-    paddingVertical: 15,
+    minHeight: 54,
+    borderRadius: RADII.control,
+    paddingVertical: 14,
     paddingHorizontal: 18,
     alignItems: "center",
+    justifyContent: "center",
   },
   btnPrimary: { backgroundColor: "#ffffff" },
-  btnPrimaryText: { color: BRAND_COLOR, fontSize: 16, fontWeight: "800" },
+  btnPrimaryText: { color: "#5b21b6", fontSize: 16, fontWeight: "700" },
   btnSecondary: { backgroundColor: "rgba(255,255,255,0.18)", borderWidth: 1, borderColor: "rgba(255,255,255,0.45)" },
   btnSecondaryText: { color: "#ffffff", fontSize: 16, fontWeight: "700" },
   btnGhost: { paddingVertical: 12 },

@@ -1,8 +1,12 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
+import { ArrowLeftRight } from "lucide-react-native";
+import { Alert, Badge, Button, Card } from "@/components/ui";
+import { TYPE } from "@/constants/theme";
 import { apiFetch } from "@/lib/auth";
-import { BRAND_COLOR } from "@/lib/config";
+import { formatRideDateLabel, to12h } from "@/lib/format";
+import { useTheme } from "@/lib/theme-context";
 import type { PublicRsvpInvite } from "@/lib/types";
 
 export function InterCampusRsvpCard({
@@ -12,6 +16,7 @@ export function InterCampusRsvpCard({
   invite: PublicRsvpInvite;
   onUpdated: () => void;
 }) {
+  const { colors } = useTheme();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,71 +42,60 @@ export function InterCampusRsvpCard({
   };
 
   return (
-    <View style={styles.card}>
-      <Text style={styles.kicker}>INTER-CAMPUS INVITE · {invite.rsvpStatus}</Text>
-      <Text style={styles.title}>{invite.title}</Text>
-      <Text style={styles.sub}>
+    <Card style={{ backgroundColor: colors.infoSoft, borderColor: colors.infoBorder }}>
+      <View style={styles.top}>
+        <Badge
+          tone={invite.rsvpStatus === "ACCEPTED" ? "green" : invite.rsvpStatus === "DECLINED" ? "neutral" : "blue"}
+          icon={<ArrowLeftRight size={12} color={invite.rsvpStatus === "ACCEPTED" ? colors.success : colors.info} />}
+        >
+          Inter-campus · {invite.rsvpStatus.charAt(0) + invite.rsvpStatus.slice(1).toLowerCase()}
+        </Badge>
+      </View>
+      <Text style={[TYPE.sectionTitle, { color: colors.foreground }]}>{invite.title}</Text>
+      <Text style={[TYPE.bodyStrong, { color: colors.info }]}>
         {invite.originCampusName} → {invite.destinationCampusName}
       </Text>
-      <Text style={styles.meta}>
-        {[invite.tripDate, invite.departureTime, invite.busNumber ? `Bus ${invite.busNumber}` : null]
+      <Text style={[TYPE.label, { color: colors.mutedForeground }]}>
+        {[
+          formatRideDateLabel(invite.tripDate) || invite.tripDate,
+          to12h(invite.departureTime),
+          invite.busNumber ? `Bus ${invite.busNumber}` : null,
+        ]
           .filter(Boolean)
           .join(" · ")}
       </Text>
       {invite.returnDate ? (
-        <Text style={styles.meta}>
-          Return: {[invite.returnDate, invite.returnDepartureTime].filter(Boolean).join(" · ")}
+        <Text style={[TYPE.label, { color: colors.mutedForeground }]}>
+          Return: {[formatRideDateLabel(invite.returnDate) || invite.returnDate, to12h(invite.returnDepartureTime)].filter(Boolean).join(" · ")}
         </Text>
       ) : null}
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? <Alert tone="danger">{error}</Alert> : null}
 
       {!invite.cutoffPassed && !invite.manifestLocked ? (
         <View style={styles.row}>
-          <Pressable
+          <Button
+            variant={invite.rsvpStatus === "ACCEPTED" ? "success" : "primary"}
             disabled={busy}
             onPress={() => void respond("ACCEPT")}
-            style={[styles.btn, invite.rsvpStatus === "ACCEPTED" ? styles.accepted : styles.primary]}
-          >
-            <Text style={styles.primaryText}>
-              {invite.rsvpStatus === "ACCEPTED" ? "Accepted" : "Accept"}
-            </Text>
-          </Pressable>
-          <Pressable
+            label={invite.rsvpStatus === "ACCEPTED" ? "Accepted" : "Accept"}
+            style={{ flex: 1 }}
+          />
+          <Button
+            variant="secondary"
             disabled={busy}
             onPress={() => void respond("DECLINE")}
-            style={[styles.btn, styles.secondary]}
-          >
-            <Text style={styles.secondaryText}>
-              {invite.rsvpStatus === "DECLINED" ? "Declined" : "Decline"}
-            </Text>
-          </Pressable>
+            label={invite.rsvpStatus === "DECLINED" ? "Declined" : "Decline"}
+            style={{ flex: 1 }}
+          />
         </View>
       ) : (
-        <Text style={styles.meta}>RSVP window closed.</Text>
+        <Text style={[TYPE.label, { color: colors.mutedForeground }]}>RSVP window closed.</Text>
       )}
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: "#eff6ff",
-    borderRadius: 16,
-    padding: 15,
-    borderWidth: 1,
-    borderColor: "#bfdbfe",
-    gap: 5,
-  },
-  kicker: { fontSize: 11, fontWeight: "800", color: "#1d4ed8", letterSpacing: 0.5 },
-  title: { fontSize: 16, fontWeight: "800", color: "#111827" },
-  sub: { fontSize: 13, fontWeight: "600", color: "#1e3a8a" },
-  meta: { fontSize: 12, color: "#4b5563" },
-  error: { fontSize: 12, color: "#b91c1c" },
-  row: { flexDirection: "row", gap: 8, marginTop: 6 },
-  btn: { flex: 1, borderRadius: 10, paddingVertical: 10, alignItems: "center" },
-  primary: { backgroundColor: BRAND_COLOR },
-  accepted: { backgroundColor: "#059669" },
-  primaryText: { color: "#ffffff", fontSize: 13, fontWeight: "700" },
-  secondary: { backgroundColor: "#ffffff", borderWidth: 1, borderColor: "#cbd5e1" },
-  secondaryText: { color: "#334155", fontSize: 13, fontWeight: "700" },
+  top: { flexDirection: "row", alignItems: "center" },
+  row: { flexDirection: "row", gap: 8, marginTop: 4 },
 });

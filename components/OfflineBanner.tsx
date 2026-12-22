@@ -1,6 +1,9 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { BRAND_COLOR } from "@/lib/config";
+import { StyleSheet, Text, View } from "react-native";
+import { CloudOff, RefreshCw } from "lucide-react-native";
+import { Button } from "@/components/ui";
+import { RADII, TYPE } from "@/constants/theme";
 import { formatSavedAgo, formatSavedTime } from "@/lib/format";
+import { useTheme } from "@/lib/theme-context";
 
 export function OfflineBanner({
   offline,
@@ -15,18 +18,26 @@ export function OfflineBanner({
   syncing?: boolean;
   onSync?: () => void;
 }) {
+  const { colors } = useTheme();
   if (!offline && pendingCount === 0) return null;
 
   const ago = formatSavedAgo(savedAt);
   const clock = formatSavedTime(savedAt);
 
+  const bg = offline ? colors.warningSoft : colors.brandSoft;
+  const border = offline ? colors.warningBorder : colors.brandBorder;
+  const fg = offline ? colors.warning : colors.brandText;
+
   return (
-    <View style={[styles.wrap, offline ? styles.offlineWrap : styles.pendingWrap]}>
+    <View style={[styles.wrap, { backgroundColor: bg, borderColor: border }]}>
+      <CloudOff size={18} color={fg} />
       <View style={styles.textWrap}>
-        <Text style={[styles.title, offline ? styles.offlineTitle : styles.pendingTitle]}>
-          {offline ? "Offline — showing saved data" : `${pendingCount} attendance mark${pendingCount === 1 ? "" : "s"} waiting to sync`}
+        <Text style={[TYPE.bodyStrong, { fontSize: 13, color: fg }]}>
+          {offline
+            ? "Offline — showing saved data"
+            : `${pendingCount} attendance mark${pendingCount === 1 ? "" : "s"} waiting to sync`}
         </Text>
-        <Text style={styles.sub}>
+        <Text style={[TYPE.label, { color: colors.mutedForeground }]}>
           {offline
             ? [
                 ago ? `Saved ${ago}${clock ? ` (${clock})` : ""}` : "No saved copy yet",
@@ -39,13 +50,14 @@ export function OfflineBanner({
       </View>
 
       {onSync ? (
-        <Pressable
+        <Button
+          variant="secondary"
+          loading={syncing}
           onPress={onSync}
-          disabled={syncing}
-          style={[styles.btn, offline ? styles.offlineBtn : styles.pendingBtn]}
-        >
-          <Text style={styles.btnText}>{syncing ? "Syncing…" : offline ? "Retry" : "Sync"}</Text>
-        </Pressable>
+          label={syncing ? "Syncing" : offline ? "Retry" : "Sync"}
+          icon={!syncing ? <RefreshCw size={14} color={colors.foreground} /> : undefined}
+          style={{ paddingHorizontal: 12 }}
+        />
       ) : null}
     </View>
   );
@@ -53,33 +65,13 @@ export function OfflineBanner({
 
 const styles = StyleSheet.create({
   wrap: {
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
+    borderRadius: RADII.control,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     borderWidth: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
   },
-  offlineWrap: {
-    backgroundColor: "#fffbeb",
-    borderColor: "#fcd34d",
-  },
-  pendingWrap: {
-    backgroundColor: "#f5f3ff",
-    borderColor: "#c4b5fd",
-  },
-  textWrap: { flex: 1, gap: 2 },
-  title: { fontSize: 13, fontWeight: "700" },
-  offlineTitle: { color: "#92400e" },
-  pendingTitle: { color: BRAND_COLOR },
-  sub: { fontSize: 12, color: "#57534e" },
-  btn: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 9,
-  },
-  offlineBtn: { backgroundColor: "#d97706" },
-  pendingBtn: { backgroundColor: BRAND_COLOR },
-  btnText: { color: "#ffffff", fontSize: 12, fontWeight: "700" },
+  textWrap: { flex: 1, gap: 2, minWidth: 0 },
 });

@@ -11,17 +11,21 @@ import {
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams } from "expo-router";
+import { BusFront } from "lucide-react-native";
+import { Alert, Badge, Button, Card, EmptyState, SectionTitle } from "@/components/ui";
+import { RADII, TYPE } from "@/constants/theme";
 import { apiFetch } from "@/lib/auth";
 import { useAuth } from "@/lib/auth-context";
-import { BRAND_COLOR } from "@/lib/config";
 import { canMarkAttendanceRole, makeClientEventId } from "@/lib/format";
 import { useResponsiveLayout } from "@/lib/layout";
 import { enqueueAttendance, readCache, writeCache } from "@/lib/offline-store";
 import { buildSeatRows } from "@/lib/seat-map";
+import { useTheme } from "@/lib/theme-context";
 import type { CrewDutyResponse, DutyPassenger } from "@/lib/types";
 
 export default function CrewSeatsScreen() {
   const { user } = useAuth();
+  const { colors } = useTheme();
   const { contentMaxWidth } = useResponsiveLayout();
   const params = useLocalSearchParams<{ tripId?: string }>();
   const tripId = typeof params.tripId === "string" ? params.tripId : undefined;
@@ -136,26 +140,38 @@ export default function CrewSeatsScreen() {
     const p = riderBySeat.get(code);
     const isTeacherSeat = teacherSeatSet.has(code);
     const isBoarded = p?.status === "BOARDED";
+
+    const bg = isBoarded
+      ? colors.success
+      : p
+        ? colors.warningSoft
+        : isTeacherSeat
+          ? colors.brandSoft
+          : colors.subtle;
+    const border = isBoarded
+      ? colors.success
+      : p
+        ? colors.warningBorder
+        : isTeacherSeat
+          ? colors.brandBorder
+          : colors.border;
+    const fg = isBoarded
+      ? "#ffffff"
+      : p
+        ? colors.warning
+        : isTeacherSeat
+          ? colors.brandText
+          : colors.foreground;
+
     return (
       <Pressable
         key={code}
+        accessibilityRole="button"
+        accessibilityLabel={`Seat ${code}${isBoarded ? ", boarded" : p ? ", assigned" : isTeacherSeat ? ", staff seat" : ", open"}`}
         onPress={() => setSelectedSeat(code)}
-        style={[
-          styles.seat,
-          isTeacherSeat && !p && styles.seatTeacher,
-          p && !isBoarded && styles.seatReserved,
-          isBoarded && styles.seatBoarded,
-        ]}
+        style={[styles.seat, { backgroundColor: bg, borderColor: border }]}
       >
-        <Text
-          style={[
-            styles.seatCode,
-            isBoarded && styles.seatCodeLight,
-            p && !isBoarded && styles.seatCodeReserved,
-          ]}
-        >
-          {code}
-        </Text>
+        <Text style={[TYPE.labelStrong, { color: fg, fontVariant: ["tabular-nums"] }]}>{code}</Text>
       </Pressable>
     );
   };
@@ -166,33 +182,34 @@ export default function CrewSeatsScreen() {
         styles.container,
         contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null,
       ]}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={BRAND_COLOR} />}
+      refreshControl={
+        <RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={colors.primary} />
+      }
     >
-      {notice ? (
-        <View style={styles.noticeBox}>
-          <Text style={styles.noticeText}>{notice}</Text>
-        </View>
-      ) : null}
+      {notice ? <Alert tone="info">{notice}</Alert> : null}
 
       {loading && !trip ? (
-        <ActivityIndicator size="large" color={BRAND_COLOR} style={{ marginTop: 40 }} />
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
       ) : !trip ? (
-        <View style={styles.card}>
-          <Text style={styles.title}>No active trip</Text>
-          <Text style={styles.muted}>Pull down to refresh once a trip is assigned.</Text>
-        </View>
+        <Card>
+          <EmptyState
+            icon={<BusFront size={26} color={colors.mutedForeground} />}
+            title="No active trip"
+            description="Pull down to refresh once a trip is assigned."
+          />
+        </Card>
       ) : (
-        <View style={styles.card}>
-          <Text style={styles.title}>Bus {trip.bus.busNumber} seat map</Text>
+        <Card>
+          <SectionTitle>Bus {trip.bus.busNumber} seat map</SectionTitle>
           <View style={styles.legend}>
-            <Text style={styles.legendItem}>■ White: Open</Text>
-            <Text style={[styles.legendItem, { color: "#4338ca" }]}>■ Violet: Staff seat</Text>
-            <Text style={[styles.legendItem, { color: "#b45309" }]}>■ Amber: Assigned</Text>
-            <Text style={[styles.legendItem, { color: "#059669" }]}>■ Green: Boarded</Text>
+            <Badge tone="neutral">Open</Badge>
+            <Badge tone="brand">Staff</Badge>
+            <Badge tone="amber">Assigned</Badge>
+            <Badge tone="green">Boarded</Badge>
           </View>
 
-          <View style={styles.frontLabel}>
-            <Text style={styles.frontText}>FRONT · DRIVER</Text>
+          <View style={[styles.frontLabel, { backgroundColor: colors.subtle, borderColor: colors.border }]}>
+            <Text style={[TYPE.labelStrong, { color: colors.mutedForeground }]}>Front · Driver</Text>
           </View>
 
           <View style={styles.grid}>
@@ -206,55 +223,56 @@ export default function CrewSeatsScreen() {
               </View>
             ))}
           </View>
-        </View>
+        </Card>
       )}
 
       <Modal visible={Boolean(selectedSeat)} transparent animationType="slide" onRequestClose={() => setSelectedSeat(null)}>
-        <View style={styles.backdrop}>
-          <View style={styles.sheet}>
-            <Text style={styles.sheetTitle}>Seat {selectedSeat}</Text>
+        <View style={[styles.backdrop, { backgroundColor: colors.overlay }]}>
+          <View style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[TYPE.pageTitle, { fontSize: 20, color: colors.foreground }]}>Seat {selectedSeat}</Text>
             {occupant ? (
-              <View style={styles.occBox}>
-                <Text style={styles.occName}>
+              <View style={{ gap: 8 }}>
+                <Text style={[TYPE.sectionTitle, { color: colors.foreground }]}>
                   {occupant.fullName}
                   {occupant.kind === "TEACHER" ? " · Staff" : ""}
                 </Text>
-                <Text style={styles.muted}>
+                <Text style={[TYPE.body, { color: colors.mutedForeground }]}>
                   {[occupant.boardingStopName, occupant.status].filter(Boolean).join(" · ")}
                 </Text>
                 {canMark && occupant.status !== "BOARDED" ? (
-                  <Pressable
+                  <Button
+                    variant="success"
+                    label="Mark boarded"
                     onPress={() => void assignSeat(occupant, selectedSeat!)}
-                    style={styles.primaryBtn}
-                  >
-                    <Text style={styles.primaryText}>Mark boarded</Text>
-                  </Pressable>
+                  />
                 ) : null}
               </View>
             ) : canMark ? (
               <ScrollView style={{ maxHeight: 280 }}>
-                <Text style={styles.muted}>Pick a rider to seat here and mark boarded:</Text>
+                <Text style={[TYPE.body, { color: colors.mutedForeground, marginBottom: 8 }]}>
+                  Pick a rider to seat here and mark boarded:
+                </Text>
                 {unseated.length === 0 ? (
-                  <Text style={styles.muted}>Everyone on the manifest is already boarded.</Text>
+                  <Text style={[TYPE.body, { color: colors.mutedForeground }]}>
+                    Everyone on the manifest is already boarded.
+                  </Text>
                 ) : (
                   unseated.slice(0, 40).map((r) => (
                     <Pressable
                       key={r.reservationId}
                       onPress={() => void assignSeat(r, selectedSeat!)}
-                      style={styles.pickRow}
+                      style={[styles.pickRow, { borderBottomColor: colors.border }]}
                     >
-                      <Text style={styles.pickName}>{r.fullName}</Text>
-                      <Text style={styles.pickSub}>{r.boardingStopName}</Text>
+                      <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{r.fullName}</Text>
+                      <Text style={[TYPE.label, { color: colors.mutedForeground }]}>{r.boardingStopName}</Text>
                     </Pressable>
                   ))
                 )}
               </ScrollView>
             ) : (
-              <Text style={styles.muted}>Seat is currently open.</Text>
+              <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Seat is currently open.</Text>
             )}
-            <Pressable onPress={() => setSelectedSeat(null)} style={styles.closeBtn}>
-              <Text style={styles.closeText}>Close</Text>
-            </Pressable>
+            <Button variant="secondary" label="Close" onPress={() => setSelectedSeat(null)} />
           </View>
         </View>
       </Modal>
@@ -263,70 +281,38 @@ export default function CrewSeatsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 12, paddingBottom: 28 },
-  card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 18,
-    padding: 16,
-    gap: 12,
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-  },
-  title: { fontSize: 18, fontWeight: "800", color: "#111827" },
-  muted: { fontSize: 13, color: "#6b7280" },
-  legend: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  legendItem: { fontSize: 11, fontWeight: "700", color: "#374151" },
+  container: { padding: 16, gap: 12, paddingBottom: 32 },
+  legend: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   frontLabel: {
     alignSelf: "flex-end",
-    backgroundColor: "#f3f4f6",
     borderRadius: 8,
+    borderWidth: 1,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  frontText: { fontSize: 10, fontWeight: "800", color: "#6b7280", letterSpacing: 0.6 },
   grid: { gap: 8, alignItems: "center" },
   seatRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   side: { flexDirection: "row", gap: 6 },
-  aisle: { width: 42, alignItems: "center" },
-  seatEmptySlot: { width: 42, height: 42 },
+  aisle: { width: 44, alignItems: "center" },
+  seatEmptySlot: { width: 44, height: 44 },
   seat: {
-    width: 42,
-    height: 42,
-    borderRadius: 10,
+    width: 44,
+    height: 44,
+    borderRadius: RADII.control,
     borderWidth: 1.5,
-    borderColor: "#d1d5db",
-    backgroundColor: "#ffffff",
     alignItems: "center",
     justifyContent: "center",
   },
-  seatTeacher: { borderColor: "#a5b4fc", backgroundColor: "#eef2ff" },
-  seatReserved: { borderColor: "#f59e0b", backgroundColor: "#fef3c7" },
-  seatBoarded: { borderColor: "#059669", backgroundColor: "#059669" },
-  seatCode: { fontSize: 11, fontWeight: "800", color: "#111827" },
-  seatCodeReserved: { color: "#92400e" },
-  seatCodeLight: { color: "#ffffff" },
-  noticeBox: { backgroundColor: "#f5f3ff", padding: 12, borderRadius: 12, borderWidth: 1, borderColor: "#ddd6fe" },
-  noticeText: { color: BRAND_COLOR, fontSize: 13, fontWeight: "700" },
-  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" },
+  backdrop: { flex: 1, justifyContent: "flex-end" },
   sheet: {
-    backgroundColor: "#ffffff",
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
+    borderTopLeftRadius: RADII.sheet,
+    borderTopRightRadius: RADII.sheet,
+    borderTopWidth: 1,
     padding: 20,
     gap: 12,
   },
-  sheetTitle: { fontSize: 18, fontWeight: "800", color: "#111827" },
-  occBox: { gap: 8 },
-  occName: { fontSize: 16, fontWeight: "700", color: "#111827" },
   pickRow: {
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#f3f4f6",
   },
-  pickName: { fontSize: 14, fontWeight: "700", color: "#111827" },
-  pickSub: { fontSize: 12, color: "#6b7280" },
-  primaryBtn: { backgroundColor: BRAND_COLOR, borderRadius: 10, paddingVertical: 12, alignItems: "center" },
-  primaryText: { color: "#ffffff", fontWeight: "700", fontSize: 14 },
-  closeBtn: { borderWidth: 1, borderColor: "#d1d5db", borderRadius: 10, paddingVertical: 11, alignItems: "center" },
-  closeText: { color: "#374151", fontWeight: "700", fontSize: 14 },
 });

@@ -1,21 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
+import { CalendarDays, MapPin, TicketCheck, Users } from "lucide-react-native";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import { Alert, Badge, Button, Card, EmptyState, Input, SectionTitle, Stat } from "@/components/ui";
+import { TYPE } from "@/constants/theme";
 import { apiFetch } from "@/lib/auth";
-import { BRAND_COLOR } from "@/lib/config";
 import { useResponsiveLayout } from "@/lib/layout";
 import { readCache, writeCache } from "@/lib/offline-store";
 import { isLikelyOfflineError } from "@/lib/sync";
+import { useTheme } from "@/lib/theme-context";
 
 interface ArrivalRow {
   id: string;
@@ -39,6 +33,7 @@ function publicBusLabel(raw: string): string {
 
 export function TeacherHomeView({ userId }: { userId: string }) {
   const router = useRouter();
+  const { colors } = useTheme();
   const { contentMaxWidth } = useResponsiveLayout();
   const [data, setData] = useState<ArrivalsPayload | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -99,139 +94,92 @@ export function TeacherHomeView({ userId }: { userId: string }) {
         styles.container,
         contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null,
       ]}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={BRAND_COLOR} />}
+      refreshControl={
+        <RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={colors.primary} />
+      }
     >
       <OfflineBanner offline={offline} savedAt={savedAt} onSync={() => void load()} syncing={loading} />
-
-      {error ? (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      ) : null}
+      {error ? <Alert tone="danger">{error}</Alert> : null}
 
       <View style={styles.quickRow}>
-        <Pressable onPress={() => router.push("/teacher-gate-passes")} style={styles.quickBtn}>
-          <Text style={styles.quickText}>Gate passes</Text>
-        </Pressable>
-        <Pressable onPress={() => router.push("/teacher-schedule")} style={styles.quickBtn}>
-          <Text style={styles.quickText}>Schedule</Text>
-        </Pressable>
-        <Pressable onPress={() => router.push("/teacher-commute")} style={styles.quickBtn}>
-          <Text style={styles.quickText}>My commute</Text>
-        </Pressable>
+        <Button
+          variant="secondary"
+          label="Gate passes"
+          icon={<TicketCheck size={16} color={colors.primary} />}
+          onPress={() => router.push("/teacher-gate-passes")}
+          style={styles.quickFlex}
+        />
+        <Button
+          variant="secondary"
+          label="Schedule"
+          icon={<CalendarDays size={16} color={colors.primary} />}
+          onPress={() => router.push("/teacher-schedule")}
+          style={styles.quickFlex}
+        />
+        <Button
+          variant="secondary"
+          label="Commute"
+          icon={<MapPin size={16} color={colors.primary} />}
+          onPress={() => router.push("/teacher-commute")}
+          style={styles.quickFlex}
+        />
       </View>
 
       <View style={styles.statsRow}>
-        <View style={styles.statCard}>
-          <Text style={styles.statVal}>{data?.stats.totalBoarded ?? 0}</Text>
-          <Text style={styles.statLbl}>Boarded</Text>
-        </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statVal}>{data?.stats.pending ?? 0}</Text>
-          <Text style={styles.statLbl}>Absent</Text>
-        </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statVal}>{data?.stats.totalEnrolled ?? 0}</Text>
-          <Text style={styles.statLbl}>Enrolled</Text>
-        </View>
+        <Stat label="Boarded" value={data?.stats.totalBoarded ?? 0} tone="success" />
+        <Stat label="Pending" value={data?.stats.pending ?? 0} tone="warning" />
+        <Stat label="Enrolled" value={data?.stats.totalEnrolled ?? 0} tone="primary" />
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Today&apos;s class bus arrivals ({filtered.length})</Text>
-        <TextInput
+      <Card>
+        <SectionTitle>Today&apos;s class bus arrivals ({filtered.length})</SectionTitle>
+        <Input
           value={query}
           onChangeText={setQuery}
           placeholder="Search student, class, or bus…"
-          placeholderTextColor="#9ca3af"
-          style={styles.search}
         />
 
         {loading && !data ? (
-          <ActivityIndicator size="large" color={BRAND_COLOR} style={{ marginVertical: 20 }} />
+          <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: 20 }} />
         ) : filtered.length === 0 ? (
-          <Text style={styles.muted}>No students found for your assigned classes.</Text>
+          <EmptyState
+            icon={<Users size={24} color={colors.mutedForeground} />}
+            title="No students found"
+            description="Students assigned to your classes appear here once today's buses run."
+          />
         ) : (
           filtered.map((row) => {
             const present = row.status === "Present";
             return (
-              <View key={row.id} style={styles.studentRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.studentName}>{row.studentName}</Text>
-                  <Text style={styles.muted}>
+              <View key={row.id} style={[styles.studentRow, { borderTopColor: colors.border }]}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{row.studentName}</Text>
+                  <Text style={[TYPE.label, { color: colors.mutedForeground }]}>
                     {[row.className, present ? publicBusLabel(row.busName) : null, present ? row.boardingTime : null]
                       .filter(Boolean)
                       .join(" · ")}
                   </Text>
                 </View>
-                <Text style={[styles.badge, present ? styles.presentBadge : styles.absentBadge]}>
-                  {row.status}
-                </Text>
+                <Badge tone={present ? "green" : "neutral"}>{row.status}</Badge>
               </View>
             );
           })
         )}
-      </View>
+      </Card>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 12, paddingBottom: 28 },
-  quickRow: { flexDirection: "row", gap: 8 },
-  quickBtn: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: "#ddd6fe",
-    backgroundColor: "#faf5ff",
-    borderRadius: 12,
-    paddingVertical: 11,
-    alignItems: "center",
-  },
-  quickText: { color: BRAND_COLOR, fontSize: 13, fontWeight: "700" },
+  container: { padding: 16, gap: 12, paddingBottom: 32 },
+  quickRow: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
+  quickFlex: { flex: 1, minWidth: 100, paddingHorizontal: 10 },
   statsRow: { flexDirection: "row", gap: 10 },
-  statCard: {
-    flex: 1,
-    backgroundColor: "#ffffff",
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-    alignItems: "center",
-  },
-  statVal: { fontSize: 22, fontWeight: "900", color: BRAND_COLOR },
-  statLbl: { fontSize: 12, color: "#6b7280", fontWeight: "600", marginTop: 2 },
-  card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 16,
-    padding: 16,
-    gap: 10,
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-  },
-  sectionTitle: { fontSize: 15, fontWeight: "800", color: "#111827" },
-  search: {
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 14,
-    color: "#111827",
-    backgroundColor: "#f9fafb",
-  },
   studentRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
     paddingVertical: 10,
     borderTopWidth: 1,
-    borderTopColor: "#f3f4f6",
   },
-  studentName: { fontSize: 14, fontWeight: "700", color: "#111827" },
-  muted: { fontSize: 12, color: "#6b7280", marginTop: 1 },
-  badge: { fontSize: 11, fontWeight: "800", paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
-  presentBadge: { backgroundColor: "#d1fae5", color: "#065f46" },
-  absentBadge: { backgroundColor: "#f3f4f6", color: "#6b7280" },
-  errorBox: { backgroundColor: "#fef2f2", padding: 12, borderRadius: 12, borderWidth: 1, borderColor: "#fecaca" },
-  errorText: { color: "#b91c1c", fontSize: 13 },
 });

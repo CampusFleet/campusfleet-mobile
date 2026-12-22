@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Haptics from "expo-haptics";
 import * as Location from "expo-location";
+import { Camera, QrCode, RefreshCw } from "lucide-react-native";
 import QRCode from "react-native-qrcode-svg";
+import { Alert, Badge, Button, Card, EmptyState, Segmented } from "@/components/ui";
+import { RADII, TYPE } from "@/constants/theme";
 import { apiFetch } from "@/lib/auth";
 import { useAuth } from "@/lib/auth-context";
-import { BRAND_COLOR } from "@/lib/config";
 import { useResponsiveLayout } from "@/lib/layout";
+import { useTheme } from "@/lib/theme-context";
 
 interface PassData {
   type: string;
@@ -55,10 +58,10 @@ function parseBusQr(raw: string): { busId: string; rollingPayload?: string; roll
 
 export default function PassScreen() {
   const { user } = useAuth();
+  const { colors } = useTheme();
   const { contentMaxWidth } = useResponsiveLayout();
   const [mode, setMode] = useState<"pass" | "scan">("pass");
 
-  // My Pass state
   const [pass, setPass] = useState<PassData | null>(null);
   const [colours, setColours] = useState<ColourFeed | null>(null);
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
@@ -67,7 +70,6 @@ export default function PassScreen() {
   const [passError, setPassError] = useState<string | null>(null);
   const [loadingPass, setLoadingPass] = useState(false);
 
-  // Scanner state
   const [permission, requestPermission] = useCameraPermissions();
   const [scanBusy, setScanBusy] = useState(false);
   const [scanMsg, setScanMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -164,9 +166,12 @@ export default function PassScreen() {
 
   if (user?.role !== "student") {
     return (
-      <View style={styles.center}>
-        <Text style={styles.emptyTitle}>Student boarding pass</Text>
-        <Text style={styles.muted}>Crew attendance is available on the Duty tab.</Text>
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        <EmptyState
+          icon={<QrCode size={26} color={colors.mutedForeground} />}
+          title="Student boarding pass"
+          description="Crew attendance scanner is available on the Duty tab."
+        />
       </View>
     );
   }
@@ -178,53 +183,59 @@ export default function PassScreen() {
         contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null,
       ]}
     >
-      <View style={styles.segment}>
-        <Pressable onPress={() => setMode("pass")} style={[styles.segBtn, mode === "pass" && styles.segActive]}>
-          <Text style={[styles.segText, mode === "pass" && styles.segTextActive]}>My Pass</Text>
-        </Pressable>
-        <Pressable onPress={() => setMode("scan")} style={[styles.segBtn, mode === "scan" && styles.segActive]}>
-          <Text style={[styles.segText, mode === "scan" && styles.segTextActive]}>Scan Bus QR</Text>
-        </Pressable>
-      </View>
+      <Segmented
+        options={[
+          { value: "pass", label: "Backup pass" },
+          { value: "scan", label: "Scan bus QR" },
+        ]}
+        value={mode}
+        onChange={setMode}
+      />
 
       {mode === "pass" ? (
         <View style={[styles.passCard, { backgroundColor: bgShade }]}>
-          <Text style={styles.passKicker}>LIVE BOARDING PASS</Text>
-          <Text style={styles.passBus}>
-            {bus?.busNumber ? `Bus ${bus.busNumber}` : "No bus assigned right now"}
+          <Badge tone="brand">Live boarding pass</Badge>
+          <Text style={[TYPE.busHero, { color: "#0f172a" }]}>
+            {bus?.busNumber ? `Bus ${bus.busNumber}` : "No bus assigned"}
           </Text>
-          {bus?.shiftName ? <Text style={styles.passShift}>{bus.shiftName}</Text> : null}
+          {bus?.shiftName ? <Text style={[TYPE.bodyStrong, { color: "#1e293b" }]}>{bus.shiftName}</Text> : null}
 
           <View style={styles.qrBox}>
             {loadingPass && !pass ? (
-              <ActivityIndicator size="large" color={BRAND_COLOR} />
+              <ActivityIndicator size="large" color="#7c3aed" />
             ) : pass ? (
-              <QRCode value={JSON.stringify(pass)} size={210} backgroundColor="#ffffff" color="#111827" />
+              <QRCode value={JSON.stringify(pass)} size={212} backgroundColor="#ffffff" color="#0f172a" />
             ) : (
-              <Text style={styles.muted}>{passError || "Sign in while online to load your pass."}</Text>
+              <Text style={[TYPE.body, { color: "#475569", textAlign: "center" }]}>
+                {passError || "Sign in while online to load your pass."}
+              </Text>
             )}
           </View>
 
-          <Text style={styles.passNote}>
+          <Text style={[TYPE.label, { color: "#1e293b", textAlign: "center" }]}>
             The background shade changes every second as an anti-screenshot check. Show this to the conductor.
           </Text>
 
-          <Pressable onPress={() => void fetchPass()} style={styles.refreshBtn}>
-            <Text style={styles.refreshText}>{loadingPass ? "Refreshing…" : "Refresh pass"}</Text>
-          </Pressable>
+          <Button
+            variant="secondary"
+            loading={loadingPass}
+            onPress={() => void fetchPass()}
+            icon={!loadingPass ? <RefreshCw size={16} color={colors.foreground} /> : undefined}
+            label={loadingPass ? "Refreshing…" : "Refresh pass"}
+            style={{ backgroundColor: "rgba(255,255,255,0.92)", borderColor: "rgba(15,23,42,0.18)" }}
+          />
         </View>
       ) : (
-        <View style={styles.scanCard}>
+        <Card style={{ alignItems: "center", gap: 14 }}>
           {!permission ? (
-            <ActivityIndicator size="large" color={BRAND_COLOR} />
+            <ActivityIndicator size="large" color={colors.primary} />
           ) : !permission.granted ? (
-            <>
-              <Text style={styles.emptyTitle}>Camera permission needed</Text>
-              <Text style={styles.muted}>Allow camera access to scan the QR code inside your bus.</Text>
-              <Pressable onPress={() => void requestPermission()} style={styles.primaryBtn}>
-                <Text style={styles.primaryText}>Enable camera</Text>
-              </Pressable>
-            </>
+            <EmptyState
+              icon={<Camera size={26} color={colors.primary} />}
+              title="Camera permission needed"
+              description="Allow camera access to scan the QR code inside your bus."
+              action={<Button label="Enable camera" onPress={() => void requestPermission()} />}
+            />
           ) : (
             <>
               <View style={styles.cameraWrap}>
@@ -235,18 +246,18 @@ export default function PassScreen() {
                   onBarcodeScanned={scanBusy ? undefined : (e) => void handleBarcodeScanned(e)}
                 />
               </View>
-              <Text style={styles.muted}>Point at the CampusFleet QR code on the bus.</Text>
+              <Text style={[TYPE.body, { color: colors.mutedForeground, textAlign: "center" }]}>
+                Point at the CampusFleet QR code inside the bus.
+              </Text>
             </>
           )}
 
           {scanMsg ? (
-            <View style={[styles.msgBox, scanMsg.ok ? styles.okBox : styles.errBox]}>
-              <Text style={[styles.msgText, scanMsg.ok ? styles.okText : styles.errText]}>
-                {scanMsg.text}
-              </Text>
-            </View>
+            <Alert tone={scanMsg.ok ? "success" : "danger"} style={{ alignSelf: "stretch" }}>
+              {scanMsg.text}
+            </Alert>
           ) : null}
-        </View>
+        </Card>
       )}
     </ScrollView>
   );
@@ -254,67 +265,32 @@ export default function PassScreen() {
 
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 14, paddingBottom: 28 },
-  center: { flex: 1, justifyContent: "center", alignItems: "center", padding: 28, gap: 8 },
-  emptyTitle: { fontSize: 18, fontWeight: "800", color: "#111827", textAlign: "center" },
-  muted: { fontSize: 13, color: "#4b5563", textAlign: "center", lineHeight: 19 },
-  segment: {
-    flexDirection: "row",
-    backgroundColor: "#e5e7eb",
-    borderRadius: 12,
-    padding: 4,
-    gap: 4,
-  },
-  segBtn: { flex: 1, paddingVertical: 10, borderRadius: 9, alignItems: "center" },
-  segActive: { backgroundColor: "#ffffff" },
-  segText: { fontSize: 14, fontWeight: "700", color: "#4b5563" },
-  segTextActive: { color: BRAND_COLOR },
+  center: { flex: 1, justifyContent: "center", padding: 20 },
   passCard: {
-    borderRadius: 22,
+    borderRadius: 20,
     padding: 22,
     alignItems: "center",
     gap: 10,
     borderWidth: 1,
-    borderColor: "rgba(17,24,39,0.12)",
+    borderColor: "rgba(15,23,42,0.14)",
   },
-  passKicker: { fontSize: 12, fontWeight: "800", color: "#111827", letterSpacing: 1 },
-  passBus: { fontSize: 28, fontWeight: "900", color: "#111827" },
-  passShift: { fontSize: 14, fontWeight: "700", color: "#1f2937" },
   qrBox: {
     backgroundColor: "#ffffff",
     padding: 18,
-    borderRadius: 18,
-    minWidth: 246,
-    minHeight: 246,
+    borderRadius: RADII.card,
+    minWidth: 248,
+    minHeight: 248,
     justifyContent: "center",
     alignItems: "center",
-    marginVertical: 6,
+    marginVertical: 4,
   },
-  passNote: { fontSize: 12, color: "#1f2937", textAlign: "center", lineHeight: 17 },
-  refreshBtn: {
-    backgroundColor: "rgba(17,24,39,0.9)",
-    borderRadius: 10,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    marginTop: 4,
+  cameraWrap: {
+    width: "100%",
+    aspectRatio: 1,
+    maxWidth: 380,
+    borderRadius: RADII.card,
+    overflow: "hidden",
+    backgroundColor: "#000000",
   },
-  refreshText: { color: "#ffffff", fontSize: 13, fontWeight: "700" },
-  scanCard: {
-    backgroundColor: "#ffffff",
-    borderRadius: 18,
-    padding: 16,
-    gap: 12,
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-    alignItems: "center",
-  },
-  cameraWrap: { width: "100%", aspectRatio: 1, maxWidth: 380, borderRadius: 16, overflow: "hidden", backgroundColor: "#111827" },
   camera: { flex: 1 },
-  primaryBtn: { backgroundColor: BRAND_COLOR, borderRadius: 10, paddingHorizontal: 18, paddingVertical: 12 },
-  primaryText: { color: "#ffffff", fontWeight: "700", fontSize: 14 },
-  msgBox: { width: "100%", borderRadius: 12, padding: 12, borderWidth: 1 },
-  okBox: { backgroundColor: "#ecfdf5", borderColor: "#6ee7b7" },
-  errBox: { backgroundColor: "#fef2f2", borderColor: "#fecaca" },
-  msgText: { fontSize: 13, fontWeight: "700", textAlign: "center" },
-  okText: { color: "#065f46" },
-  errText: { color: "#b91c1c" },
 });

@@ -1,24 +1,25 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
-  Pressable,
+  Alert as NativeAlert,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import * as Location from "expo-location";
 import { useLocalSearchParams } from "expo-router";
+import { Alert, Badge, Button, Card, Input, SectionTitle } from "@/components/ui";
+import { RADII, TYPE } from "@/constants/theme";
 import { apiFetch } from "@/lib/auth";
-import { BRAND_COLOR } from "@/lib/config";
 import { useResponsiveLayout } from "@/lib/layout";
+import { useTheme } from "@/lib/theme-context";
 import type { DutyHalt } from "@/lib/types";
 
 export default function CrewHaltsScreen() {
+  const { colors } = useTheme();
   const { contentMaxWidth } = useResponsiveLayout();
   const params = useLocalSearchParams<{ tripId?: string }>();
   const tripId = typeof params.tripId === "string" ? params.tripId : undefined;
@@ -64,7 +65,7 @@ export default function CrewHaltsScreen() {
 
   const triggerSos = (type: "BREAKDOWN" | "TRAFFIC" | "MEDICAL", label: string) => {
     if (!tripId) return;
-    Alert.alert(
+    NativeAlert.alert(
       `Send ${label}?`,
       type === "TRAFFIC"
         ? "This notifies the transport office of the delay."
@@ -117,146 +118,115 @@ export default function CrewHaltsScreen() {
         styles.container,
         contentMaxWidth ? { maxWidth: contentMaxWidth, width: "100%", alignSelf: "center" } : null,
       ]}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={BRAND_COLOR} />}
+      refreshControl={
+        <RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={colors.primary} />
+      }
     >
-      {msg ? (
-        <View style={[styles.msgBox, msg.ok ? styles.okBox : styles.errBox]}>
-          <Text style={[styles.msgText, msg.ok ? styles.okText : styles.errText]}>{msg.text}</Text>
-        </View>
-      ) : null}
+      {msg ? <Alert tone={msg.ok ? "success" : "danger"}>{msg.text}</Alert> : null}
 
-      <View style={styles.sosCard}>
-        <Text style={styles.sosKicker}>EMERGENCY &amp; INCIDENTS</Text>
-        <Text style={styles.muted}>
+      <Card style={{ backgroundColor: colors.dangerSoft, borderColor: colors.dangerBorder, borderWidth: 1.5 }}>
+        <Badge tone="red" dot>Emergency &amp; incidents</Badge>
+        <Text style={[TYPE.body, { fontSize: 13, color: colors.foreground }]}>
           Medical and breakdown alerts ring transport managers loudly like a phone call.
         </Text>
-        <TextInput
+        <Input
           value={sosNote}
           onChangeText={setSosNote}
           placeholder="Optional details (landmark, issue)…"
-          placeholderTextColor="#9ca3af"
           maxLength={500}
-          style={styles.input}
         />
         <View style={styles.sosRow}>
-          <Pressable
+          <Button
+            variant="danger"
+            size="lg"
             disabled={sosBusy || !tripId}
+            label="Medical SOS"
             onPress={() => triggerSos("MEDICAL", "Medical SOS")}
-            style={[styles.sosBtn, styles.sosCritical]}
+            style={{ flex: 1, backgroundColor: "#991b1b", borderColor: "#991b1b" }}
           >
-            <Text style={styles.sosBtnText}>Medical SOS</Text>
-          </Pressable>
-          <Pressable
+            <Text style={[TYPE.bodyStrong, { color: "#ffffff" }]}>Medical</Text>
+          </Button>
+          <Button
+            variant="danger"
+            size="lg"
             disabled={sosBusy || !tripId}
             onPress={() => triggerSos("BREAKDOWN", "Breakdown SOS")}
-            style={[styles.sosBtn, styles.sosHigh]}
+            style={{ flex: 1, backgroundColor: "#dc2626", borderColor: "#dc2626" }}
           >
-            <Text style={styles.sosBtnText}>Breakdown</Text>
-          </Pressable>
-          <Pressable
+            <Text style={[TYPE.bodyStrong, { color: "#ffffff" }]}>Breakdown</Text>
+          </Button>
+          <Button
+            variant="secondary"
+            size="lg"
             disabled={sosBusy || !tripId}
             onPress={() => triggerSos("TRAFFIC", "Traffic delay")}
-            style={[styles.sosBtn, styles.sosMed]}
+            style={{ flex: 1, backgroundColor: colors.warningSoft, borderColor: colors.warningBorder }}
           >
-            <Text style={styles.sosBtnText}>Traffic</Text>
-          </Pressable>
+            <Text style={[TYPE.bodyStrong, { color: colors.warning }]}>Traffic</Text>
+          </Button>
         </View>
-        {sosBusy ? <ActivityIndicator color="#dc2626" /> : null}
-      </View>
+        {sosBusy ? <ActivityIndicator color={colors.danger} /> : null}
+      </Card>
 
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Wait-for-me requests ({halts.length})</Text>
+      <Card>
+        <SectionTitle>Wait-for-me requests ({halts.length})</SectionTitle>
         {!halts.length ? (
-          <Text style={styles.muted}>No active halt requests right now.</Text>
+          <Text style={[TYPE.body, { color: colors.mutedForeground }]}>No active halt requests right now.</Text>
         ) : (
           halts.map((h) => (
-            <View key={h.studentId} style={styles.haltCard}>
+            <View
+              key={h.studentId}
+              style={[styles.haltCard, { backgroundColor: colors.subtle, borderColor: colors.border }]}
+            >
               <View style={styles.haltTop}>
-                <Text style={styles.haltName}>{h.studentName || "Student"}</Text>
-                <Text style={styles.badge}>{h.status}</Text>
+                <Text style={[TYPE.bodyStrong, { flex: 1, color: colors.foreground }]}>
+                  {h.studentName || "Student"}
+                </Text>
+                <Badge tone={h.status === "APPROVED" ? "green" : h.status === "REJECTED" ? "red" : "brand"}>
+                  {h.status}
+                </Badge>
               </View>
-              <Text style={styles.muted}>
+              <Text style={[TYPE.label, { color: colors.mutedForeground, fontVariant: ["tabular-nums"] }]}>
                 GPS: {h.latitude.toFixed(4)}, {h.longitude.toFixed(4)}
               </Text>
               {h.status === "PENDING" ? (
-                <View style={styles.haltActions}>
-                  <Pressable onPress={() => void updateHalt(h.studentId, "APPROVED")} style={styles.approveBtn}>
-                    <Text style={styles.approveText}>Wait</Text>
-                  </Pressable>
-                  <Pressable onPress={() => void updateHalt(h.studentId, "REJECTED")} style={styles.rejectBtn}>
-                    <Text style={styles.rejectText}>Cannot wait</Text>
-                  </Pressable>
+                <View style={styles.sosRow}>
+                  <Button
+                    variant="success"
+                    label="Wait"
+                    onPress={() => void updateHalt(h.studentId, "APPROVED")}
+                    style={{ flex: 1 }}
+                  />
+                  <Button
+                    variant="danger"
+                    label="Cannot wait"
+                    onPress={() => void updateHalt(h.studentId, "REJECTED")}
+                    style={{ flex: 1 }}
+                  />
                 </View>
               ) : h.status === "APPROVED" ? (
-                <Pressable onPress={() => void updateHalt(h.studentId, "COMPLETED")} style={styles.approveBtn}>
-                  <Text style={styles.approveText}>Picked up / Done</Text>
-                </Pressable>
+                <Button
+                  variant="success"
+                  label="Picked up / Done"
+                  onPress={() => void updateHalt(h.studentId, "COMPLETED")}
+                />
               ) : null}
             </View>
           ))
         )}
-      </View>
+      </Card>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 12, paddingBottom: 28 },
-  card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 16,
-    padding: 16,
-    gap: 10,
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-  },
-  sosCard: {
-    backgroundColor: "#fef2f2",
-    borderRadius: 16,
-    padding: 16,
-    gap: 10,
-    borderWidth: 1.5,
-    borderColor: "#fca5a5",
-  },
-  sosKicker: { fontSize: 12, fontWeight: "800", color: "#b91c1c", letterSpacing: 0.6 },
-  sectionTitle: { fontSize: 15, fontWeight: "800", color: "#111827" },
-  muted: { fontSize: 13, color: "#6b7280" },
-  input: {
-    borderWidth: 1,
-    borderColor: "#fecaca",
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: "#111827",
-    backgroundColor: "#ffffff",
-  },
+  container: { padding: 16, gap: 12, paddingBottom: 32 },
   sosRow: { flexDirection: "row", gap: 8 },
-  sosBtn: { flex: 1, borderRadius: 10, paddingVertical: 11, alignItems: "center" },
-  sosCritical: { backgroundColor: "#991b1b" },
-  sosHigh: { backgroundColor: "#dc2626" },
-  sosMed: { backgroundColor: "#d97706" },
-  sosBtnText: { color: "#ffffff", fontSize: 12, fontWeight: "800" },
   haltCard: {
-    backgroundColor: "#f9fafb",
-    borderRadius: 12,
+    borderRadius: RADII.control,
     padding: 12,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
-    gap: 6,
+    gap: 8,
   },
   haltTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  haltName: { flex: 1, fontSize: 14, fontWeight: "700", color: "#111827" },
-  badge: { fontSize: 10, fontWeight: "800", color: BRAND_COLOR, backgroundColor: "#ede9fe", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
-  haltActions: { flexDirection: "row", gap: 8 },
-  approveBtn: { flex: 1, backgroundColor: "#059669", borderRadius: 9, paddingVertical: 9, alignItems: "center" },
-  approveText: { color: "#ffffff", fontSize: 13, fontWeight: "700" },
-  rejectBtn: { flex: 1, backgroundColor: "#ffffff", borderWidth: 1, borderColor: "#fecaca", borderRadius: 9, paddingVertical: 9, alignItems: "center" },
-  rejectText: { color: "#b91c1c", fontSize: 13, fontWeight: "700" },
-  msgBox: { borderRadius: 12, padding: 12, borderWidth: 1 },
-  okBox: { backgroundColor: "#ecfdf5", borderColor: "#6ee7b7" },
-  errBox: { backgroundColor: "#fef2f2", borderColor: "#fecaca" },
-  msgText: { fontSize: 13, fontWeight: "700" },
-  okText: { color: "#065f46" },
-  errText: { color: "#b91c1c" },
 });

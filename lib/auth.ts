@@ -1,7 +1,12 @@
 import * as SecureStore from "expo-secure-store";
 import * as Device from "expo-device";
+import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
 import { API_BASE_URL } from "./config";
+
+WebBrowser.maybeCompleteAuthSession();
+
+const MOBILE_OAUTH_REDIRECT = "campusfleet://auth/callback";
 
 const KEY_ACCESS = "cf_access_token";
 const KEY_REFRESH = "cf_refresh_token";
@@ -89,6 +94,55 @@ export async function verifyEmailOtp(email: string, otp: string): Promise<Stored
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.success || !data.accessToken || !data.refreshToken) {
     throw new Error(data.error || "Invalid or expired code.");
+  }
+  const session: StoredSession = {
+    accessToken: data.accessToken,
+    refreshToken: data.refreshToken,
+    user: data.user,
+  };
+  await saveStoredSession(session);
+  return session;
+}
+
+const OAUTH_ERROR_TEXT: Record<string, string> = {
+  oauth_not_configured: "Google sign-in is not configured on the server yet.",
+  oauth_state_expired: "Google sign-in timed out. Please try again.",
+  csrf_validation_failed: "Security check failed. Please try signing in again.",
+  csrf_state_mismatch: "Security check failed. Please try signing in again.",
+  oauth_store_unavailable: "Sign-in is temporarily unavailable. Use an email code.",
+  token_exchange_failed: "Could not finish Google sign-in. Please try again.",
+  no_email: "Your Google account did not share an email address.",
+};
+
+/**
+ * Starts Google OAuth via the platform's existing /api/auth/google?mode=mobile endpoint.
+ * The server stores a single-use 60 s handoff code in Redis and redirects to
+ * campusfleet://auth/callback?code=... (no JWT ever passes through the URL).
+ */
+export async function signInWithGoogle(): Promise<StoredSession | null> {
+  const startUrl = `${API_BASE_URL}/api/auth/google?mode=mobile`;
+  const result = await WebBrowser.openAuthSessionAsync(startUrl, MOBILE_OAUTH_REDIRECT);
+  if (result.type !== "success" || !result.url) {
+    return null; // User cancelled or dismissed the browser sheet
+  }
+  const queryStart = result.url.indexOf("?");
+  const params = new URLSearchParams(queryStart >= 0 ? result.url.slice(queryStart + 1) : "");
+  const errCode = params.get("error");
+  if (errCode) {
+    throw new Error(OAUTH_ERROR_TEXT[errCode] || "Google sign-in could not be completed.");
+  }
+  const code = params.get("code");
+  if (!code) {
+    throw new Error("Google sign-in did not return a verification code.");
+  }
+  const res = await fetch(`${API_BASE_URL}/api/mobile/auth/google/exchange`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code, deviceLabel: deviceLabel() }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.success || !data.accessToken || !data.refreshToken) {
+    throw new Error(data.error || "Could not complete Google sign-in.");
   }
   const session: StoredSession = {
     accessToken: data.accessToken,
