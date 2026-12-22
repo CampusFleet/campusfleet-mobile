@@ -22,6 +22,9 @@
         "INTERNET",
         "POST_NOTIFICATIONS",
         "VIBRATE",
+        "CAMERA",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
         "REQUEST_INSTALL_PACKAGES"
       ],
       "adaptiveIcon": {
@@ -48,6 +51,18 @@
         }
       ],
       "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow CampusFleet to scan bus QR codes for attendance."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow CampusFleet to verify your pickup stop and send Wait-for-me requests."
+        }
+      ],
       [
         "expo-notifications",
         {

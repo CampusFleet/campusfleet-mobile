@@ -132,3 +132,128 @@ export interface PendingAttendanceEvent {
   recordedAt: string;
   lastError?: string;
 }
+
+export interface RideLive {
+  status: "NO_RIDE" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "DELAYED";
+  currentStopIndex: number | null;
+  delayMinutes: number;
+  boarded: boolean;
+  seat: string | null;
+  bus: {
+    latitude: number;
+    longitude: number;
+    speedKmh: number;
+    headingDeg: number;
+    ageSeconds: number;
+  } | null;
+  halt: { status: string; updatedAt: string } | null;
+}
+
+export interface StudentRollCallView {
+  rollCall: {
+    id: string;
+    busNumber: number | string | null;
+    shiftName: string | null;
+    routeName: string | null;
+    departureTime: string | null;
+    round: number;
+    closesAt: string | null;
+  };
+  myAnswer: {
+    answer: "IN_BUS" | "COMING" | "NOT_COMING" | "NO_REPLY" | string;
+    answeredAt: string | null;
+    etaAt: string | null;
+    locationOk: boolean | null;
+  };
+}
+
+export interface PublicRsvpInvite {
+  title: string;
+  originCampusName: string;
+  destinationCampusName: string;
+  tripDate: string;
+  departureTime: string;
+  returnDate: string | null;
+  returnDepartureTime: string | null;
+  busNumber: number | null;
+  rsvpStatus: "INVITED" | "ACCEPTED" | "DECLINED" | "EXPIRED";
+  cutoffAt: string | null;
+  cutoffPassed: boolean;
+  tripCancelled: boolean;
+  manifestLocked: boolean;
+  riderRole: "STUDENT" | "TEACHER";
+  groupRef?: string;
+}
+
+export interface ChatConversation {
+  id: string;
+  name?: string;
+  title?: string;
+  type?: string;
+  lastMessageText?: string | null;
+  lastMessageAt?: string | null;
+  unreadCount?: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  conversationId: string;
+  senderName: string;
+  senderRole?: string;
+  text: string;
+  timestamp?: string;
+  createdAt?: string;
+  mine?: boolean;
+  poll?: {
+    question: string;
+    totalVotes?: number;
+    options: Array<{ id: string; text: string; votes?: number }>;
+  } | null;
+}
+
+export interface LeaveEarlyOption {
+  shiftId: string;
+  shiftName: string;
+  departs: string;
+  buses: number[];
+}
+
+export interface LeaveEarlyRequest {
+  id: string;
+  status: "PENDING" | "APPROVED" | "REJECTED" | "WITHDRAWN";
+  reason: string;
+  shiftName: string | null;
+  departs: string | null;
+  busNumber: number | null;
+  teacherRemarks: string | null;
+  createdAt: string | null;
+}
+
+export interface LeaveEarlyState {
+  blocked: string | null;
+  usualRide: { shiftName: string; departs: string } | null;
+  options: LeaveEarlyOption[];
+  today: LeaveEarlyRequest[];
+}
+
+export interface WalletLedgerItem {
+  id: string;
+  kind: string;
+  amountPaise: number;
+  balanceAfter: number;
+  note: string | null;
+  createdAt?: string;
+}
+
+export interface WalletResponse {
+  wallet: {
+    ready: boolean;
+    duesPaise: number;
+    walletBalancePaise: number;
+    kept?: Array<{ reservationId?: string; amountPaise: number; label?: string }>;
+    ledger: WalletLedgerItem[];
+  };
+  pendingRide: { shiftName?: string | null; departureTime?: string | null; farePaise?: number | null } | null;
+  refunds: Array<{ id: string; amountPaise: number; status: string; reason?: string | null }>;
+  pass: { feeDuePaise: number; fromWalletPaise: number; payNowPaise: number } | null;
+}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
 import { BRAND_COLOR } from "@/lib/config";
 import { useAuth } from "@/lib/auth-context";
 import { useAppUpdate } from "@/lib/update-context";
@@ -8,6 +9,7 @@ import { useResponsiveLayout } from "@/lib/layout";
 import { formatMb } from "@/lib/updates";
 
 export default function ProfileScreen() {
+  const router = useRouter();
   const { user, pushStatus, refreshPush, signOut } = useAuth();
   const { state: updateState, currentVersion, checkNow, retryDownload, installReady } = useAppUpdate();
   const { contentMaxWidth } = useResponsiveLayout();
@@ -117,6 +119,23 @@ export default function ProfileScreen() {
         <View style={styles.roleBadge}>
           <Text style={styles.roleText}>{(user?.role || "student").replace(/_/g, " ")}</Text>
         </View>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>Quick access</Text>
+        <Pressable onPress={() => router.push("/(tabs)/notifications")} style={styles.secondaryBtn}>
+          <Text style={styles.secondaryText}>Alerts &amp; notifications</Text>
+        </Pressable>
+        {user?.role === "student" ? (
+          <>
+            <Pressable onPress={() => router.push("/wallet")} style={styles.secondaryBtn}>
+              <Text style={styles.secondaryText}>Pass &amp; wallet</Text>
+            </Pressable>
+            <Pressable onPress={() => router.push("/leave-early")} style={styles.secondaryBtn}>
+              <Text style={styles.secondaryText}>Leave early request</Text>
+            </Pressable>
+          </>
+        ) : null}
       </View>
 
       <View style={styles.card}>

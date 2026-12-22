@@ -9,16 +9,19 @@ import {
   Text,
   View,
 } from "react-native";
+import { useRouter } from "expo-router";
 import { CrewDutyView } from "@/components/CrewDutyView";
+import { InterCampusRsvpCard } from "@/components/InterCampusRsvpCard";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import { RollCallCard } from "@/components/RollCallCard";
 import { apiFetch } from "@/lib/auth";
 import { useAuth } from "@/lib/auth-context";
-import { API_BASE_URL, BRAND_COLOR } from "@/lib/config";
+import { BRAND_COLOR } from "@/lib/config";
 import { describeBoardingMethods, isCrewOrManageRole } from "@/lib/format";
 import { readCache, writeCache } from "@/lib/offline-store";
 import { isLikelyOfflineError } from "@/lib/sync";
 import { useResponsiveLayout } from "@/lib/layout";
-import type { BoardingSettings, PublicRide } from "@/lib/types";
+import type { BoardingSettings, PublicRide, PublicRsvpInvite, StudentRollCallView } from "@/lib/types";
 
 export default function HomeScreen() {
   const { user } = useAuth();
@@ -30,9 +33,12 @@ export default function HomeScreen() {
 }
 
 function StudentHomeView({ userId }: { userId: string }) {
+  const router = useRouter();
   const { isTablet, contentMaxWidth } = useResponsiveLayout();
   const [ride, setRide] = useState<PublicRide | null>(null);
   const [settings, setSettings] = useState<BoardingSettings | null>(null);
+  const [rollCall, setRollCall] = useState<StudentRollCallView | null>(null);
+  const [invites, setInvites] = useState<PublicRsvpInvite[]>([]);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -54,9 +60,11 @@ function StudentHomeView({ userId }: { userId: string }) {
     setLoading(true);
     setError(null);
     try {
-      const [rideRes, settingsRes] = await Promise.all([
+      const [rideRes, settingsRes, rollRes, rsvpRes] = await Promise.all([
         apiFetch("/api/students/ride"),
         apiFetch("/api/fleet/settings").catch(() => null),
+        apiFetch("/api/students/roll-call/active").catch(() => null),
+        apiFetch("/api/inter-campus/rsvp/mine").catch(() => null),
       ]);
       const data = await rideRes.json().catch(() => ({}));
       if (!rideRes.ok || !data.success) {
@@ -78,6 +86,16 @@ function StudentHomeView({ userId }: { userId: string }) {
           setSettings(nextSettings);
           await writeCache(userId, "boarding-settings", nextSettings);
         }
+      }
+
+      if (rollRes?.ok) {
+        const rcData = await rollRes.json().catch(() => ({}));
+        setRollCall(rcData?.success && rcData.active ? (rcData.active as StudentRollCallView) : null);
+      }
+
+      if (rsvpRes?.ok) {
+        const rvData = await rsvpRes.json().catch(() => ({}));
+        setInvites(rvData?.success && Array.isArray(rvData.invites) ? (rvData.invites as PublicRsvpInvite[]) : []);
       }
     } catch (err) {
       if (isLikelyOfflineError(err)) {
@@ -112,6 +130,12 @@ function StudentHomeView({ userId }: { userId: string }) {
           <Text style={styles.errorText}>{error}</Text>
         </View>
       ) : null}
+
+      {rollCall ? <RollCallCard active={rollCall} onUpdated={() => void load()} /> : null}
+
+      {invites.map((inv, idx) => (
+        <InterCampusRsvpCard key={inv.groupRef || `${inv.title}-${idx}`} invite={inv} onUpdated={() => void load()} />
+      ))}
 
       {ride?.interCampusNotice ? (
         <View style={styles.noticeCard}>
@@ -172,13 +196,23 @@ function StudentHomeView({ userId }: { userId: string }) {
             ) : null}
 
             <Pressable
-              onPress={() => void Linking.openURL(`${API_BASE_URL}/portal/qr`)}
+              onPress={() => router.push("/(tabs)/pass")}
               style={styles.button}
             >
-              <Text style={styles.buttonText}>
-                {offline ? "Open boarding pass (needs internet)" : "Open boarding pass"}
-              </Text>
+              <Text style={styles.buttonText}>Open boarding pass</Text>
             </Pressable>
+
+            <View style={styles.quickRow}>
+              <Pressable onPress={() => router.push("/(tabs)/radar")} style={styles.quickBtn}>
+                <Text style={styles.quickText}>Live radar</Text>
+              </Pressable>
+              <Pressable onPress={() => router.push("/leave-early")} style={styles.quickBtn}>
+                <Text style={styles.quickText}>Leave early</Text>
+              </Pressable>
+              <Pressable onPress={() => router.push("/wallet")} style={styles.quickBtn}>
+                <Text style={styles.quickText}>Pass &amp; wallet</Text>
+              </Pressable>
+            </View>
           </View>
 
           {(boardingMethods.length > 0 || ride.stops.length > 0) ? (
@@ -223,6 +257,17 @@ function StudentHomeView({ userId }: { userId: string }) {
           <Text style={styles.muted}>
             Pull down to refresh once your next shift is published.
           </Text>
+          <View style={styles.quickRow}>
+            <Pressable onPress={() => router.push("/(tabs)/pass")} style={styles.quickBtn}>
+              <Text style={styles.quickText}>Boarding pass</Text>
+            </Pressable>
+            <Pressable onPress={() => router.push("/leave-early")} style={styles.quickBtn}>
+              <Text style={styles.quickText}>Leave early</Text>
+            </Pressable>
+            <Pressable onPress={() => router.push("/wallet")} style={styles.quickBtn}>
+              <Text style={styles.quickText}>Pass &amp; wallet</Text>
+            </Pressable>
+          </View>
         </View>
       )}
     </ScrollView>
@@ -287,6 +332,17 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   buttonText: { color: "#ffffff", fontWeight: "700", fontSize: 15 },
+  quickRow: { flexDirection: "row", gap: 8, marginTop: 2 },
+  quickBtn: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: "#ddd6fe",
+    backgroundColor: "#faf5ff",
+    borderRadius: 10,
+    paddingVertical: 9,
+    alignItems: "center",
+  },
+  quickText: { color: BRAND_COLOR, fontSize: 12, fontWeight: "700" },
   stopList: { gap: 6 },
   routeStopRow: {
     flexDirection: "row",

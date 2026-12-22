@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Linking, Modal, Pressable, StyleSheet, Text, Vibration, View } from "react-native";
+import { Modal, Pressable, StyleSheet, Text, Vibration, View } from "react-native";
 import * as Notifications from "expo-notifications";
-import { API_BASE_URL, BRAND_COLOR } from "@/lib/config";
+import { useRouter } from "expo-router";
+import { BRAND_COLOR } from "@/lib/config";
 import {
   RING_VIBRATE,
   ackRingOnServer,
@@ -49,6 +50,7 @@ function extractRing(content: Notifications.NotificationContent): RingState | nu
  * Stops repeating server pushes via POST /api/push/ack as soon as the user responds or dismisses.
  */
 export function RingingModal() {
+  const router = useRouter();
   const [ring, setRing] = useState<RingState | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -87,11 +89,11 @@ export function RingingModal() {
       }
 
       if (options?.action === "open") {
-        const target = `${API_BASE_URL}${current.url}`;
-        void Linking.openURL(target).catch(() => {});
+        if (current.kind === "SOS") router.push("/(tabs)/notifications");
+        else router.push("/(tabs)");
       }
     },
-    [stopVibration]
+    [router, stopVibration]
   );
 
   useEffect(() => {
@@ -116,7 +118,7 @@ export function RingingModal() {
       }
       if (actionId === "not_coming") {
         void ackRingOnServer(next.tag);
-        void Linking.openURL(`${API_BASE_URL}${next.url}`).catch(() => {});
+        router.push("/(tabs)");
         return;
       }
       showRing(next);
@@ -127,7 +129,7 @@ export function RingingModal() {
       responseSub.remove();
       stopVibration();
     };
-  }, [showRing, stopVibration]);
+  }, [router, showRing, stopVibration]);
 
   if (!ring) return null;
   const isSos = ring.kind === "SOS";
