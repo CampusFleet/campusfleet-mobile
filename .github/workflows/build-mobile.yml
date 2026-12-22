@@ -1,0 +1,79 @@
+name: Build Mobile App (Expo APK)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+# A newer push cancels a release build that is still running.
+concurrency:
+  group: build-mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # Cache Gradle downloads and compiled native libs between runs.
+      - name: Setup Gradle (cached)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm ci || npm install
+
+      - name: Bump version
+        run: |
+          npm version 1.0.${{ github.run_number }} --no-git-tag-version --allow-same-version
+          node -e '
+            const fs = require("fs");
+            const cfg = JSON.parse(fs.readFileSync("app.json", "utf8"));
+            cfg.expo.version = "1.0.${{ github.run_number }}";
+            cfg.expo.android = cfg.expo.android || {};
+            cfg.expo.android.versionCode = ${{ github.run_number }};
+            fs.writeFileSync("app.json", JSON.stringify(cfg, null, 2) + "\n");
+          '
+
+      - name: Type check & JS bundle check
+        run: |
+          npx tsc --noEmit
+          npx expo export --platform android --output-dir /tmp/export
+
+      - name: Prebuild Expo Android
+        run: npx expo prebuild -p android --clean
+
+      # Phones only (64-bit and 32-bit ARM). Skipping x86 halves native compile time.
+      - name: Build Android APK
+        working-directory: ./android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --build-cache --parallel
+
+      - name: Rename APK
+        working-directory: ./android/app/build/outputs/apk/release
+        run: mv app-release.apk CampusFleet.apk
+
+      - name: Create Release & Upload APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Release v1.0.${{ github.run_number }}
+          files: android/app/build/outputs/apk/release/*.apk
+          generate_release_notes: true

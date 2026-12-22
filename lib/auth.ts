@@ -1,0 +1,175 @@
+import * as SecureStore from "expo-secure-store";
+import * as Device from "expo-device";
+import { Platform } from "react-native";
+import { API_BASE_URL } from "./config";
+
+const KEY_ACCESS = "cf_access_token";
+const KEY_REFRESH = "cf_refresh_token";
+const KEY_USER = "cf_user";
+const KEY_PUSH = "cf_expo_push_token";
+
+export interface MobileUser {
+  id: string;
+  email: string;
+  fullName: string;
+  role: string;
+  campusId: string;
+  photoUrl: string | null;
+}
+
+export interface StoredSession {
+  accessToken: string;
+  refreshToken: string;
+  user: MobileUser;
+}
+
+const deviceLabel = () =>
+  [Platform.OS, Device.modelName || "device"].filter(Boolean).join(" ").slice(0, 120);
+
+export async function loadStoredSession(): Promise<StoredSession | null> {
+  const [accessToken, refreshToken, rawUser] = await Promise.all([
+    SecureStore.getItemAsync(KEY_ACCESS),
+    SecureStore.getItemAsync(KEY_REFRESH),
+    SecureStore.getItemAsync(KEY_USER),
+  ]);
+  if (!accessToken || !refreshToken || !rawUser) return null;
+  try {
+    return { accessToken, refreshToken, user: JSON.parse(rawUser) as MobileUser };
+  } catch {
+    return null;
+  }
+}
+
+export async function saveStoredSession(session: StoredSession): Promise<void> {
+  await Promise.all([
+    SecureStore.setItemAsync(KEY_ACCESS, session.accessToken),
+    SecureStore.setItemAsync(KEY_REFRESH, session.refreshToken),
+    SecureStore.setItemAsync(KEY_USER, JSON.stringify(session.user)),
+  ]);
+}
+
+export async function clearStoredSession(): Promise<void> {
+  await Promise.all([
+    SecureStore.deleteItemAsync(KEY_ACCESS),
+    SecureStore.deleteItemAsync(KEY_REFRESH),
+    SecureStore.deleteItemAsync(KEY_USER),
+  ]);
+}
+
+export async function savePushToken(token: string): Promise<void> {
+  await SecureStore.setItemAsync(KEY_PUSH, token);
+}
+
+export async function loadPushToken(): Promise<string | null> {
+  return SecureStore.getItemAsync(KEY_PUSH);
+}
+
+export async function sendEmailOtp(email: string): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/api/auth/send-otp`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: email.trim().toLowerCase() }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.error) {
+    throw new Error(data.error || data.message || "Could not send verification code.");
+  }
+}
+
+export async function verifyEmailOtp(email: string, otp: string): Promise<StoredSession> {
+  const res = await fetch(`${API_BASE_URL}/api/mobile/auth/verify-otp`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      email: email.trim().toLowerCase(),
+      otp: otp.trim(),
+      deviceLabel: deviceLabel(),
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.success || !data.accessToken || !data.refreshToken) {
+    throw new Error(data.error || "Invalid or expired code.");
+  }
+  const session: StoredSession = {
+    accessToken: data.accessToken,
+    refreshToken: data.refreshToken,
+    user: data.user,
+  };
+  await saveStoredSession(session);
+  return session;
+}
+
+let inFlightRefresh: Promise<StoredSession | null> | null = null;
+
+/** Single-flight refresh rotation so parallel 401s never replay the same refresh token. */
+export async function refreshMobileSession(): Promise<StoredSession | null> {
+  if (inFlightRefresh) return inFlightRefresh;
+  inFlightRefresh = (async () => {
+    try {
+      const refreshToken = await SecureStore.getItemAsync(KEY_REFRESH);
+      if (!refreshToken) return null;
+      const res = await fetch(`${API_BASE_URL}/api/mobile/auth/refresh`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ refreshToken, deviceLabel: deviceLabel() }),
+      });
+      if (!res.ok) {
+        await clearStoredSession();
+        return null;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!data.success || !data.accessToken || !data.refreshToken) {
+        await clearStoredSession();
+        return null;
+      }
+      const next: StoredSession = {
+        accessToken: data.accessToken,
+        refreshToken: data.refreshToken,
+        user: data.user,
+      };
+      await saveStoredSession(next);
+      return next;
+    } finally {
+      inFlightRefresh = null;
+    }
+  })();
+  return inFlightRefresh;
+}
+
+export async function logoutMobileSession(): Promise<void> {
+  const [refreshToken, expoPushToken] = await Promise.all([
+    SecureStore.getItemAsync(KEY_REFRESH),
+    loadPushToken(),
+  ]);
+  await fetch(`${API_BASE_URL}/api/mobile/auth/logout`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      ...(refreshToken ? { refreshToken } : {}),
+      ...(expoPushToken ? { expoPushToken } : {}),
+    }),
+  }).catch(() => {});
+  await clearStoredSession();
+}
+
+/** Authenticated fetch against CampusFleet APIs; auto-refreshes once on 401. */
+export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const token = await SecureStore.getItemAsync(KEY_ACCESS);
+  const doCall = (bearer: string | null) =>
+    fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      headers: {
+        ...(init.body && !(init.body instanceof FormData) ? { "content-type": "application/json" } : {}),
+        ...(init.headers || {}),
+        ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+      },
+    });
+  let res = await doCall(token);
+  if (res.status === 401) {
+    const refreshed = await refreshMobileSession();
+    if (refreshed?.accessToken) {
+      res = await doCall(refreshed.accessToken);
+    }
+  }
+  return res;
+}
