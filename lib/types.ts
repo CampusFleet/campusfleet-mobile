@@ -68,6 +68,25 @@ export interface DutyStop {
   skipped?: boolean;
 }
 
+export interface SeatMap {
+  v: 1;
+  layout: string;
+  rows: number;
+  backBench: boolean;
+  removed: string[];
+}
+
+export interface DutyHalt {
+  studentId: string;
+  studentName: string;
+  studentPhoto: string | null;
+  latitude: number;
+  longitude: number;
+  status: "PENDING" | "APPROVED" | "REJECTED" | "COMPLETED" | string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface DutyTrip {
   id: string;
   status: string;
@@ -79,6 +98,10 @@ export interface DutyTrip {
     busNumber: number;
     registrationNo: string;
     capacity: number;
+    seatLayout?: string | null;
+    totalRows?: number | null;
+    teacherSeatsCount?: number | null;
+    seatMap?: SeatMap | null;
   };
   route: {
     id: string;

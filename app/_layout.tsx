@@ -66,6 +66,9 @@ function RootLayoutNav() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="leave-early" options={{ title: "Leave early" }} />
         <Stack.Screen name="wallet" options={{ title: "Pass & Wallet" }} />
+        <Stack.Screen name="crew-scanner" options={{ title: "Scan boarding pass" }} />
+        <Stack.Screen name="crew-seats" options={{ title: "Seat map" }} />
+        <Stack.Screen name="crew-halts" options={{ title: "Halts & SOS" }} />
         <Stack.Screen name="modal" options={{ presentation: "modal", title: "About" }} />
       </Stack>
     </ThemeProvider>
