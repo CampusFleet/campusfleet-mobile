@@ -58,6 +58,23 @@ jobs:
           npx tsc --noEmit
           npx expo export --platform android --output-dir /tmp/export
 
+      - name: Configure Firebase google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
+            echo "google-services.json written from secret."
+          else
+            echo "::warning::GOOGLE_SERVICES_JSON secret not set; removing googleServicesFile for this build."
+            node -e '
+              const fs = require("fs");
+              const cfg = JSON.parse(fs.readFileSync("app.json", "utf8"));
+              if (cfg.expo?.android) delete cfg.expo.android.googleServicesFile;
+              fs.writeFileSync("app.json", JSON.stringify(cfg, null, 2) + "\n");
+            '
+          fi
+
       - name: Prebuild Expo Android
         run: npx expo prebuild -p android --clean
 

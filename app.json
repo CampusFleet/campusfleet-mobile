@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "CampusFleet",
-    "slug": "campusfleet-mobile",
+    "slug": "campusfleet",
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
@@ -17,6 +17,7 @@
     },
     "android": {
       "package": "app.campusfleet.mobile",
+      "googleServicesFile": "./google-services.json",
       "versionCode": 1,
       "permissions": [
         "INTERNET",
@@ -76,6 +77,11 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "93e66d4c-ed6f-46eb-995b-e6835f6d9333"
+      }
     }
   }
 }
