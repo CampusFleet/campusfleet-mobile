@@ -13,7 +13,7 @@ import { ArrowRight, Moon, ShieldCheck, Sun } from "lucide-react-native";
 import { BrandMark, GoogleMark } from "@/components/BrandMark";
 import { Alert, Button, Field, IconButton, Input } from "@/components/ui";
 import { TYPE } from "@/constants/theme";
-import { sendEmailOtp, signInWithGoogle, verifyEmailOtp } from "@/lib/auth";
+import { sendEmailOtp, signInWithGoogle, signInWithGoogleBrowser, verifyEmailOtp, type StoredSession } from "@/lib/auth";
 import { useAuth } from "@/lib/auth-context";
 import { useResponsiveLayout } from "@/lib/layout";
 import { useTheme } from "@/lib/theme-context";
@@ -32,6 +32,8 @@ export default function LoginScreen() {
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Shown after a native Google error: let the user choose the browser (never opened on its own). */
+  const [googleFallback, setGoogleFallback] = useState<string | null>(null);
   const [resendIn, setResendIn] = useState(0);
 
   useEffect(() => {
@@ -40,14 +42,36 @@ export default function LoginScreen() {
     return () => clearTimeout(t);
   }, [resendIn]);
 
+  const finish = async (session: StoredSession) => {
+    await applySession(session);
+    router.replace("/");
+  };
+
   const handleGoogle = async () => {
     setError(null);
+    setGoogleFallback(null);
     setGoogleBusy(true);
     try {
-      const session = await signInWithGoogle();
-      if (!session) return; // User dismissed the sheet
-      await applySession(session);
-      router.replace("/");
+      const outcome = await signInWithGoogle();
+      if (outcome.kind === "session") await finish(outcome.session);
+      else if (outcome.kind === "error") {
+        setError(outcome.message);
+        setGoogleFallback(outcome.code);
+      }
+    } catch (e) {
+      setError((e as Error).message || "Google sign-in failed. Try again.");
+    } finally {
+      setGoogleBusy(false);
+    }
+  };
+
+  const handleGoogleBrowser = async () => {
+    setError(null);
+    setGoogleFallback(null);
+    setGoogleBusy(true);
+    try {
+      const session = await signInWithGoogleBrowser();
+      if (session) await finish(session);
     } catch (e) {
       setError((e as Error).message || "Google sign-in failed. Try again.");
     } finally {
@@ -130,7 +154,7 @@ export default function LoginScreen() {
               </Text>
             </View>
 
-            {error ? <Alert tone="danger">{error}</Alert> : null}
+            {error ? <Alert tone="danger">{googleFallback ? `${error} (code ${googleFallback})` : error}</Alert> : null}
 
             {step === "email" ? (
               <View style={styles.stack}>
@@ -144,6 +168,9 @@ export default function LoginScreen() {
                   icon={!googleBusy ? <GoogleMark size={20} /> : undefined}
                   label="Continue with Google"
                 />
+                {googleFallback ? (
+                  <Button variant="ghost" block disabled={googleBusy} onPress={() => void handleGoogleBrowser()} label="Use the browser instead" />
+                ) : null}
 
                 <View style={styles.dividerRow}>
                   <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />

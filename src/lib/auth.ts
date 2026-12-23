@@ -3,7 +3,7 @@ import * as Device from "expo-device";
 import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
 import { API_BASE_URL } from "./config";
-import Constants from "expo-constants";
+import { nativeGoogleSignIn, postNativeIdToken, type GoogleOutcome } from "./google-signin";
 import { appVariant } from "./app-variant";
 
 WebBrowser.maybeCompleteAuthSession();
@@ -127,62 +127,25 @@ const OAUTH_ERROR_TEXT: Record<string, string> = {
  * campusfleet://auth/callback?code=... (no JWT ever passes through the URL).
  */
 /**
- * "Continue with Google". Android: Google's own account picker (Credential Manager, no browser) via
- * react-native-nitro-google-signin, verified on the server (/api/mobile/auth/google/native). iOS, phones without
- * Google Play services, or a native setup error: the secure browser sheet (below), same result.
- * Returns null when the user cancels.
+ * Step 1 of "Continue with Google" (see lib/google-signin.ts). Android: native account picker. If it cannot run
+ * at all (iOS, no module, no Play services) the browser sheet opens. Errors after the picker are returned to the
+ * screen (no browser), which offers `signInWithGoogleBrowser` as an explicit choice.
  */
-export async function signInWithGoogle(): Promise<StoredSession | null> {
-  const native = await signInWithGoogleNative();
-  if (native.kind === "session") return native.session;
-  if (native.kind === "cancelled") return null;
-  return signInWithGoogleBrowser();
+export async function signInWithGoogle(): Promise<GoogleOutcome<StoredSession>> {
+  const outcome = await nativeGoogleSignIn<StoredSession>(async (idToken) => {
+    const r = await postNativeIdToken(idToken, deviceLabel());
+    if (!("data" in r)) return r;
+    const session: StoredSession = { accessToken: r.data.accessToken, refreshToken: r.data.refreshToken, user: r.data.user };
+    await saveStoredSession(session);
+    return { session };
+  });
+  if (outcome.kind !== "unavailable") return outcome;
+  const session = await signInWithGoogleBrowser();
+  return session ? { kind: "session", session } : { kind: "cancelled" };
 }
 
-type NativeResult = { kind: "session"; session: StoredSession } | { kind: "cancelled" } | { kind: "unavailable" };
-
-async function signInWithGoogleNative(): Promise<NativeResult> {
-  if (Platform.OS !== "android") return { kind: "unavailable" };
-  let g: typeof import("react-native-nitro-google-signin");
-  try {
-    g = require("react-native-nitro-google-signin");
-  } catch {
-    return { kind: "unavailable" }; // build without the native module
-  }
-  let idToken: string;
-  try {
-    const webClientId = (Constants.expoConfig?.extra?.googleWebClientId as string | undefined) || "autoDetect";
-    g.GoogleOneTapSignIn.configure({ webClientId });
-    await g.GoogleOneTapSignIn.checkPlayServices(false);
-    const res = await g.GoogleOneTapSignIn.presentExplicitSignIn();
-    if (g.isCancelledResponse(res)) return { kind: "cancelled" };
-    if (!g.isSuccessResponse(res) || !res.data.idToken) return { kind: "unavailable" };
-    idToken = res.data.idToken;
-  } catch (e) {
-    if (g.isErrorWithCode(e) && e.code === g.statusCodes.SIGN_IN_CANCELLED) return { kind: "cancelled" };
-    // PLAY_SERVICES_NOT_AVAILABLE, DEVELOPER_ERROR (OAuth client / SHA-1 not set up yet), …: use the browser.
-    return { kind: "unavailable" };
-  }
-  const res = await fetch(`${API_BASE_URL}/api/mobile/auth/google/native`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ idToken, deviceLabel: deviceLabel() }),
-  }).catch(() => null);
-  if (!res) throw new Error("You are offline. Check your connection and try again.");
-  const data = await res.json().catch(() => ({}));
-  // Server not set up for native sign-in yet: the browser flow still works.
-  if (res.status === 503 && /not set up/i.test(String(data.error || ""))) return { kind: "unavailable" };
-  if (!res.ok || !data.success || !data.accessToken || !data.refreshToken) {
-    throw new Error(data.error || "Could not complete Google sign-in.");
-  }
-  // Native Google session is not needed after this (our own tokens are used); next time the picker shows again.
-  void g.GoogleOneTapSignIn.signOut().catch(() => {});
-  const session: StoredSession = { accessToken: data.accessToken, refreshToken: data.refreshToken, user: data.user };
-  await saveStoredSession(session);
-  return { kind: "session", session };
-}
-
-async function signInWithGoogleBrowser(): Promise<StoredSession | null> {
+/** The secure browser sheet (iOS, or chosen by the user after a native error). Null when dismissed. */
+export async function signInWithGoogleBrowser(): Promise<StoredSession | null> {
   const startUrl = `${API_BASE_URL}/api/auth/google?mode=${oauthMode()}`;
   const result = await WebBrowser.openAuthSessionAsync(startUrl, oauthRedirect());
   if (result.type !== "success" || !result.url) {
