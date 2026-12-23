@@ -26,6 +26,7 @@ import {
   ShieldAlert,
   Siren,
 } from "lucide-react-native";
+import { CallAlertPermissionCard } from "@/components/CallAlertPermissionCard";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { Alert, Badge, Button, Card, EmptyState, Input, SectionTitle } from "@/components/ui";
 import { RADII, TYPE } from "@/constants/theme";
@@ -394,6 +395,8 @@ export function CrewDutyView({ user }: { user: MobileUser }) {
 
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {notice ? <Alert tone="success">{notice}</Alert> : null}
+
+      <CallAlertPermissionCard />
 
       {duty?.pastStopAlerts?.length ? (
         <Alert tone="warning" title="Rider past drop-off stop">

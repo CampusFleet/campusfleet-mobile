@@ -1,12 +1,27 @@
-import { Platform } from "react-native";
+import { Linking, Platform } from "react-native";
 import * as Device from "expo-device";
+import * as IntentLauncher from "expo-intent-launcher";
 import * as Notifications from "expo-notifications";
+import * as SecureStore from "expo-secure-store";
 import Constants from "expo-constants";
 import { apiFetch, savePushToken } from "./auth";
 
 export const CHANNEL_DEFAULT = "default";
 export const CHANNEL_ROLL_CALL = "roll-call-ring-v1";
 export const CHANNEL_SOS = "sos-alarm-v1";
+
+const KEY_PROMPT_DISMISSED = "cf_call_alert_prompt_dismissed_v1";
+const KEY_FSI_CONFIRMED = "cf_fsi_settings_confirmed_v1";
+const ANDROID_PACKAGE = Constants.expoConfig?.android?.package ?? "app.campusfleet.mobile";
+
+export interface AlertPermissionState {
+  notificationsGranted: boolean;
+  canAskAgain: boolean;
+  isAndroid14Plus: boolean;
+  fullScreenConfirmed: boolean;
+  promptDismissed: boolean;
+  sosBypassesDnd: boolean | null;
+}
 
 /** Same call-like vibration cadence as web RingingScreen.tsx. */
 export const RING_VIBRATE = [700, 300, 700, 300, 700, 1200, 700, 300, 700, 300, 700];
@@ -84,7 +99,7 @@ async function setupChannelsAndCategories(): Promise<void> {
 }
 
 export async function ackRingOnServer(tag: string): Promise<void> {
-  if (!isRingTag(tag)) return;
+  if (!isRingTag(tag) || tag === "rollcall-test") return;
   await apiFetch("/api/push/ack", {
     method: "POST",
     body: JSON.stringify({ tag }),
@@ -150,4 +165,153 @@ export async function registerDeviceForPush(): Promise<{ ok: boolean; status: st
   } catch {
     return { ok: false, status: "Add EAS projectId in app.json for push tokens." };
   }
+}
+
+export async function getAlertPermissionState(): Promise<AlertPermissionState> {
+  const isAndroid14Plus = Platform.OS === "android" && Number(Platform.Version) >= 34;
+  const [perm, dismissedRaw, fsiRaw, sosChannel] = await Promise.all([
+    Notifications.getPermissionsAsync().catch(() => null),
+    SecureStore.getItemAsync(KEY_PROMPT_DISMISSED).catch(() => null),
+    SecureStore.getItemAsync(KEY_FSI_CONFIRMED).catch(() => null),
+    Platform.OS === "android"
+      ? Notifications.getNotificationChannelAsync(CHANNEL_SOS).catch(() => null)
+      : Promise.resolve(null),
+  ]);
+
+  return {
+    notificationsGranted: perm?.status === "granted",
+    canAskAgain: perm?.canAskAgain ?? true,
+    isAndroid14Plus,
+    fullScreenConfirmed: !isAndroid14Plus || fsiRaw === "1",
+    promptDismissed: dismissedRaw === "1",
+    sosBypassesDnd: sosChannel ? Boolean(sosChannel.bypassDnd) : null,
+  };
+}
+
+export async function dismissCallAlertPrompt(): Promise<void> {
+  await SecureStore.setItemAsync(KEY_PROMPT_DISMISSED, "1").catch(() => {});
+}
+
+export async function markFullScreenSettingsVisited(): Promise<void> {
+  await SecureStore.setItemAsync(KEY_FSI_CONFIRMED, "1").catch(() => {});
+}
+
+/**
+ * Opens Android 14+ "Full screen notifications" special access toggle for CampusFleet
+ * so urgent Roll Call, bus departure, and SOS alerts can wake the lock screen like a call.
+ */
+export async function openFullScreenIntentSettings(): Promise<void> {
+  if (Platform.OS === "android" && Number(Platform.Version) >= 34) {
+    try {
+      await markFullScreenSettingsVisited();
+      await IntentLauncher.startActivityAsync(
+        IntentLauncher.ActivityAction.MANAGE_APP_USE_FULL_SCREEN_INTENT,
+        { data: `package:${ANDROID_PACKAGE}` }
+      );
+      return;
+    } catch {
+      /* fall through to app settings */
+    }
+  }
+  await openAppNotificationSettings();
+}
+
+export async function openAppNotificationSettings(): Promise<void> {
+  if (Platform.OS === "android") {
+    try {
+      await IntentLauncher.startActivityAsync(
+        IntentLauncher.ActivityAction.APP_NOTIFICATION_SETTINGS,
+        { extra: { "android.provider.extra.APP_PACKAGE": ANDROID_PACKAGE } }
+      );
+      return;
+    } catch {
+      /* fall through */
+    }
+  }
+  await Linking.openSettings().catch(() => {});
+}
+
+export async function openAlertChannelSettings(channelId: string): Promise<void> {
+  await setupChannelsAndCategories().catch(() => {});
+  if (Platform.OS === "android") {
+    try {
+      await IntentLauncher.startActivityAsync(
+        IntentLauncher.ActivityAction.CHANNEL_NOTIFICATION_SETTINGS,
+        {
+          extra: {
+            "android.provider.extra.APP_PACKAGE": ANDROID_PACKAGE,
+            "android.provider.extra.CHANNEL_ID": channelId,
+          },
+        }
+      );
+      return;
+    } catch {
+      /* fall through */
+    }
+  }
+  await openAppNotificationSettings();
+}
+
+export async function openDndSettings(): Promise<void> {
+  if (Platform.OS === "android") {
+    try {
+      await IntentLauncher.startActivityAsync(
+        IntentLauncher.ActivityAction.NOTIFICATION_POLICY_ACCESS_SETTINGS
+      );
+      return;
+    } catch {
+      /* fall through */
+    }
+  }
+  await Linking.openSettings().catch(() => {});
+}
+
+export async function openBatteryOptimizationSettings(): Promise<void> {
+  if (Platform.OS === "android") {
+    try {
+      await IntentLauncher.startActivityAsync(
+        IntentLauncher.ActivityAction.IGNORE_BATTERY_OPTIMIZATION_SETTINGS
+      );
+      return;
+    } catch {
+      /* fall through */
+    }
+  }
+  await Linking.openSettings().catch(() => {});
+}
+
+/** Schedules a local 2 s test ring so users can verify the ringtone and call-style overlay. */
+export async function sendTestRingNotification(): Promise<{ ok: boolean; message: string }> {
+  await setupChannelsAndCategories().catch(() => {});
+  const perm = await Notifications.getPermissionsAsync().catch(() => null);
+  if (perm?.status !== "granted") {
+    const req = await Notifications.requestPermissionsAsync({
+      ios: { allowAlert: true, allowBadge: true, allowSound: true },
+    }).catch(() => null);
+    if (req?.status !== "granted") {
+      return { ok: false, message: "Allow notifications first to test the ringtone." };
+    }
+  }
+
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: "Test bus alert",
+      body: "Roll call and SOS alerts will ring like this on your phone.",
+      sound: Platform.OS === "ios" ? "cf_ring.wav" : undefined,
+      categoryIdentifier: "ROLL_CALL",
+      priority: Notifications.AndroidNotificationPriority.MAX,
+      data: {
+        ring: true,
+        kind: "ROLL_CALL",
+        tag: "rollcall-test",
+        url: "/",
+      },
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+      seconds: 2,
+      channelId: Platform.OS === "android" ? CHANNEL_ROLL_CALL : undefined,
+    },
+  });
+  return { ok: true, message: "Ringing in 2 seconds…" };
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { CalendarDays, MapPin, TicketCheck, Users } from "lucide-react-native";
+import { CallAlertPermissionCard } from "@/components/CallAlertPermissionCard";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { Alert, Badge, Button, Card, EmptyState, Input, SectionTitle, Stat } from "@/components/ui";
 import { TYPE } from "@/constants/theme";
@@ -100,6 +101,8 @@ export function TeacherHomeView({ userId }: { userId: string }) {
     >
       <OfflineBanner offline={offline} savedAt={savedAt} onSync={() => void load()} syncing={loading} />
       {error ? <Alert tone="danger">{error}</Alert> : null}
+
+      <CallAlertPermissionCard />
 
       <View style={styles.quickRow}>
         <Button

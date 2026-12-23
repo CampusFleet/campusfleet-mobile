@@ -22,6 +22,8 @@
       "permissions": [
         "INTERNET",
         "POST_NOTIFICATIONS",
+        "USE_FULL_SCREEN_INTENT",
+        "WAKE_LOCK",
         "VIBRATE",
         "CAMERA",
         "ACCESS_COARSE_LOCATION",

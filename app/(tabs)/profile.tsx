@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert as NativeAlert,
   Animated,
+  AppState,
   Image,
   Platform,
   Pressable,
@@ -13,7 +14,9 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import {
+  BatteryCharging,
   Bell,
+  BellRing,
   Bug,
   CalendarDays,
   ChevronRight,
@@ -21,11 +24,14 @@ import {
   HardDrive,
   LogOut,
   MapPin,
+  PhoneCall,
   ReceiptIndianRupee,
   RefreshCw,
   ShieldAlert,
+  Siren,
   TicketCheck,
   Trash2,
+  Volume2,
   Wallet,
 } from "lucide-react-native";
 import { Badge, Button, Card, SectionTitle, Segmented } from "@/components/ui";
@@ -34,6 +40,18 @@ import { useAuth } from "@/lib/auth-context";
 import { formatRoleLabel, initialsOf } from "@/lib/format";
 import { useResponsiveLayout } from "@/lib/layout";
 import { clearUserOfflineData, loadOutbox } from "@/lib/offline-store";
+import {
+  CHANNEL_ROLL_CALL,
+  CHANNEL_SOS,
+  getAlertPermissionState,
+  openAlertChannelSettings,
+  openAppNotificationSettings,
+  openBatteryOptimizationSettings,
+  openDndSettings,
+  openFullScreenIntentSettings,
+  sendTestRingNotification,
+  type AlertPermissionState,
+} from "@/lib/push";
 import { useTheme, type ThemeMode } from "@/lib/theme-context";
 import { useAppUpdate } from "@/lib/update-context";
 import { formatMb } from "@/lib/updates";
@@ -46,7 +64,21 @@ export default function ProfileScreen() {
   const { contentMaxWidth } = useResponsiveLayout();
   const [pendingCount, setPendingCount] = useState(0);
   const [cacheMsg, setCacheMsg] = useState<string>("Cached commute, alerts & manifest live on this device.");
+  const [alertPerm, setAlertPerm] = useState<AlertPermissionState | null>(null);
+  const [testRingMsg, setTestRingMsg] = useState<string | null>(null);
   const barAnim = useRef(new Animated.Value(0)).current;
+
+  const refreshAlertPerm = useCallback(async () => {
+    setAlertPerm(await getAlertPermissionState());
+  }, []);
+
+  useEffect(() => {
+    void refreshAlertPerm();
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next === "active") void refreshAlertPerm();
+    });
+    return () => sub.remove();
+  }, [refreshAlertPerm]);
 
   useEffect(() => {
     if (updateState.phase === "downloading" && updateState.progress !== null) {
@@ -266,18 +298,130 @@ export default function ProfileScreen() {
         />
       </Card>
 
-      <Card>
+      <Card style={{ gap: 8 }}>
         <View style={styles.headerRow}>
-          <Bell size={18} color={colors.primary} />
-          <SectionTitle>Push notifications</SectionTitle>
+          <BellRing size={18} color={colors.primary} />
+          <SectionTitle>Call-style &amp; loud alerts</SectionTitle>
+          {alertPerm ? (
+            <View style={{ marginLeft: "auto" }}>
+              <Badge tone={alertPerm.notificationsGranted ? "green" : "amber"}>
+                {alertPerm.notificationsGranted ? "Allowed" : "Action needed"}
+              </Badge>
+            </View>
+          ) : null}
         </View>
         <Text style={[TYPE.body, { fontSize: 13, color: colors.mutedForeground }]}>{pushStatus}</Text>
+        <Text style={[TYPE.label, { color: colors.mutedForeground }]}>
+          {Platform.OS === "android"
+            ? "Android uses full-screen alert access (not phone-call permission) to wake your screen and ring for Roll Call, bus alerts, and SOS."
+            : "iOS delivers Roll Call, bus alerts, and SOS as time-sensitive alerts when notifications are enabled."}
+        </Text>
+
+        {Platform.OS === "android" ? (
+          <View style={{ gap: 6 }}>
+            <Pressable
+              onPress={() => void openFullScreenIntentSettings().then(refreshAlertPerm)}
+              style={({ pressed }) => [
+                styles.linkRow,
+                { borderColor: colors.border, backgroundColor: pressed ? colors.subtle : colors.card },
+              ]}
+            >
+              <PhoneCall size={18} color={colors.primary} />
+              <Text style={[TYPE.bodyStrong, { flex: 1, color: colors.foreground }]}>
+                Full-screen call alerts
+              </Text>
+              <ChevronRight size={18} color={colors.mutedForeground} />
+            </Pressable>
+
+            <Pressable
+              onPress={() => void openAlertChannelSettings(CHANNEL_ROLL_CALL)}
+              style={({ pressed }) => [
+                styles.linkRow,
+                { borderColor: colors.border, backgroundColor: pressed ? colors.subtle : colors.card },
+              ]}
+            >
+              <Volume2 size={18} color={colors.primary} />
+              <Text style={[TYPE.bodyStrong, { flex: 1, color: colors.foreground }]}>
+                Roll call &amp; bus ringtone
+              </Text>
+              <ChevronRight size={18} color={colors.mutedForeground} />
+            </Pressable>
+
+            <Pressable
+              onPress={() => void openAlertChannelSettings(CHANNEL_SOS)}
+              style={({ pressed }) => [
+                styles.linkRow,
+                { borderColor: colors.border, backgroundColor: pressed ? colors.subtle : colors.card },
+              ]}
+            >
+              <Siren size={18} color={colors.danger} />
+              <Text style={[TYPE.bodyStrong, { flex: 1, color: colors.foreground }]}>
+                SOS alarm sound &amp; DND
+              </Text>
+              <ChevronRight size={18} color={colors.mutedForeground} />
+            </Pressable>
+
+            <Pressable
+              onPress={() => void openDndSettings()}
+              style={({ pressed }) => [
+                styles.linkRow,
+                { borderColor: colors.border, backgroundColor: pressed ? colors.subtle : colors.card },
+              ]}
+            >
+              <ShieldAlert size={18} color={colors.warning} />
+              <Text style={[TYPE.bodyStrong, { flex: 1, color: colors.foreground }]}>
+                Do Not Disturb access
+              </Text>
+              <ChevronRight size={18} color={colors.mutedForeground} />
+            </Pressable>
+
+            <Pressable
+              onPress={() => void openBatteryOptimizationSettings()}
+              style={({ pressed }) => [
+                styles.linkRow,
+                { borderColor: colors.border, backgroundColor: pressed ? colors.subtle : colors.card },
+              ]}
+            >
+              <BatteryCharging size={18} color={colors.primary} />
+              <Text style={[TYPE.bodyStrong, { flex: 1, color: colors.foreground }]}>
+                Unrestricted battery
+              </Text>
+              <ChevronRight size={18} color={colors.mutedForeground} />
+            </Pressable>
+          </View>
+        ) : (
+          <Pressable
+            onPress={() => void openAppNotificationSettings()}
+            style={({ pressed }) => [
+              styles.linkRow,
+              { borderColor: colors.border, backgroundColor: pressed ? colors.subtle : colors.card },
+            ]}
+          >
+            <Bell size={18} color={colors.primary} />
+            <Text style={[TYPE.bodyStrong, { flex: 1, color: colors.foreground }]}>
+              Open notification settings
+            </Text>
+            <ChevronRight size={18} color={colors.mutedForeground} />
+          </Pressable>
+        )}
+
         <Button
           variant="secondary"
           label="Refresh push registration"
           icon={<RefreshCw size={16} color={colors.foreground} />}
-          onPress={() => void refreshPush()}
+          onPress={() => void refreshPush().then(refreshAlertPerm)}
         />
+        <Button
+          variant="primary"
+          label="Test ringtone (2s)"
+          icon={<PhoneCall size={16} color={colors.primaryForeground} />}
+          onPress={() => {
+            void sendTestRingNotification().then((res) => setTestRingMsg(res.message));
+          }}
+        />
+        {testRingMsg ? (
+          <Text style={[TYPE.label, { color: colors.mutedForeground }]}>{testRingMsg}</Text>
+        ) : null}
       </Card>
 
       <Card>

@@ -24,6 +24,7 @@ import {
   ShieldAlert,
   Wallet,
 } from "lucide-react-native";
+import { CallAlertPermissionCard } from "@/components/CallAlertPermissionCard";
 import { CrewDutyView } from "@/components/CrewDutyView";
 import { InterCampusRsvpCard } from "@/components/InterCampusRsvpCard";
 import { OfflineBanner } from "@/components/OfflineBanner";
@@ -104,6 +105,8 @@ function OpsRoleHomeView({ fullName, role }: { fullName: string; role: string })
             : "Configure boarding locks, location data sources, ESP32 readers, and RFID smart cards directly from your phone."}
         </Text>
       </Card>
+
+      <CallAlertPermissionCard />
 
       <Card style={{ gap: 6 }}>
         <SectionTitle>Quick access</SectionTitle>
@@ -249,6 +252,8 @@ function StudentHomeView({ userId }: { userId: string }) {
       <OfflineBanner offline={offline} savedAt={savedAt} onSync={() => void load()} syncing={loading} />
 
       {error ? <Alert tone="danger">{error}</Alert> : null}
+
+      <CallAlertPermissionCard />
 
       {rollCall ? <RollCallCard active={rollCall} onUpdated={() => void load()} /> : null}
 
