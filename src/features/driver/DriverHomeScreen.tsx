@@ -1,3 +1,4 @@
+import { CallAlertPermissionCard } from "@/components/CallAlertPermissionCard";
 /**
  * /driver: the driver console (platform src/components/driver/DriverConsole.tsx). The trip (and so the bus) is
  * whatever the transport manager assigned today. Trip state → POST /api/crew/trip, GPS → POST /api/telematics/live
@@ -24,6 +25,7 @@ export function DriverHomeScreen() {
   const duty = useDuty({ pollMs: 15_000 });
   return (
     <Screen onRefresh={() => duty.refetch()}>
+      <CallAlertPermissionCard />
       <QueryState query={duty}>{(d) => (d.trip ? <Console duty={d} /> : <NoTripView duty={d} />)}</QueryState>
     </Screen>
   );

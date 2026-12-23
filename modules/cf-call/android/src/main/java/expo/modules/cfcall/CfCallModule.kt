@@ -35,5 +35,12 @@ class CfCallModule : Module() {
     Function("markHandled") { tag: String -> CallStore.markHandled(context, tag) }
 
     Function("canUseFullScreenIntent") { CallNotifier.canUseFullScreenIntent(context) }
+
+    // Background access (see BackgroundAccess.kt)
+    Function("manufacturer") { BackgroundAccess.manufacturer() }
+    Function("hasAutostartScreen") { BackgroundAccess.hasAutostartScreen() }
+    Function("isIgnoringBatteryOptimizations") { BackgroundAccess.isIgnoringBatteryOptimizations(context) }
+    Function("openAutostart") { BackgroundAccess.openAutostart(appContext.currentActivity ?: context) }
+    Function("openBatteryExemption") { BackgroundAccess.openBatteryExemption(appContext.currentActivity ?: context) }
   }
 }

@@ -41,10 +41,10 @@ function staffGoogleServicesFile(shared: string | undefined): string | undefined
 /**
  * Over-the-air JavaScript updates from our own server (platform /api/ota/manifest, files on GitHub Releases).
  * The app checks on launch, downloads in the background and uses the new version on the next launch.
- * Code signing turns on when certs/ota-certificate.pem exists (then unsigned updates are refused).
+ * Code signing turns on when certs/certificate.pem exists (then unsigned updates are refused).
  */
 function withUpdates(cfg: ExpoConfig, app: "student" | "staff"): ExpoConfig {
-  const cert = "./certs/ota-certificate.pem";
+  const cert = "./certs/certificate.pem";
   const signed = existsSync(cert);
   return {
     ...cfg,
@@ -108,6 +108,9 @@ function buildConfig({ config }: ConfigContext): ExpoConfig {
     android: {
       ...base.android,
       package: STAFF_PACKAGE,
+      // Crew on duty (driver GPS, conductor alarms): the one-tap system "Allow" dialog to skip battery optimisation.
+      // Not in the student app (Play allows it only when background work is the app's core job).
+      permissions: [...(base.android?.permissions ?? []), "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"],
       adaptiveIcon: {
         backgroundColor: "#1e1b4b",
         foregroundImage: "./assets/images/android-icon-foreground-staff.png",

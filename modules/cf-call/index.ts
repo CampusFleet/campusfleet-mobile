@@ -13,6 +13,11 @@ interface CfCallNative {
   release(): void;
   markHandled(tag: string): void;
   canUseFullScreenIntent(): boolean;
+  manufacturer(): string;
+  hasAutostartScreen(): boolean;
+  isIgnoringBatteryOptimizations(): boolean;
+  openAutostart(): boolean;
+  openBatteryExemption(): boolean;
   addListener(event: "onCall", listener: () => void): EventSubscription;
 }
 
@@ -52,3 +57,12 @@ export const markCallHandled = (tag: string) => native?.markHandled(tag);
 /** Android 14+: whether the user allowed full-screen notifications. null when unknown (no native module). */
 export const canUseFullScreenIntent = (): boolean | null => (native ? native.canUseFullScreenIntent() : null);
 export const onNativeCall = (listener: () => void): EventSubscription | null => native?.addListener("onCall", listener) ?? null;
+
+/** Phone maker (lower case), e.g. "xiaomi". Empty off Android or without the native module. */
+export const phoneMaker = (): string => native?.manufacturer() ?? "";
+/** Phones whose maker blocks unknown apps from waking up (Xiaomi, Oppo, Realme, Vivo, Huawei, OnePlus, Asus…). */
+export const needsAutostart = (): boolean => native?.hasAutostartScreen() ?? false;
+/** null when unknown. */
+export const batteryUnrestricted = (): boolean | null => (native ? native.isIgnoringBatteryOptimizations() : null);
+export const openAutostartSettings = (): boolean => native?.openAutostart() ?? false;
+export const openBatterySettings = (): boolean => native?.openBatteryExemption() ?? false;

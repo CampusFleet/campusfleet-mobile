@@ -1,3 +1,4 @@
+import { CallAlertPermissionCard } from "@/components/CallAlertPermissionCard";
 /**
  * Teacher desk (web /teacher): today's numbers, "What do you need?" cards and the teacher's classes.
  * Built from the same server data as the web page: classes and counts (GET /api/teacher/schedule-shift),
@@ -31,6 +32,7 @@ export function TeacherHomeScreen() {
 
   return (
     <Screen onRefresh={() => Promise.all([schedule.refetch(), arrivals.refetch(), passes.refetch()])}>
+      <CallAlertPermissionCard />
       <Stack.Screen options={{ headerRight: () => <AlertsBell audience="commuter" /> }} />
       <Text style={[TYPE.body, { color: colors.mutedForeground }]}>
         {user?.fullName ? `Welcome, ${user.fullName}. ` : ""}Attendance, timetable, gate passes and your own commute.

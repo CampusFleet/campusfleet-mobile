@@ -42,3 +42,7 @@ google-services.json
 # generated native folders
 /ios
 /android
+
+# OTA code-signing private key (only in the GitHub secret OTA_SIGNING_KEY and your backup)
+/keys/
+*.private.pem

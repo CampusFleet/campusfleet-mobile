@@ -98,10 +98,12 @@ the browser), printing (Share instead), RFID card assignment (missing API). Full
 
 | Piece | What it does |
 |---|---|
-| `app.config.ts` `withUpdates` | `expo-updates` checks `https://campusfleet.vercel.app/api/ota/manifest?app=<variant>` on launch, downloads in the background, runs it on the next launch. `runtimeVersion` = native fingerprint (`fingerprint.config.js` skips version numbers). Code signing turns on when `certs/ota-certificate.pem` exists. |
+| `app.config.ts` `withUpdates` | `expo-updates` checks `https://campusfleet.vercel.app/api/ota/manifest?app=<variant>` on launch, downloads in the background, runs it on the next launch. `runtimeVersion` = native fingerprint (`fingerprint.config.js` skips version numbers). Code signing turns on when `certs/certificate.pem` exists. |
 | `scripts/ci-native-config.mjs` | Writes Firebase / Maps secrets into the config identically for APK and OTA jobs (same fingerprint). |
 | `build-mobile.yml` `plan` | Fingerprint per app vs `runtime-<app>.txt` on the latest APK release. Different (or manual `mode: apk`) → `build` + `release` (APKs + runtime files). Same → `ota` + `ota-index`. |
 | `scripts/ota-build-update.mjs` | Expo Updates v1 manifest from `expo export` (hashes, `extra.expoClient`, optional `OTA_SIGNING_KEY` signature); files on prerelease `ota-<app>-<run>`. |
 | `scripts/ota-index.mjs` | `index.json` on prerelease `ota-index` (15 newest per app). Read by platform `/api/ota/manifest`. |
 | `ota-rollback.yml` | Manual: disable an app's newest update (phones fall back to the previous one or the APK's own code). |
 | `src/components/OtaUpdateBanner.tsx` | "A new version is ready · Restart" when an update finished downloading; Account → About shows `· update <id>` or `· built in`. |
+| Background access (`modules/cf-call` `BackgroundAccess.kt`, `CallAlertPermissionCard`) | "Make bus calls ring when your phone sleeps": checklist with real checks for notifications, full-screen calls and battery optimisation, plus the phone maker's Autostart list (Xiaomi/Redmi/POCO, OPPO, realme, OnePlus, vivo/iQOO, Huawei/Honor, Asus) opened directly. Staff app has `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (one-tap system dialog); the student app opens the battery list. Shown on student, teacher, conductor and driver home and in Account until done. |
+| OTA code signing | `certs/certificate.pem` (public, in the app) + GitHub secret `OTA_SIGNING_KEY` (private; backup in `~/CampusFleet-signing/ota-private-key.pem`, `/keys/` is git-ignored). Valid to Dec 2036. |
