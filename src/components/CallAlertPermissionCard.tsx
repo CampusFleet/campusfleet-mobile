@@ -13,6 +13,8 @@ import {
   type AlertPermissionState,
 } from "@/lib/push";
 import { useTheme } from "@/lib/theme-context";
+import { appVariant } from "@/lib/app-variant";
+import { dismissMissedRings, findMissedRing } from "@/lib/missed-calls";
 import { batteryUnrestricted, needsAutostart, openAutostartSettings, openBatterySettings, phoneMaker } from "../../modules/cf-call";
 
 const KEY_AUTOSTART = "cf_autostart_opened";
@@ -23,6 +25,9 @@ const MAKER_NAME: Record<string, string> = {
 };
 
 interface Steps {
+  /** Staff app: the full checklist. Student/teacher: notifications, plus the fix only after a missed call. */
+  staff: boolean;
+  missed: boolean;
   base: AlertPermissionState;
   battery: boolean | null;
   autostartNeeded: boolean;
@@ -30,7 +35,11 @@ interface Steps {
 }
 
 /**
- * "Make bus calls ring when the phone is asleep": the few switches Android and some phone makers need.
+ * "Make bus calls ring when the phone is asleep".
+ * - Student / teacher app (WhatsApp-like): asks only for notifications. Battery, autostart and full-screen steps
+ *   appear only after a real missed call (lib/missed-calls.ts), and only those this phone still needs.
+ * - Staff app: the whole checklist up front (crew on duty, driver GPS).
+ * The few switches Android and some phone makers need:
  * Each step is checked for real where Android allows it (notifications, full screen, battery); autostart cannot be
  * read by any app, so it counts as done once the user opened that screen. Shown until done or "Not now".
  * WhatsApp skips this because phone makers pre-allow it; every other app has to ask once.
@@ -41,8 +50,10 @@ export function CallAlertPermissionCard() {
   const [s, setS] = useState<Steps | null>(null);
 
   const check = useCallback(async () => {
+    const staff = appVariant() === "staff";
     const [base, opened] = await Promise.all([getAlertPermissionState(), SecureStore.getItemAsync(KEY_AUTOSTART).catch(() => null)]);
-    setS({ base, battery: batteryUnrestricted(), autostartNeeded: needsAutostart(), autostartOpened: opened === "1" });
+    const missed = !staff && base.notificationsGranted ? Boolean(await findMissedRing()) : false;
+    setS({ staff, missed, base, battery: batteryUnrestricted(), autostartNeeded: needsAutostart(), autostartOpened: opened === "1" });
   }, []);
 
   useEffect(() => {
@@ -51,8 +62,13 @@ export function CallAlertPermissionCard() {
     return () => sub.remove();
   }, [check]);
 
-  if (!s || s.base.promptDismissed) return null;
+  if (!s) return null;
+  // Student / teacher: the fix appears after a missed call even if "Not now" was pressed before.
+  if (s.staff && s.base.promptDismissed) return null;
+  if (!s.staff && !s.missed && s.base.notificationsGranted) return null;
+  if (!s.staff && !s.missed && s.base.promptDismissed) return null;
   const android = Platform.OS === "android";
+  const extras = s.staff || s.missed;
   const steps = [
     {
       key: "notif",
@@ -62,10 +78,10 @@ export function CallAlertPermissionCard() {
       hint: "So calls and alerts can reach this phone.",
       run: async () => (s.base.canAskAgain ? refreshPush() : openAppNotificationSettings()),
     },
-    ...(android && s.base.isAndroid14Plus
+    ...(extras && android && s.base.isAndroid14Plus
       ? [{ key: "fs", done: s.base.fullScreenConfirmed, icon: PhoneCall, title: "Allow full-screen calls", hint: "Shows the call over the lock screen.", run: openFullScreenIntentSettings }]
       : []),
-    ...(android && s.battery !== null
+    ...(extras && android && s.battery !== null
       ? [{
           key: "battery",
           done: s.battery,
@@ -75,7 +91,7 @@ export function CallAlertPermissionCard() {
           run: async () => void openBatterySettings(),
         }]
       : []),
-    ...(android && s.autostartNeeded
+    ...(extras && android && s.autostartNeeded
       ? [{
           key: "autostart",
           done: s.autostartOpened,
@@ -91,6 +107,14 @@ export function CallAlertPermissionCard() {
   ];
   const left = steps.filter((x) => !x.done).length;
   if (left === 0) return null;
+  const title = s.missed
+    ? "You missed a call from your bus"
+    : s.staff
+      ? "Make bus calls ring when your phone sleeps"
+      : "Turn on notifications for bus calls";
+  const intro = s.missed
+    ? "Your phone blocked it while the screen was off. This takes a few taps and only once."
+    : null;
 
   return (
     <Card style={{ borderColor: colors.brandBorder, backgroundColor: colors.brandSoft }}>
@@ -99,10 +123,11 @@ export function CallAlertPermissionCard() {
           <PhoneCall size={20} color={colors.primary} strokeWidth={2.2} />
         </View>
         <View style={styles.titleCol}>
-          <Text style={[TYPE.sectionTitle, { color: colors.foreground }]}>Make bus calls ring when your phone sleeps</Text>
+          <Text style={[TYPE.sectionTitle, { color: colors.foreground }]}>{title}</Text>
           <Badge tone="brand">{`${steps.length - left} of ${steps.length} done`}</Badge>
         </View>
       </View>
+      {intro ? <Text style={[TYPE.body, { color: colors.foreground }]}>{intro}</Text> : null}
       <View style={{ gap: 8 }}>
         {steps.map((x) => {
           const Icon = x.icon;
@@ -131,7 +156,9 @@ export function CallAlertPermissionCard() {
         variant="ghost"
         label="Not now"
         onPress={() =>
-          void dismissCallAlertPrompt().then(() => setS((p) => (p ? { ...p, base: { ...p.base, promptDismissed: true } } : p)))
+          void (s.missed ? dismissMissedRings() : dismissCallAlertPrompt()).then(() =>
+            setS((p) => (p ? { ...p, missed: false, base: { ...p.base, promptDismissed: true } } : p))
+          )
         }
       />
     </Card>

@@ -38,6 +38,7 @@ class CfCallModule : Module() {
 
     // Background access (see BackgroundAccess.kt)
     Function("manufacturer") { BackgroundAccess.manufacturer() }
+    Function("receivedRings") { CallStore.receivedJson(context) }
     Function("hasAutostartScreen") { BackgroundAccess.hasAutostartScreen() }
     Function("isIgnoringBatteryOptimizations") { BackgroundAccess.isIgnoringBatteryOptimizations(context) }
     Function("openAutostart") { BackgroundAccess.openAutostart(appContext.currentActivity ?: context) }

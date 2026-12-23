@@ -14,6 +14,7 @@ interface CfCallNative {
   markHandled(tag: string): void;
   canUseFullScreenIntent(): boolean;
   manufacturer(): string;
+  receivedRings(): string;
   hasAutostartScreen(): boolean;
   isIgnoringBatteryOptimizations(): boolean;
   openAutostart(): boolean;
@@ -66,3 +67,13 @@ export const needsAutostart = (): boolean => native?.hasAutostartScreen() ?? fal
 export const batteryUnrestricted = (): boolean | null => (native ? native.isIgnoringBatteryOptimizations() : null);
 export const openAutostartSettings = (): boolean => native?.openAutostart() ?? false;
 export const openBatterySettings = (): boolean => native?.openBatteryExemption() ?? false;
+
+/** Ring tags this phone received (native, recorded before anything else runs). null when unknown (iOS, no module). */
+export function receivedRingTags(): Set<string> | null {
+  if (!native) return null;
+  try {
+    return new Set((JSON.parse(native.receivedRings()) as { tag: string }[]).map((r) => r.tag));
+  } catch {
+    return new Set();
+  }
+}

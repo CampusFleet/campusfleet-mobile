@@ -9,7 +9,17 @@ import expo.modules.notifications.service.ExpoFirebaseMessagingService
  * notification (CallNotifier); everything else, and bus calls while the app is open, go to expo-notifications as before.
  */
 class CfCallMessagingService : ExpoFirebaseMessagingService() {
+  private val ringTagRe = Regex("^(rollcall|busstop|sos)-[A-Za-z0-9_-]{1,80}$")
+  private fun ringTag(data: Map<String, String>): String? = try {
+    org.json.JSONObject(data["body"] ?: return null).optString("tag").takeIf { ringTagRe.matches(it) }
+  } catch (_: Exception) {
+    null
+  }
+
   override fun onMessageReceived(remoteMessage: RemoteMessage) {
+    try {
+      ringTag(remoteMessage.data)?.let { CallStore.recordReceived(applicationContext, it) }
+    } catch (_: Exception) {}
     try {
       val call = CallNotifier.parse(remoteMessage.data)
       if (call != null && !CallNotifier.appInForeground(applicationContext)) {
