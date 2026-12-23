@@ -1,4 +1,5 @@
 // Registers the background GPS task (TaskManager.defineTask at module scope) before any driver screen renders.
+// Also registered in the root layout (Staff app); importing here too is harmless.
 import "@/features/driver/location-task";
 import { View } from "react-native";
 import { ToastHost } from "@/features/crew/components/Toast";

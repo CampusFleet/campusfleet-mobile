@@ -198,7 +198,7 @@ function HelpCard() {
   return (
     <View style={{ gap: SPACING.sm }}>
       <ListRow label="How it works" hint="Step-by-step help for every screen" icon={<HelpCircle size={18} color={colors.primary} />} onPress={() => router.push(to("help"))} />
-      <ListRow label="Alerts" hint="Seat, roll call, gate pass and payment updates" icon={<Bell size={18} color={colors.primary} />} onPress={() => router.push(to("notifications"))} />
+      <ListRow label="Alerts" hint="Updates sent to you" icon={<Bell size={18} color={colors.primary} />} onPress={() => router.push(to("notifications"))} />
       <ListRow
         label="Privacy notice"
         hint="How CampusFleet uses your data"

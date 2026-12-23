@@ -85,7 +85,8 @@ describe("web URLs open in the app", () => {
   });
 
   it("no longer has crew or manager screens in the admin portal", () => {
-    for (const s of ["scanner", "seat-map", "live", "map", "payments", "security", "late-requests", "notifications"]) {
+    // Alerts (notifications) stays: every role's Account screen links to its inbox.
+    for (const s of ["scanner", "seat-map", "live", "map", "payments", "security", "late-requests"]) {
       expect(Object.keys(routes).some((r) => r.startsWith("admin/") && r.endsWith(`/${s}`))).toBe(false);
     }
   });

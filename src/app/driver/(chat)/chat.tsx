@@ -1,12 +1,12 @@
-// Phase 0: the Gemini-built screen, until this role's phase rebuilds it (docs: platform/docs/NATIVE_APPS.md).
+// /chat on the web: the user's groups (bus, campus, staff).
 import { Stack } from "expo-router";
-import Screen from "@/legacy/screens/tab-chat";
+import { ChatListScreen } from "@/features/shared/chat/ChatListScreen";
 
 export default function Route() {
   return (
     <>
       <Stack.Screen options={{ title: "Chat" }} />
-      <Screen />
+      <ChatListScreen />
     </>
   );
 }

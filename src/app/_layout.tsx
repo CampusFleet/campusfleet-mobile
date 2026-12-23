@@ -16,9 +16,13 @@ import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { AppThemeProvider, useTheme } from "@/lib/theme-context";
 import { UpdateProvider } from "@/lib/update-context";
 import { useNotificationLinks } from "@/lib/notification-links";
-import { roleFitsThisApp } from "@/lib/app-variant";
+import { appVariant, roleFitsThisApp } from "@/lib/app-variant";
 
 export { ErrorBoundary } from "expo-router";
+
+// Staff app: define the driver's background GPS task before anything renders. When Android restarts the app in the
+// background to deliver a location update, only module scope runs, so the task must be registered here.
+if (appVariant() === "staff") require("@/features/driver/location-task");
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 

@@ -48,11 +48,14 @@ export async function loadStoredSession(): Promise<StoredSession | null> {
   }
 }
 
+// Readable after the first unlock since boot, so the driver's background GPS can send pings while the iPhone is
+// locked; never copied to another device from a backup.
+const TOKEN_STORE: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
 export async function saveStoredSession(session: StoredSession): Promise<void> {
   await Promise.all([
-    SecureStore.setItemAsync(KEY_ACCESS, session.accessToken),
-    SecureStore.setItemAsync(KEY_REFRESH, session.refreshToken),
-    SecureStore.setItemAsync(KEY_USER, JSON.stringify(session.user)),
+    SecureStore.setItemAsync(KEY_ACCESS, session.accessToken, TOKEN_STORE),
+    SecureStore.setItemAsync(KEY_REFRESH, session.refreshToken, TOKEN_STORE),
+    SecureStore.setItemAsync(KEY_USER, JSON.stringify(session.user), TOKEN_STORE),
   ]);
 }
 
