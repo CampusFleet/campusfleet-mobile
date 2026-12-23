@@ -33,7 +33,7 @@ the browser), printing (Share instead), RFID card assignment (missing API). Full
 | Scheme / Google sign-in | `campusfleet://` / `?mode=mobile` | `campusfleet-staff://` / `?mode=staff` (web `NATIVE_CALLBACK`) |
 | Extra permissions | none | background location + location foreground service (driver GPS with screen off) |
 | APK asset / updater | `CampusFleet.apk` | `CampusFleet-Staff.apk` (`apkAssetName()`) |
-| Firebase | `google-services.json` (secret `GOOGLE_SERVICES_JSON`) | secret `GOOGLE_SERVICES_JSON_STAFF` → `GOOGLE_SERVICES_FILE_STAFF`; without it the Staff build has no push |
+| Firebase | `google-services.json` (secret `GOOGLE_SERVICES_JSON`) | same file once Firebase project `campusfleet-66ac8` lists `app.campusfleet.staff` (`staffGoogleServicesFile` in app.config.ts); optional override `GOOGLE_SERVICES_JSON_STAFF`. No matching file → no push in the Staff app |
 
 - `app.config.ts` changes only what differs; static config stays in `app.json`.
 - `src/lib/app-variant.ts`: `appVariant()`, `VARIANT_ROLES`, `variantForRole`, `roleFitsThisApp`, `downloadUrlFor`, `apkAssetName`.

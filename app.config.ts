@@ -8,10 +8,28 @@
  * Staff app only, which keeps the student app clear of Play's background-location review.
  * Static values stay in app.json; this file only changes what differs per app.
  */
+import { existsSync, readFileSync } from "node:fs";
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
 type Variant = "student" | "staff";
 const variant: Variant = process.env.APP_VARIANT === "staff" ? "staff" : "student";
+const STAFF_PACKAGE = "app.campusfleet.staff";
+
+/**
+ * Firebase file for the Staff app: GOOGLE_SERVICES_FILE_STAFF if set, otherwise the shared google-services.json when
+ * it lists the Staff package (one Firebase project, both Android apps registered). Without a matching file the
+ * build skips Firebase and the Staff app has no push.
+ */
+function staffGoogleServicesFile(shared: string | undefined): string | undefined {
+  if (process.env.GOOGLE_SERVICES_FILE_STAFF) return process.env.GOOGLE_SERVICES_FILE_STAFF;
+  if (!shared || !existsSync(shared)) return undefined;
+  try {
+    const clients: any[] = JSON.parse(readFileSync(shared, "utf8")).client ?? [];
+    return clients.some((c) => c?.client_info?.android_client_info?.package_name === STAFF_PACKAGE) ? shared : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export default ({ config }: ConfigContext): ExpoConfig => {
   const base = config as ExpoConfig;
@@ -33,7 +51,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       },
     ] as [string, Record<string, unknown>];
   });
-  const staffGoogleServices = process.env.GOOGLE_SERVICES_FILE_STAFF;
   return {
     ...base,
     name: "CampusFleet Staff",
@@ -46,9 +63,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     android: {
       ...base.android,
-      package: "app.campusfleet.staff",
+      package: STAFF_PACKAGE,
       // Firebase needs an Android app registered for this package; without its file, push is off for this build.
-      googleServicesFile: staffGoogleServices || undefined,
+      googleServicesFile: staffGoogleServicesFile(base.android?.googleServicesFile),
     },
     plugins,
     extra: { ...base.extra, appVariant: variant },
