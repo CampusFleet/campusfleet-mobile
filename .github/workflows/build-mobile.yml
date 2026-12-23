@@ -2,10 +2,24 @@ name: Build Mobile App (Expo APK)
 
 on:
   workflow_dispatch:
+    inputs:
+      abis:
+        description: "CPU types to build (64-bit only is faster but old 32-bit phones cannot install)"
+        type: choice
+        default: arm64-v8a,armeabi-v7a
+        options:
+          - arm64-v8a,armeabi-v7a
+          - arm64-v8a
   push:
     branches:
       - main
-
+    # Docs, tests and editor files do not change the app: no 15-minute release for them.
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "__tests__/**"
+      - ".vscode/**"
+      - ".claude/**"
 # A newer push cancels a release build that is still running.
 concurrency:
   group: build-mobile-${{ github.ref }}
@@ -144,6 +158,29 @@ jobs:
           } >> "$GITHUB_ENV"
           echo "::add-mask::$KEYSTORE_PASSWORD"
           keytool -list -v -keystore "$RUNNER_TEMP/campusfleet-release.p12" -storepass "$KEYSTORE_PASSWORD" | grep -E "SHA1:|SHA256:"
+      # C++ compile cache (React Native's Hermes, Fabric and native modules are recompiled from scratch otherwise;
+      # Gradle's build cache skips those tasks). React Native's CMake uses ccache when it is on PATH.
+      # Content hashing (not timestamps) because CI checks out fresh files every run.
+      - name: Set up ccache
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ccache
+          {
+            echo "CCACHE_DIR=$HOME/.ccache"
+            echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE"
+            echo "CCACHE_COMPILERCHECK=content"
+            echo "CCACHE_NOHASHDIR=true"
+            echo "CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_mtime,include_file_ctime"
+            echo "CCACHE_MAXSIZE=3G"
+          } >> "$GITHUB_ENV"
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          # Same C++ for both apps; one cache per CPU set. Newest cache wins, older ones are a fallback.
+          key: ccache-android-${{ inputs.abis || 'arm64-v8a,armeabi-v7a' }}-${{ hashFiles('package-lock.json') }}-${{ github.run_id }}
+          restore-keys: |
+            ccache-android-${{ inputs.abis || 'arm64-v8a,armeabi-v7a' }}-${{ hashFiles('package-lock.json') }}-
+            ccache-android-${{ inputs.abis || 'arm64-v8a,armeabi-v7a' }}-
       - name: Prebuild Expo Android
         run: |
           npx expo prebuild -p android --clean
@@ -152,7 +189,10 @@ jobs:
       # Phones only (64-bit and 32-bit ARM). Skipping x86 halves native compile time.
       - name: Build Android APK
         working-directory: ./android
-        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --build-cache --parallel
+        run: |
+          ccache --zero-stats
+          ./gradlew assembleRelease -PreactNativeArchitectures=${{ inputs.abis || 'arm64-v8a,armeabi-v7a' }} --build-cache --parallel
+          ccache --show-stats | head -12
 
       - name: Rename APK
         working-directory: ./android/app/build/outputs/apk/release

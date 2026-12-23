@@ -92,3 +92,4 @@ the browser), printing (Share instead), RFID card assignment (missing API). Full
 - Git worktrees that share one `node_modules` also share Metro's cache: use `--clear` (or a separate `TMPDIR`) when exporting from a worktree, or the bundle may contain another worktree's routes.
 
 | `plugins/withReleaseSigning.js` | Release APKs signed with the CampusFleet release key from env `CF_RELEASE_*` (CI secrets `ANDROID_RELEASE_KEYSTORE_BASE64`, `ANDROID_RELEASE_KEYSTORE_PASSWORD`, `ANDROID_RELEASE_KEY_ALIAS`; the release workflow fails without them and prints the key SHA-1/SHA-256). Same key for both apps. |
+| Release build speed | `build-mobile.yml`: ccache for the React Native C++ build (restored per CPU set, stats printed after the build), doc/test-only pushes skipped (`paths-ignore`), manual runs can choose `arm64-v8a` only. Default keeps 32-bit (`armeabi-v7a`) for older budget phones. |
