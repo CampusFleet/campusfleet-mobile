@@ -51,9 +51,16 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       },
     ] as [string, Record<string, unknown>];
   });
+  // Own icon set (deep indigo, amber stripe) so crew can tell the two apps apart on one phone.
+  const plugins2 = plugins.map((p) =>
+    Array.isArray(p) && p[0] === "expo-splash-screen"
+      ? (["expo-splash-screen", { ...(p[1] as object), image: "./assets/images/splash-icon-staff.png", backgroundColor: "#1e1b4b" }] as [string, Record<string, unknown>])
+      : p
+  );
   return {
     ...base,
     name: "CampusFleet Staff",
+    icon: "./assets/images/icon-staff.png",
     slug: base.slug,
     scheme: "campusfleet-staff",
     ios: {
@@ -64,10 +71,16 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     android: {
       ...base.android,
       package: STAFF_PACKAGE,
+      adaptiveIcon: {
+        backgroundColor: "#1e1b4b",
+        foregroundImage: "./assets/images/android-icon-foreground-staff.png",
+        backgroundImage: "./assets/images/android-icon-background-staff.png",
+        monochromeImage: "./assets/images/android-icon-monochrome-staff.png",
+      },
       // Firebase needs an Android app registered for this package; without its file, push is off for this build.
       googleServicesFile: staffGoogleServicesFile(base.android?.googleServicesFile),
     },
-    plugins,
+    plugins: plugins2,
     extra: { ...base.extra, appVariant: variant },
   };
 };

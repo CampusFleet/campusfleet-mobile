@@ -77,6 +77,7 @@ the browser), printing (Share instead), RFID card assignment (missing API). Full
 | `src/lib/push.ts`, `offline-store.ts`, `sync.ts`, `updates.ts` | Push registration, offline files (cleared on sign-out), update checks (APK asset per app). |
 | `src/features/driver/location-task.ts` | Background GPS task (`cf-driver-gps-v1`), registered at module scope in the root layout for the Staff app. Pings `/api/telematics/live`, offline queue in SQLite. |
 | `__tests__/` | Jest (`jest-expo`, 235 tests): `hrefs`, `routes` (real route tree, guards, both apps) and per-phase logic + route tests. |
+| `scripts/gen-icons.mjs`, `assets/brand/` | App icons from one mark (map pin + bus front). Writes icon, Android adaptive foreground/background/monochrome, splash and favicon for both apps (`*-staff.png`: deep indigo + amber stripe; wired in `app.config.ts`), `assets/brand/logo-mark.svg` and 512 px Play Store icons. In-app `BrandMark` / `PinBus` draw the same mark. |
 | `scripts/sync-core.mjs` | Copies shared pure TS from the web repo into `src/core/`. |
 
 ## Rules
