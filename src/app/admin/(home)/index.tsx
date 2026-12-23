@@ -1,12 +1,11 @@
-// Phase 0: the Gemini-built screen, until this role's phase rebuilds it (docs: platform/docs/NATIVE_APPS.md).
 import { Stack } from "expo-router";
-import Screen from "@/legacy/screens/tab-index";
+import { AdminHomeScreen } from "@/features/admin/HomeScreen";
 
 export default function Route() {
   return (
     <>
-      <Stack.Screen options={{ title: "Home" }} />
-      <Screen />
+      <Stack.Screen options={{ title: "Admin" }} />
+      <AdminHomeScreen />
     </>
   );
 }
