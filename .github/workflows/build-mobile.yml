@@ -26,6 +26,7 @@ jobs:
             apk: CampusFleet-Staff.apk
     env:
       APP_VARIANT: ${{ matrix.variant }}
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -123,6 +124,26 @@ jobs:
             echo "::warning::GOOGLE_MAPS_ANDROID_API_KEY secret not set; Android map will lack a Google Maps API key."
           fi
 
+      # Release key (same for both apps). Secrets: ANDROID_RELEASE_KEYSTORE_BASE64, ANDROID_RELEASE_KEYSTORE_PASSWORD,
+      # ANDROID_RELEASE_KEY_ALIAS. Without them the build stops: a debug-signed release cannot be updated later.
+      - name: Release signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::Release signing secrets are missing (ANDROID_RELEASE_KEYSTORE_BASE64 / _PASSWORD / ANDROID_RELEASE_KEY_ALIAS)."
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/campusfleet-release.p12"
+          {
+            echo "CF_RELEASE_STORE_FILE=$RUNNER_TEMP/campusfleet-release.p12"
+            echo "CF_RELEASE_STORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "CF_RELEASE_KEY_ALIAS=$KEY_ALIAS"
+          } >> "$GITHUB_ENV"
+          echo "::add-mask::$KEYSTORE_PASSWORD"
+          keytool -list -v -keystore "$RUNNER_TEMP/campusfleet-release.p12" -storepass "$KEYSTORE_PASSWORD" | grep -E "SHA1:|SHA256:"
       - name: Prebuild Expo Android
         run: |
           npx expo prebuild -p android --clean
