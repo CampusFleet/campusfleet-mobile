@@ -1,3 +1,4 @@
+import { canUseFullScreenIntent } from "../../modules/cf-call";
 import { Linking, Platform } from "react-native";
 import * as Device from "expo-device";
 import * as IntentLauncher from "expo-intent-launcher";
@@ -183,7 +184,8 @@ export async function getAlertPermissionState(): Promise<AlertPermissionState> {
     notificationsGranted: perm?.status === "granted",
     canAskAgain: perm?.canAskAgain ?? true,
     isAndroid14Plus,
-    fullScreenConfirmed: !isAndroid14Plus || fsiRaw === "1",
+    // Real answer from Android when the native call module is in this build; else "opened the setting once".
+    fullScreenConfirmed: !isAndroid14Plus || (canUseFullScreenIntent() ?? fsiRaw === "1"),
     promptDismissed: dismissedRaw === "1",
     sosBypassesDnd: sosChannel ? Boolean(sosChannel.bypassDnd) : null,
   };

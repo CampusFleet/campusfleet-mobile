@@ -7,9 +7,11 @@
  * 2. Connected: call timer, and the CampusFleet bot speaks the message on the phone (expo-speech, Hindi when the
  *    phone is in Hindi). The student answers with buttons; "Not coming today" asks to confirm first.
  * Answering or declining stops the server's repeat rings (POST /api/push/ack). Nothing is sent to a voice service.
+ * Android, app not on screen: the native module (modules/cf-call) shows the system incoming-call notification with a
+ * full-screen intent; opening it lands here via `takePendingCall()` (Answer = connected, full screen = incoming).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert as NativeAlert, Animated, Easing, Modal, Pressable, StyleSheet, Text, Vibration, View } from "react-native";
+import { Alert as NativeAlert, Animated, AppState, Easing, Modal, Pressable, StyleSheet, Text, Vibration, View } from "react-native";
 import * as Notifications from "expo-notifications";
 import * as Speech from "expo-speech";
 import { useRouter } from "expo-router";
@@ -20,6 +22,7 @@ import { appHref, portalHref } from "@/navigation/hrefs";
 import { RADII, TYPE } from "@/constants/theme";
 import { RING_VIBRATE, ackRingOnServer, isRingTag, submitQuickRollCallAction } from "@/lib/push";
 import { botScript, callInfoFromData, callLanguage, callerLine, deviceLocale, formatCallTimer, type CallInfo } from "@/lib/bus-call";
+import { markCallHandled, onNativeCall, releaseCall, stopRinging, takePendingCall } from "../../modules/cf-call";
 
 interface RingState {
   tag: string;
@@ -76,6 +79,8 @@ export function RingingModal() {
       setRing(next);
       if (next.kind !== "SOS" && answered) {
         setPhase("connected");
+        stopRinging();
+        markCallHandled(next.tag);
         void ackRingOnServer(next.tag);
         return;
       }
@@ -89,9 +94,30 @@ export function RingingModal() {
   const close = useCallback(() => {
     stopVibration();
     void Speech.stop();
-    setRing(null);
+    setRing((cur) => {
+      if (cur) markCallHandled(cur.tag);
+      return null;
+    });
+    releaseCall(); // stop ringing; no longer shown over the lock screen
     void Notifications.dismissAllNotificationsAsync().catch(() => {});
   }, [stopVibration]);
+
+  // Android system call notification (native module): opened by Answer or the full-screen intent.
+  useEffect(() => {
+    const check = () => {
+      const p = takePendingCall();
+      if (!p) return;
+      const next = extractRing({ title: p.title, body: p.message, data: { ...p.data, tag: p.tag } } as unknown as Notifications.NotificationContent);
+      if (next) showRing(next, p.action === "answer");
+    };
+    check();
+    const sub = onNativeCall(check);
+    const app = AppState.addEventListener("change", (s) => s === "active" && check());
+    return () => {
+      sub?.remove();
+      app.remove();
+    };
+  }, [showRing]);
 
   // App opened from a killed state by tapping the call notification: open the call (only if it is recent).
   useEffect(() => {
@@ -157,6 +183,8 @@ export function RingingModal() {
       phase={phase}
       onAccept={() => {
         stopVibration();
+        stopRinging();
+        markCallHandled(ring.tag);
         void ackRingOnServer(ring.tag);
         setPhase("connected");
       }}
