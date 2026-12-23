@@ -1,0 +1,25 @@
+name: Roll back OTA update
+# Disables an app's newest over-the-air update. Phones then get the previous enabled update for their APK, or go
+# back to the code inside the APK when there is none (rollBackToEmbedded).
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Which app
+        type: choice
+        options: [student, staff]
+permissions:
+  contents: write
+concurrency:
+  group: ota-index
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          gh release download ota-index --repo "${{ github.repository }}" --pattern index.json --dir .
+          node scripts/ota-index.mjs rollback index.json ${{ inputs.app }}
+          gh release upload ota-index index.json --clobber --repo "${{ github.repository }}"

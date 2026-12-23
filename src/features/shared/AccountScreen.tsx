@@ -19,6 +19,7 @@ import { formatRoleLabel } from "@/lib/format";
 import { CHANNEL_ROLL_CALL, openAlertChannelSettings, openAppNotificationSettings, sendTestRingNotification } from "@/lib/push";
 import { useTheme, type ThemeMode } from "@/lib/theme-context";
 import { useAppUpdate } from "@/lib/update-context";
+import { runningUpdateLabel } from "@/components/OtaUpdateBanner";
 import { usePortalHref } from "@/navigation/hrefs";
 import { useDeleteAccount, useNotifPrefs, useSaveNotifPrefs, useSessionUser } from "./api";
 import type { NotifPrefs } from "./schemas";
@@ -230,14 +231,14 @@ function AboutCard() {
     state.phase === "checking"
       ? "Checking for updates…"
       : state.phase === "latest"
-        ? `Up to date (version ${currentVersion})`
+        ? `Up to date (version ${currentVersion}${runningUpdateLabel()})`
         : state.phase === "downloading"
           ? `Downloading version ${state.version}${state.progress != null ? ` (${Math.round(state.progress * 100)}%)` : ""}…`
           : state.phase === "ready"
             ? `Version ${state.version} is ready to install`
             : state.phase === "error"
               ? state.message
-              : `Version ${currentVersion}`;
+              : `Version ${currentVersion}${runningUpdateLabel()}`;
   return (
     <Card>
       <CardHeader icon={<Info size={20} color={colors.primary} />} title="About this app" subtitle={status} />

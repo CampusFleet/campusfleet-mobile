@@ -38,6 +38,27 @@ function staffGoogleServicesFile(shared: string | undefined): string | undefined
  */
 // No config plugin: on Android it only adds the Google Services Gradle setup, which Expo already applies from
 // android.googleServicesFile; the library is Android-only here (react-native.config.js), iOS keeps the browser sheet.
+/**
+ * Over-the-air JavaScript updates from our own server (platform /api/ota/manifest, files on GitHub Releases).
+ * The app checks on launch, downloads in the background and uses the new version on the next launch.
+ * Code signing turns on when certs/ota-certificate.pem exists (then unsigned updates are refused).
+ */
+function withUpdates(cfg: ExpoConfig, app: "student" | "staff"): ExpoConfig {
+  const cert = "./certs/ota-certificate.pem";
+  const signed = existsSync(cert);
+  return {
+    ...cfg,
+    runtimeVersion: { policy: "fingerprint" },
+    updates: {
+      url: `https://campusfleet.vercel.app/api/ota/manifest?app=${app}`,
+      enabled: true,
+      checkAutomatically: "ON_LOAD",
+      fallbackToCacheTimeout: 0,
+      ...(signed ? { codeSigningCertificate: cert, codeSigningMetadata: { keyid: "main", alg: "rsa-v1_5-sha256" } } : {}),
+    },
+  };
+}
+
 function withGoogleSignIn(cfg: ExpoConfig): ExpoConfig {
   const raw = (process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || "").trim();
   // Only a real Google OAuth client id; anything else (e.g. a placeholder) is ignored and "autoDetect" is used.
@@ -45,7 +66,7 @@ function withGoogleSignIn(cfg: ExpoConfig): ExpoConfig {
   return { ...cfg, extra: { ...cfg.extra, googleWebClientId } };
 }
 
-export default (ctx: ConfigContext): ExpoConfig => withGoogleSignIn(buildConfig(ctx));
+export default (ctx: ConfigContext): ExpoConfig => withUpdates(withGoogleSignIn(buildConfig(ctx)), variant);
 
 function buildConfig({ config }: ConfigContext): ExpoConfig {
   const base = config as ExpoConfig;

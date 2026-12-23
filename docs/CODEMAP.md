@@ -93,3 +93,15 @@ the browser), printing (Share instead), RFID card assignment (missing API). Full
 
 | `plugins/withReleaseSigning.js` | Release APKs signed with the CampusFleet release key from env `CF_RELEASE_*` (CI secrets `ANDROID_RELEASE_KEYSTORE_BASE64`, `ANDROID_RELEASE_KEYSTORE_PASSWORD`, `ANDROID_RELEASE_KEY_ALIAS`; the release workflow fails without them and prints the key SHA-1/SHA-256). Same key for both apps. |
 | Release build speed | `build-mobile.yml`: ccache for the React Native C++ build (restored per CPU set, stats printed after the build), doc/test-only pushes skipped (`paths-ignore`), manual runs can choose `arm64-v8a` only. Default keeps 32-bit (`armeabi-v7a`) for older budget phones. |
+
+## Over-the-air (OTA) updates
+
+| Piece | What it does |
+|---|---|
+| `app.config.ts` `withUpdates` | `expo-updates` checks `https://campusfleet.vercel.app/api/ota/manifest?app=<variant>` on launch, downloads in the background, runs it on the next launch. `runtimeVersion` = native fingerprint (`fingerprint.config.js` skips version numbers). Code signing turns on when `certs/ota-certificate.pem` exists. |
+| `scripts/ci-native-config.mjs` | Writes Firebase / Maps secrets into the config identically for APK and OTA jobs (same fingerprint). |
+| `build-mobile.yml` `plan` | Fingerprint per app vs `runtime-<app>.txt` on the latest APK release. Different (or manual `mode: apk`) → `build` + `release` (APKs + runtime files). Same → `ota` + `ota-index`. |
+| `scripts/ota-build-update.mjs` | Expo Updates v1 manifest from `expo export` (hashes, `extra.expoClient`, optional `OTA_SIGNING_KEY` signature); files on prerelease `ota-<app>-<run>`. |
+| `scripts/ota-index.mjs` | `index.json` on prerelease `ota-index` (15 newest per app). Read by platform `/api/ota/manifest`. |
+| `ota-rollback.yml` | Manual: disable an app's newest update (phones fall back to the previous one or the APK's own code). |
+| `src/components/OtaUpdateBanner.tsx` | "A new version is ready · Restart" when an update finished downloading; Account → About shows `· update <id>` or `· built in`. |

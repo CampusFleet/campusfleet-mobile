@@ -11,6 +11,7 @@ import "react-native-reanimated";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { RingingModal } from "@/components/RingingModal";
 import { UpdateBanner } from "@/components/UpdateBanner";
+import { OtaUpdateBanner } from "@/components/OtaUpdateBanner";
 import { QueryProvider } from "@/api/query-client";
 import { PORTAL_OF_ROLE, isAppRole, type AppRole } from "@/core/roles";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
@@ -89,6 +90,7 @@ function RootNavigator() {
     <ThemeProvider value={navTheme}>
       <StatusBar style={isDark ? "light" : "dark"} />
       <UpdateBanner />
+      <OtaUpdateBanner />
       {user ? <RingingModal /> : null}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Protected guard={!user}>

@@ -1,8 +1,17 @@
 name: Build Mobile App (Expo APK)
+# Each push: if native code changed (fingerprint differs from the latest APK) build both APKs; otherwise publish
+# an over-the-air JavaScript update (a few minutes, no reinstall). Manual runs can force an APK.
 
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: "auto = APK only when native code changed, else OTA update; apk = always build APKs"
+        type: choice
+        default: auto
+        options:
+          - auto
+          - apk
       abis:
         description: "CPU types to build (64-bit only is faster but old 32-bit phones cannot install)"
         type: choice
@@ -25,9 +34,54 @@ concurrency:
   group: build-mobile-${{ github.ref }}
   cancel-in-progress: true
 
+# Same values in every job: they are part of the app config, so of the native fingerprint.
+env:
+  EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
+  GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+  GOOGLE_SERVICES_JSON_STAFF: ${{ secrets.GOOGLE_SERVICES_JSON_STAFF }}
+  GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
+
 jobs:
+  # Native fingerprint per app vs the one recorded with the latest APK release.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      native: ${{ steps.fp.outputs.native }}
+      fp_student: ${{ steps.fp.outputs.fp_student }}
+      fp_staff: ${{ steps.fp.outputs.fp_staff }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci || npm install
+      - name: Fingerprints
+        id: fp
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          native=false
+          [ "${{ inputs.mode }}" = "apk" ] && native=true
+          mkdir -p /tmp/latest
+          gh release download --repo "${{ github.repository }}" --pattern 'runtime-*.txt' --dir /tmp/latest 2>/dev/null || echo "No runtime files on the latest release yet."
+          for v in student staff; do
+            git checkout -- app.json
+            APP_VARIANT=$v node scripts/ci-native-config.mjs > /dev/null
+            fp=$(APP_VARIANT=$v npx expo-updates fingerprint:generate --platform android | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).hash))')
+            echo "fp_$v=$fp" >> "$GITHUB_OUTPUT"
+            old=$(cat /tmp/latest/runtime-$v.txt 2>/dev/null || true)
+            echo "$v: fingerprint $fp, latest APK ${old:-none}"
+            [ "$fp" = "$old" ] || native=true
+          done
+          echo "native=$native" >> "$GITHUB_OUTPUT"
+          echo "Native code changed: $native"
+
   # Two store apps from one codebase (app.config.ts): CampusFleet (students, teachers) and CampusFleet Staff.
   build:
+    needs: plan
+    if: needs.plan.outputs.native == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -40,7 +94,6 @@ jobs:
             apk: CampusFleet-Staff.apk
     env:
       APP_VARIANT: ${{ matrix.variant }}
-      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -81,63 +134,12 @@ jobs:
           npx tsc --noEmit
           npx expo export --platform android --output-dir /tmp/export
 
-      - name: Configure Firebase google-services.json (Staff app)
-        if: matrix.variant == 'staff'
-        env:
-          GOOGLE_SERVICES_JSON_STAFF: ${{ secrets.GOOGLE_SERVICES_JSON_STAFF }}
+      - name: Native config from secrets (same as the OTA job)
+        run: node scripts/ci-native-config.mjs
+      - name: Record the runtime version (native fingerprint) of this APK
         run: |
-          if [ -n "$GOOGLE_SERVICES_JSON_STAFF" ]; then
-            printf '%s' "$GOOGLE_SERVICES_JSON_STAFF" > google-services-staff.json
-            echo "GOOGLE_SERVICES_FILE_STAFF=./google-services-staff.json" >> "$GITHUB_ENV"
-          else
-            echo "GOOGLE_SERVICES_JSON_STAFF not set; the Staff app uses google-services.json if it lists app.campusfleet.staff."
-          fi
-      # Both apps use the same secret once the Firebase project lists both packages; the Staff build uses it only
-      # if it contains app.campusfleet.staff (app.config.ts), else GOOGLE_SERVICES_JSON_STAFF if set.
-      - name: Configure Firebase google-services.json
-        env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: |
-          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
-            echo "google-services.json written from secret."
-          else
-            echo "::warning::GOOGLE_SERVICES_JSON secret not set; removing googleServicesFile for this build."
-            node -e '
-              const fs = require("fs");
-              const cfg = JSON.parse(fs.readFileSync("app.json", "utf8"));
-              if (cfg.expo?.android) delete cfg.expo.android.googleServicesFile;
-              fs.writeFileSync("app.json", JSON.stringify(cfg, null, 2) + "\n");
-            '
-          fi
-
-      - name: Configure Google Maps Android API key
-        env:
-          GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
-        run: |
-          if [ -n "$GOOGLE_MAPS_ANDROID_API_KEY" ]; then
-            node -e '
-              const fs = require("fs");
-              const key = process.env.GOOGLE_MAPS_ANDROID_API_KEY;
-              if (!/^AIza[0-9A-Za-z_-]{35}$/.test(key)) {
-                console.error("GOOGLE_MAPS_ANDROID_API_KEY does not match expected AIza... format (len=" + key.length + "). Check GitHub Actions secret.");
-                process.exit(1);
-              }
-              const cfg = JSON.parse(fs.readFileSync("app.json", "utf8"));
-              cfg.expo.plugins = (cfg.expo.plugins || []).filter((p) =>
-                Array.isArray(p) ? p[0] !== "react-native-maps" : p !== "react-native-maps"
-              );
-              cfg.expo.plugins.push([
-                "react-native-maps",
-                { androidGoogleMapsApiKey: key }
-              ]);
-              fs.writeFileSync("app.json", JSON.stringify(cfg, null, 2) + "\n");
-            '
-            echo "Google Maps Android API key configured."
-          else
-            echo "::warning::GOOGLE_MAPS_ANDROID_API_KEY secret not set; Android map will lack a Google Maps API key."
-          fi
-
+          npx expo-updates fingerprint:generate --platform android | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).hash))' > runtime-${{ matrix.variant }}.txt
+          echo "runtime: $(cat runtime-${{ matrix.variant }}.txt) (plan: ${{ matrix.variant == 'staff' && needs.plan.outputs.fp_staff || needs.plan.outputs.fp_student }})"
       # Release key (same for both apps). Secrets: ANDROID_RELEASE_KEYSTORE_BASE64, ANDROID_RELEASE_KEYSTORE_PASSWORD,
       # ANDROID_RELEASE_KEY_ALIAS. Without them the build stops: a debug-signed release cannot be updated later.
       - name: Release signing key
@@ -256,7 +258,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: apk-${{ matrix.variant }}
-          path: android/app/build/outputs/apk/release/${{ matrix.apk }}
+          path: |
+            android/app/build/outputs/apk/release/${{ matrix.apk }}
+            runtime-${{ matrix.variant }}.txt
           if-no-files-found: error
   # One release with both APKs (the in-app updater picks its own by file name).
   release:
@@ -275,5 +279,82 @@ jobs:
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Release v1.0.${{ github.run_number }}
-          files: apks/*.apk
+          files: |
+            apks/**/*.apk
+            apks/**/runtime-*.txt
           generate_release_notes: true
+
+  # No native change: publish an over-the-air JavaScript update for each app (Expo Updates protocol, served by
+  # platform /api/ota/manifest; files on a GitHub prerelease so /download and the APK updater ignore them).
+  ota:
+    needs: plan
+    if: needs.plan.outputs.native == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: true
+      matrix:
+        variant: [student, staff]
+    env:
+      APP_VARIANT: ${{ matrix.variant }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci || npm install
+      - name: Native config from secrets (same as the APK job)
+        run: node scripts/ci-native-config.mjs
+      - name: Check the fingerprint still matches the plan
+        run: |
+          fp=$(npx expo-updates fingerprint:generate --platform android | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).hash))')
+          want="${{ matrix.variant == 'staff' && needs.plan.outputs.fp_staff || needs.plan.outputs.fp_student }}"
+          echo "fingerprint $fp (plan $want)"
+          [ "$fp" = "$want" ] || { echo "::error::Fingerprint changed between jobs"; exit 1; }
+          echo "RUNTIME=$fp" >> "$GITHUB_ENV"
+      - name: Type check and export the JavaScript bundle
+        run: |
+          npx tsc --noEmit
+          NODE_ENV=production npx expo export --platform android --output-dir dist
+      - name: Build the update
+        env:
+          OTA_SIGNING_KEY: ${{ secrets.OTA_SIGNING_KEY }}
+        run: node scripts/ota-build-update.mjs ${{ matrix.variant }} "$RUNTIME" "ota-${{ matrix.variant }}-${{ github.run_number }}" dist ota-out
+      - name: Upload update files (GitHub prerelease)
+        run: |
+          tag="ota-${{ matrix.variant }}-${{ github.run_number }}"
+          gh release create "$tag" --repo "${{ github.repository }}" --prerelease --latest=false \
+            --title "OTA ${{ matrix.variant }} #${{ github.run_number }}" --notes "Over-the-air update for runtime $RUNTIME (${{ github.sha }})."
+          gh release upload "$tag" ota-out/files/* --repo "${{ github.repository }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ota-${{ matrix.variant }}
+          path: ota-out/update.json
+
+  # Add both updates to the index the server reads (one writer, after both uploads finished).
+  ota-index:
+    needs: ota
+    runs-on: ubuntu-latest
+    concurrency:
+      group: ota-index
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ota-*
+          path: updates
+      - name: Publish the index
+        run: |
+          gh release view ota-index --repo "${{ github.repository }}" >/dev/null 2>&1 || \
+            gh release create ota-index --repo "${{ github.repository }}" --prerelease --latest=false --title "OTA index" --notes "Read by campusfleet.vercel.app/api/ota/manifest. Do not delete."
+          gh release download ota-index --repo "${{ github.repository }}" --pattern index.json --dir . 2>/dev/null || true
+          node scripts/ota-index.mjs add index.json updates/*/update.json
+          gh release upload ota-index index.json --clobber --repo "${{ github.repository }}"
