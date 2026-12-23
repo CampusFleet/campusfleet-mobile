@@ -1,0 +1,39 @@
+package expo.modules.cfcall
+
+import android.content.Context
+import org.json.JSONObject
+
+/** The call the user opened from the notification (read once by JS), and calls already answered or declined. */
+object CallStore {
+  private const val PREFS = "cf_call"
+  private const val KEY_PENDING = "pending"
+  private const val PENDING_MAX_AGE_MS = 3 * 60_000L
+  private const val HANDLED_MS = 15 * 60_000L
+
+  private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+  fun savePending(c: Context, payload: String, action: String) {
+    val v = JSONObject().put("payload", payload).put("action", action).put("at", System.currentTimeMillis())
+    prefs(c).edit().putString(KEY_PENDING, v.toString()).apply()
+  }
+
+  /** Returns and clears the pending call, if it is recent. */
+  fun takePending(c: Context): String? {
+    val raw = prefs(c).getString(KEY_PENDING, null) ?: return null
+    prefs(c).edit().remove(KEY_PENDING).apply()
+    return try {
+      val v = JSONObject(raw)
+      if (System.currentTimeMillis() - v.optLong("at") > PENDING_MAX_AGE_MS) null else raw
+    } catch (_: Exception) {
+      null
+    }
+  }
+
+  fun markHandled(c: Context, tag: String) {
+    if (tag.isNotEmpty()) prefs(c).edit().putLong("handled:$tag", System.currentTimeMillis()).apply()
+  }
+
+  /** A repeat ring for a call the user already answered or declined is not shown again. */
+  fun isHandled(c: Context, tag: String): Boolean =
+    System.currentTimeMillis() - prefs(c).getLong("handled:$tag", 0L) < HANDLED_MS
+}

@@ -1,0 +1,27 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.campusfleet'
+version = '1.0.0'
+
+
+android {
+  namespace "expo.modules.cfcall"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+// expo-notifications ships prebuilt in its local Maven repo (expo-module.config.json "publication"); use the same version.
+def notificationsVersion = new groovy.json.JsonSlurper()
+  .parse(new File(rootDir, "../node_modules/expo-notifications/package.json")).version
+
+dependencies {
+  // Extends expo-notifications' push receiver so non-call pushes keep working exactly as before.
+  implementation "host.exp.exponent:expo.modules.notifications:${notificationsVersion}"
+  implementation 'com.google.firebase:firebase-messaging:25.0.1'
+  implementation 'androidx.core:core:1.17.0'
+}
