@@ -1,7 +1,7 @@
 # CampusFleet mobile: code map
 
 Read this before changing code. Plan, research and the page-by-page parity checklist live in the web repo:
-`campusFleet/docs/NATIVE_APPS.md`. Update both when you add, move or rebuild a screen.
+`platform/docs/NATIVE_APPS.md`. Update both when you add, move or rebuild a screen.
 
 ## Rebuild status
 

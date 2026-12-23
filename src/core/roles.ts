@@ -1,4 +1,4 @@
-// Synced from campusFleet/src/lib/security/roles.ts by scripts/sync-core.mjs. Do not edit here; edit the web file and re-run.
+// Synced from platform/src/lib/security/roles.ts by scripts/sync-core.mjs. Do not edit here; edit the web file and re-run.
 /**
  * Account roles, their portal, and who may give which role (edge-, client- and server-safe; tests in
  * src/test/roles.test.ts and src/test/portal-access.test.ts).

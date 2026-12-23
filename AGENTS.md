@@ -42,4 +42,4 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## This project
 
-Read `docs/CODEMAP.md` first (layout, rebuild status, rules). The parity checklist with the website is `campusFleet/docs/NATIVE_APPS.md`; update both when you add or rebuild a screen. Tests: `npx jest`.
+Read `docs/CODEMAP.md` first (layout, rebuild status, rules). The parity checklist with the website is `platform/docs/NATIVE_APPS.md`; update both when you add or rebuild a screen. Tests: `npx jest`.
