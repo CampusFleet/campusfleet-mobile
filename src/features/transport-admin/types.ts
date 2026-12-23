@@ -130,6 +130,8 @@ export interface Student {
   studentIdCode?: string;
   rfidCardId?: string;
   section?: string;
+  photoLocked?: boolean;
+  emergencyContact?: { name: string | null; relationship: string | null; phone: string | null } | null;
 }
 
 export interface Staff {
