@@ -39,7 +39,9 @@ function staffGoogleServicesFile(shared: string | undefined): string | undefined
 // No config plugin: on Android it only adds the Google Services Gradle setup, which Expo already applies from
 // android.googleServicesFile; the library is Android-only here (react-native.config.js), iOS keeps the browser sheet.
 function withGoogleSignIn(cfg: ExpoConfig): ExpoConfig {
-  const googleWebClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || undefined;
+  const raw = (process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || "").trim();
+  // Only a real Google OAuth client id; anything else (e.g. a placeholder) is ignored and "autoDetect" is used.
+  const googleWebClientId = /^[\w-]+\.apps\.googleusercontent\.com$/.test(raw) ? raw : undefined;
   return { ...cfg, extra: { ...cfg.extra, googleWebClientId } };
 }
 
