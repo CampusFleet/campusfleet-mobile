@@ -1,12 +1,12 @@
-// Phase 0: the Gemini-built screen, until this role's phase rebuilds it (docs: platform/docs/NATIVE_APPS.md).
+// /portal/radar: the student's own bus on the map.
 import { Stack } from "expo-router";
-import Screen from "@/legacy/screens/tab-radar";
+import { RadarScreen } from "@/features/student/RadarScreen";
 
 export default function Route() {
   return (
     <>
-      <Stack.Screen options={{ title: "Radar" }} />
-      <Screen />
+      <Stack.Screen options={{ title: "Live bus" }} />
+      <RadarScreen />
     </>
   );
 }

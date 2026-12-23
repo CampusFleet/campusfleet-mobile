@@ -1,12 +1,12 @@
-// Phase 0: the Gemini-built screen, until this role's phase rebuilds it (docs: platform/docs/NATIVE_APPS.md).
+// /portal/leave-early: ask the class teacher for an earlier bus home.
 import { Stack } from "expo-router";
-import Screen from "@/legacy/screens/leave-early";
+import { LeaveEarlyScreen } from "@/features/student/LeaveEarlyScreen";
 
 export default function Route() {
   return (
     <>
       <Stack.Screen options={{ title: "Leave early" }} />
-      <Screen />
+      <LeaveEarlyScreen />
     </>
   );
 }

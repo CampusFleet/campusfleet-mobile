@@ -1,12 +1,12 @@
-// Phase 0: the Gemini-built screen, until this role's phase rebuilds it (docs: platform/docs/NATIVE_APPS.md).
+// /portal/qr: boarding methods switched on for the campus.
 import { Stack } from "expo-router";
-import Screen from "@/legacy/screens/tab-pass";
+import { PassHubScreen } from "@/features/student/PassScreens";
 
 export default function Route() {
   return (
     <>
-      <Stack.Screen options={{ title: "Pass" }} />
-      <Screen />
+      <Stack.Screen options={{ title: "How to board" }} />
+      <PassHubScreen />
     </>
   );
 }

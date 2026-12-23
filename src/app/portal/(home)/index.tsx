@@ -1,12 +1,12 @@
-// Phase 0: the Gemini-built screen, until this role's phase rebuilds it (docs: platform/docs/NATIVE_APPS.md).
+// /portal: today's ride, roll call, invitations, setup steps.
 import { Stack } from "expo-router";
-import Screen from "@/legacy/screens/tab-index";
+import { StudentHomeScreen } from "@/features/student/HomeScreen";
 
 export default function Route() {
   return (
     <>
       <Stack.Screen options={{ title: "My Commute" }} />
-      <Screen />
+      <StudentHomeScreen />
     </>
   );
 }

@@ -1,12 +1,12 @@
-// Phase 0: the Gemini-built screen, until this role's phase rebuilds it (docs: platform/docs/NATIVE_APPS.md).
+// /teacher/commute: the teacher's own ride today.
 import { Stack } from "expo-router";
-import Screen from "@/legacy/screens/teacher-commute";
+import { TeacherCommuteScreen } from "@/features/teacher/CommuteAndAccount";
 
 export default function Route() {
   return (
     <>
       <Stack.Screen options={{ title: "My commute" }} />
-      <Screen />
+      <TeacherCommuteScreen />
     </>
   );
 }

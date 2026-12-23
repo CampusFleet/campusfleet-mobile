@@ -1,12 +1,12 @@
-// Phase 0: the Gemini-built screen, until this role's phase rebuilds it (docs: platform/docs/NATIVE_APPS.md).
+// /teacher/settings: profile, my bus, appearance, notifications, sign out.
 import { Stack } from "expo-router";
-import Screen from "@/legacy/screens/tab-profile";
+import { TeacherAccountScreen } from "@/features/teacher/CommuteAndAccount";
 
 export default function Route() {
   return (
     <>
       <Stack.Screen options={{ title: "Account" }} />
-      <Screen />
+      <TeacherAccountScreen />
     </>
   );
 }
