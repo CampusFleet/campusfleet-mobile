@@ -85,13 +85,18 @@ jobs:
           if [ -n "$GOOGLE_MAPS_ANDROID_API_KEY" ]; then
             node -e '
               const fs = require("fs");
+              const key = process.env.GOOGLE_MAPS_ANDROID_API_KEY;
+              if (!/^AIza[0-9A-Za-z_-]{35}$/.test(key)) {
+                console.error("GOOGLE_MAPS_ANDROID_API_KEY does not match expected AIza... format (len=" + key.length + ").");
+                process.exit(1);
+              }
               const cfg = JSON.parse(fs.readFileSync("app.json", "utf8"));
               cfg.expo.plugins = (cfg.expo.plugins || []).filter((p) =>
                 Array.isArray(p) ? p[0] !== "react-native-maps" : p !== "react-native-maps"
               );
               cfg.expo.plugins.push([
                 "react-native-maps",
-                { androidGoogleMapsApiKey: process.env.GOOGLE_MAPS_ANDROID_API_KEY }
+                { androidGoogleMapsApiKey: key }
               ]);
               fs.writeFileSync("app.json", JSON.stringify(cfg, null, 2) + "\n");
             '

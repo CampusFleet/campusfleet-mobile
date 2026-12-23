@@ -82,13 +82,18 @@ jobs:
           if [ -n "$GOOGLE_MAPS_ANDROID_API_KEY" ]; then
             node -e '
               const fs = require("fs");
+              const key = process.env.GOOGLE_MAPS_ANDROID_API_KEY;
+              if (!/^AIza[0-9A-Za-z_-]{35}$/.test(key)) {
+                console.error("GOOGLE_MAPS_ANDROID_API_KEY does not match expected AIza... format (len=" + key.length + "). Check GitHub Actions secret.");
+                process.exit(1);
+              }
               const cfg = JSON.parse(fs.readFileSync("app.json", "utf8"));
               cfg.expo.plugins = (cfg.expo.plugins || []).filter((p) =>
                 Array.isArray(p) ? p[0] !== "react-native-maps" : p !== "react-native-maps"
               );
               cfg.expo.plugins.push([
                 "react-native-maps",
-                { androidGoogleMapsApiKey: process.env.GOOGLE_MAPS_ANDROID_API_KEY }
+                { androidGoogleMapsApiKey: key }
               ]);
               fs.writeFileSync("app.json", JSON.stringify(cfg, null, 2) + "\n");
             '
@@ -98,7 +103,9 @@ jobs:
           fi
 
       - name: Prebuild Expo Android
-        run: npx expo prebuild -p android --clean
+        run: |
+          npx expo prebuild -p android --clean
+          grep -q "androidx.room.RoomDatabase" android/app/proguard-rules.pro
 
       # Phones only (64-bit and 32-bit ARM). Skipping x86 halves native compile time.
       - name: Build Android APK
@@ -108,6 +115,61 @@ jobs:
       - name: Rename APK
         working-directory: ./android/app/build/outputs/apk/release
         run: mv app-release.apk CampusFleet.apk
+
+      - name: Verify APK has WorkManager Room constructor
+        run: |
+          python3 - <<'PY'
+          import zipfile, struct, sys
+
+          def read_uleb128(buf, pos):
+              result = 0; shift = 0
+              while True:
+                  b = buf[pos]; pos += 1
+                  result |= (b & 0x7f) << shift
+                  if not (b & 0x80): return result, pos
+                  shift += 7
+
+          found = {}
+          with zipfile.ZipFile("android/app/build/outputs/apk/release/CampusFleet.apk") as z:
+              for name in sorted(n for n in z.namelist() if n.startswith("classes") and n.endswith(".dex")):
+                  buf = z.read(name)
+                  _, s_off = struct.unpack_from("<II", buf, 56)
+                  _, t_off = struct.unpack_from("<II", buf, 64)
+                  _, p_off = struct.unpack_from("<II", buf, 72)
+                  _, m_off = struct.unpack_from("<II", buf, 88)
+                  c_sz, c_off = struct.unpack_from("<II", buf, 96)
+                  def get_str(idx):
+                      off = struct.unpack_from("<I", buf, s_off + idx * 4)[0]
+                      _, p = read_uleb128(buf, off)
+                      return buf[p:buf.index(b"\x00", p)].decode("utf-8", "replace")
+                  def get_type(idx):
+                      return get_str(struct.unpack_from("<I", buf, t_off + idx * 4)[0])
+                  for i in range(c_sz):
+                      cidx, _, _, _, _, _, d_off, _ = struct.unpack_from("<IIIIIIII", buf, c_off + i * 32)
+                      cn = get_type(cidx)
+                      if cn in ("Landroidx/work/impl/WorkDatabase_Impl;", "Landroidx/work/OverwritingInputMerger;", "Landroidx/work/ArrayCreatingInputMerger;"):
+                          inits = []
+                          if d_off:
+                              p = d_off
+                              sf, p = read_uleb128(buf, p); inf, p = read_uleb128(buf, p)
+                              dm, p = read_uleb128(buf, p); vm, p = read_uleb128(buf, p)
+                              for _ in range(sf + inf):
+                                  _, p = read_uleb128(buf, p); _, p = read_uleb128(buf, p)
+                              mid = 0
+                              for _ in range(dm):
+                                  diff, p = read_uleb128(buf, p); _, p = read_uleb128(buf, p); _, p = read_uleb128(buf, p)
+                                  mid += diff
+                                  _, proto_idx, name_idx = struct.unpack_from("<HHI", buf, m_off + mid * 8)
+                                  if get_str(name_idx) == "<init>":
+                                      _, _, params_off = struct.unpack_from("<III", buf, p_off + proto_idx * 12)
+                                      inits.append(0 if params_off == 0 else struct.unpack_from("<I", buf, params_off)[0])
+                          found[cn] = inits
+          print("WorkManager constructors:", found)
+          missing = [c for c in ("Landroidx/work/impl/WorkDatabase_Impl;", "Landroidx/work/OverwritingInputMerger;", "Landroidx/work/ArrayCreatingInputMerger;") if 0 not in found.get(c, [])]
+          if missing:
+              print("ERROR: Missing no-arg <init>() on:", missing, file=sys.stderr)
+              sys.exit(1)
+          PY
 
       - name: Create Release & Upload APK
         uses: softprops/action-gh-release@v2
