@@ -1,12 +1,11 @@
-// Phase 0: the Gemini-built screen, until this role's phase rebuilds it (docs: platform/docs/NATIVE_APPS.md).
 import { Stack } from "expo-router";
-import Screen from "@/legacy/screens/admin-users";
+import { AccountsScreen } from "@/features/admin/accounts/AccountsScreen";
 
 export default function Route() {
   return (
     <>
-      <Stack.Screen options={{ title: "Accounts & roles" }} />
-      <Screen />
+      <Stack.Screen options={{ title: "Accounts" }} />
+      <AccountsScreen portal="super_admin" />
     </>
   );
 }

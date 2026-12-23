@@ -40,8 +40,20 @@ export const PORTAL_TABS: Record<AppRole, PortalTab[]> = {
   driver: [tab("(home)", T.home, "Duty"), tab("(map)", T.map), tab("(chat)", T.chat), tab("(account)", T.account)],
   transport_manager: [tab("(home)", T.home), tab("(live)", T.live), tab("(security)", T.security), tab("(chat)", T.chat), tab("(account)", T.account)],
   transport_admin: [tab("(home)", T.home), tab("(live)", T.live), tab("(chat)", T.chat), tab("(account)", T.account)],
-  admin: [tab("(home)", T.home), tab("(chat)", T.chat), tab("(account)", T.account)],
-  super_admin: [tab("(home)", T.home), tab("(chat)", T.chat), tab("(account)", T.account)],
+  admin: [
+    tab("(home)", T.home),
+    { group: "(users)", label: "People", sf: { default: "person.2", selected: "person.2.fill" }, md: "group" },
+    { group: "(maintenance)", label: "Repairs", sf: { default: "wrench.and.screwdriver", selected: "wrench.and.screwdriver.fill" }, md: "build" },
+    tab("(chat)", T.chat),
+    tab("(account)", T.account),
+  ],
+  super_admin: [
+    tab("(home)", T.home),
+    { group: "(campuses)", label: "Campuses", sf: { default: "building.2", selected: "building.2.fill" }, md: "apartment" },
+    { group: "(trips)", label: "Trips", sf: { default: "arrow.left.arrow.right", selected: "arrow.left.arrow.right" }, md: "swap_horiz" },
+    tab("(chat)", T.chat),
+    tab("(account)", T.account),
+  ],
   transport_engineer: [tab("(home)", T.home), tab("(chat)", T.chat), tab("(account)", T.account)],
   developer: [tab("(home)", T.home, "Errors"), tab("(account)", T.account)],
 };
