@@ -15,7 +15,7 @@ import * as WebBrowser from "expo-web-browser";
 import Storage from "expo-sqlite/kv-store";
 import { Camera, Check, ChevronDown, ChevronUp, ScanFace, UserRound } from "lucide-react-native";
 import { useQueryClient } from "@tanstack/react-query";
-import { api } from "@/api/client";
+import { api, isApiError } from "@/api/client";
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, Screen, Skeleton } from "@/components/ui";
 import { RADII, SPACING, TYPE } from "@/constants/theme";
 import { useAuth } from "@/lib/auth-context";
@@ -25,7 +25,7 @@ import { useBoardingPolicy } from "@/features/shared/api";
 import { Avatar, CardHeader, PickerField } from "@/features/shared/ui";
 import { studentKeys, useAcademic, useCampuses, useConsent, usePickupOptions, usePlan, useStudentMe } from "./api";
 import { CONSENT_POINTS, CONSENT_SUMMARY } from "./consent";
-import { FACE_PRIVACY_URL, TERMS_URL, TERMS_VERSION } from "./terms";
+import { FACE_PRIVACY_URL, TERMS_URL, useCurrentTermsVersion } from "@/features/shared/terms";
 import { AcademicFields, type AcademicValue } from "./components/AcademicFields";
 import { FaceCapture, type CaptureMode } from "./components/FaceCapture";
 import { HomePickup, type HomeValue } from "./components/HomePickup";
@@ -106,6 +106,7 @@ function OnboardingForm({ userId, email, sessionName }: { userId: string; email:
   const [consent, setConsent] = useState(false);
   // Nothing is saved (so no student account exists) until the Terms are accepted.
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const termsVersion = useCurrentTermsVersion();
   const [showConsent, setShowConsent] = useState(false);
   const [capture, setCapture] = useState<{ mode: CaptureMode; append: boolean } | null>(null);
   const [savedKey, setSavedKey] = useState<string | null>(null);
@@ -203,6 +204,11 @@ function OnboardingForm({ userId, email, sessionName }: { userId: string; email:
       setError(TERMS_MISSING);
       return false;
     }
+    if (!termsVersion.data) {
+      setError("Could not load the Terms and Conditions. Check your connection and try again.");
+      void termsVersion.refetch();
+      return false;
+    }
     if (!formComplete) {
       setShowErrors(true);
       setError(`Still needed: ${[...problems.details, ...problems.home].join(", ")}.`);
@@ -221,7 +227,7 @@ function OnboardingForm({ userId, email, sessionName }: { userId: string; email:
         home: form.home,
         stopId: form.stopId,
         acceptTerms: true,
-        termsVersion: TERMS_VERSION,
+        termsVersion: termsVersion.data,
       });
       setSavedKey(formKey);
       void qc.invalidateQueries({ queryKey: studentKeys.me });
@@ -230,6 +236,11 @@ function OnboardingForm({ userId, email, sessionName }: { userId: string; email:
     } catch (e) {
       setShowErrors(true);
       setError(e instanceof Error ? e.message : "Could not save your details. Please try again.");
+      // 409 from a Terms change: load the new version and ask again.
+      if (isApiError(e) && e.status === 409 && /Terms/.test(e.message)) {
+        setTermsAccepted(false);
+        void termsVersion.refetch();
+      }
       return false;
     }
   };

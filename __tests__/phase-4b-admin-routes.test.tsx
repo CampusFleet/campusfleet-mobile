@@ -70,6 +70,7 @@ describe("web URLs open in the app", () => {
     "/super-admin/routes",
     "/super-admin/trips",
     "/super-admin/audit",
+    "/super-admin/terms",
     "/super-admin/settings",
     "/super-admin/help",
   ])("super admin opens %s", async (url) => {

@@ -1,5 +1,6 @@
 /** Query keys and hooks for the super admin portal (inter-campus routes and trips). Campuses and accounts reuse the admin hooks. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { z } from "zod";
 import { api } from "@/api/client";
 import { adminKeys } from "@/features/admin/api";
 import { PreviewSchema, RoutesDataSchema, TripWriteSchema, WorkspaceSchema, type Workspace } from "./schemas";
@@ -105,3 +106,35 @@ export const useUpdateTripRiders = () =>
 
 export const useCancelTrip = () =>
   useTripWrite(({ id, ...body }: { id: string; reason: string; applyToPairedLeg: boolean }) => api.delete(`/api/super-admin/trips/${encodeURIComponent(id)}`, { body }));
+
+// ── Terms and Conditions (web: /super-admin/terms, GET/POST/DELETE /api/super-admin/terms) ──
+const TermsSectionSchema = z.object({ title: z.string(), points: z.array(z.string()) });
+const TermsVersionSchema = z.object({
+  version: z.string(),
+  summary: z.string(),
+  sections: z.array(TermsSectionSchema),
+  effectiveAt: z.string(),
+  publishedAt: z.string(),
+  cancelledAt: z.string().nullable(),
+  recipients: z.number(),
+});
+const TermsAdminSchema = z.object({ versions: z.array(TermsVersionSchema), contactEmail: z.string().nullable() });
+const termsKey = ["super-admin", "terms"] as const;
+export function useTermsAdmin() {
+  return useQuery({ queryKey: termsKey, queryFn: () => api.get("/api/super-admin/terms", { schema: TermsAdminSchema }), meta: { persist: false } });
+}
+export function usePublishTerms() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { effectiveAt: string; summary: string; sections: { title: string; points: string[] }[] }) =>
+      api.post("/api/super-admin/terms", body, { schema: z.object({ version: TermsVersionSchema }) }),
+    onSettled: () => qc.invalidateQueries({ queryKey: termsKey }),
+  });
+}
+export function useCancelTerms() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (version: string) => api.delete("/api/super-admin/terms", { query: { version } }),
+    onSettled: () => qc.invalidateQueries({ queryKey: termsKey }),
+  });
+}

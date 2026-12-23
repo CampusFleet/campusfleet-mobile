@@ -10,6 +10,7 @@ import { useEffect, useMemo } from "react";
 import "react-native-reanimated";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { RingingModal } from "@/components/RingingModal";
+import { TermsGate } from "@/components/TermsGate";
 import { UpdateBanner } from "@/components/UpdateBanner";
 import { OtaUpdateBanner } from "@/components/OtaUpdateBanner";
 import { QueryProvider } from "@/api/query-client";
@@ -111,6 +112,7 @@ function RootNavigator() {
         <Stack.Screen name="auth/callback" />
         <Stack.Screen name="+not-found" options={{ headerShown: true, title: "Not found" }} />
       </Stack>
+      {user && fits ? <TermsGate /> : null}
     </ThemeProvider>
   );
 }
