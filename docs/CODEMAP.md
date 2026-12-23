@@ -90,3 +90,5 @@ the browser), printing (Share instead), RFID card assignment (missing API). Full
 - 44 pt touch targets (56 pt for driver primary actions), 12 px text floor, no colour-only status.
 - Commands: `npx tsc --noEmit`, `npx jest`, `npx expo export --platform android --clear` (bundle check). CI (`verify.yml`) runs them on every branch push.
 - Git worktrees that share one `node_modules` also share Metro's cache: use `--clear` (or a separate `TMPDIR`) when exporting from a worktree, or the bundle may contain another worktree's routes.
+
+| `plugins/withReleaseSigning.js` | Release APKs signed with the CampusFleet release key from env `CF_RELEASE_*` (CI secrets `ANDROID_RELEASE_KEYSTORE_BASE64`, `ANDROID_RELEASE_KEYSTORE_PASSWORD`, `ANDROID_RELEASE_KEY_ALIAS`; the release workflow fails without them and prints the key SHA-1/SHA-256). Same key for both apps. |
