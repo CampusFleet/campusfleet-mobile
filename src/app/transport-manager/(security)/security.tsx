@@ -1,12 +1,12 @@
-// Phase 0: the Gemini-built screen, until this role's phase rebuilds it (docs: platform/docs/NATIVE_APPS.md).
-import { Stack } from "expo-router";
-import Screen from "@/legacy/screens/manager-security";
+import { Stack, useLocalSearchParams } from "expo-router";
+import { SecurityScreen } from "@/features/transport-manager/screens/SecurityScreen";
 
 export default function Route() {
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
   return (
     <>
-      <Stack.Screen options={{ title: "Security alerts" }} />
-      <Screen />
+      <Stack.Screen options={{ title: "Security" }} />
+      <SecurityScreen tab={tab} />
     </>
   );
 }
