@@ -46,3 +46,5 @@ google-services.json
 # OTA code-signing private key (only in the GitHub secret OTA_SIGNING_KEY and your backup)
 /keys/
 *.private.pem
+# OTA code-signing certificate is public and must ship in the app
+!certs/certificate.pem
