@@ -1,12 +1,11 @@
-// Phase 0: the Gemini-built screen, until this role's phase rebuilds it (docs: platform/docs/NATIVE_APPS.md).
 import { Stack } from "expo-router";
-import Screen from "@/legacy/screens/manager-fleet";
+import { LiveScreen } from "@/features/transport-admin/screens/LiveScreen";
 
 export default function Route() {
   return (
     <>
-      <Stack.Screen options={{ title: "Live fleet map" }} />
-      <Screen />
+      <Stack.Screen options={{ title: "Live fleet" }} />
+      <LiveScreen />
     </>
   );
 }
