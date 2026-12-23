@@ -8,6 +8,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo } from "react";
 import "react-native-reanimated";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 import { RingingModal } from "@/components/RingingModal";
 import { UpdateBanner } from "@/components/UpdateBanner";
 import { QueryProvider } from "@/api/query-client";
@@ -28,13 +29,15 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
   return (
-    <AppThemeProvider>
-      <UpdateProvider>
-        <AuthProvider>
-          <SessionProviders />
-        </AuthProvider>
-      </UpdateProvider>
-    </AppThemeProvider>
+    <KeyboardProvider>
+      <AppThemeProvider>
+        <UpdateProvider>
+          <AuthProvider>
+            <SessionProviders />
+          </AuthProvider>
+        </UpdateProvider>
+      </AppThemeProvider>
+    </KeyboardProvider>
   );
 }
 

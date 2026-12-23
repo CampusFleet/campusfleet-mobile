@@ -53,6 +53,8 @@ the browser), printing (Share instead), RFID card assignment (missing API). Full
 | `src/app/<portal>/(<tab>)/_layout.tsx` | `TabStack`: the Stack inside one tab (`anchor` = the tab's first screen). |
 | `src/app/<portal>/(<tab>)/<screen>.tsx` | A route. Its URL is the web URL: `portal/(home)/wallet.tsx` = `/portal/wallet`. Thin: sets the title and renders a screen from `src/features/`. |
 | `src/app/<portal>/(chat)/chat.tsx`, `chat/[conversationId].tsx` | Shared chat (`features/shared/chat`) in every portal except developer. |
+| `src/features/shared/chat/ChatThreadScreen.tsx` | WhatsApp-style thread: inverted list on `KeyboardChatScrollView`, composer in `KeyboardStickyView` (react-native-keyboard-controller; `KeyboardProvider` in the root layout), tab bar hidden (`useHideTabBar`), pill input growing to ~6 lines, "+" sheet (poll, location, saved message), optimistic "Sending" / "Not sent, tap to retry", jump to latest. Rows/grouping/day labels in `thread-rows.ts`. |
+| `src/navigation/tab-bar.ts` | `useHideTabBar()` (hide the bottom tabs while a screen is focused), read by `PortalTabs`. |
 | `src/app/<portal>/(account)/settings.tsx` | Shared `AccountScreen` (student and teacher add their own sections). |
 | `src/app/<portal>/(home)/notifications.tsx` | Shared `NotificationsScreen` (`commuter` or `staff` inbox). |
 | `src/features/<role>/` | Screens, `api.ts` (query keys + hooks), `schemas.ts` (zod), role components. |

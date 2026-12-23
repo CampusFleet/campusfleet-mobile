@@ -2,12 +2,15 @@ import { NativeTabs } from "expo-router/native-tabs";
 import type { AppRole } from "@/core/roles";
 import { useTheme } from "@/lib/theme-context";
 import { PORTAL_TABS } from "./portals";
+import { useTabBarHidden } from "./tab-bar";
 
 /** System tab bar for one role's portal. Tabs come from PORTAL_TABS; the folders must exist in src/app/<portal>/. */
 export function PortalTabs({ role }: { role: AppRole }) {
   const { colors } = useTheme();
+  const hidden = useTabBarHidden();
   return (
     <NativeTabs
+      hidden={hidden}
       tintColor={colors.primary}
       iconColor={colors.mutedForeground}
       backgroundColor={colors.tabBar}
