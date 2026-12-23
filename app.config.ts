@@ -31,7 +31,21 @@ function staffGoogleServicesFile(shared: string | undefined): string | undefined
   }
 }
 
-export default ({ config }: ConfigContext): ExpoConfig => {
+/**
+ * Native Google sign-in (Android account picker): the web OAuth client id (public, not a secret) the server also
+ * uses (GOOGLE_CLIENT_ID). Set EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in .env / CI; without it the library reads it from
+ * google-services.json ("autoDetect"), and if that fails the app falls back to the browser sign-in.
+ */
+// No config plugin: on Android it only adds the Google Services Gradle setup, which Expo already applies from
+// android.googleServicesFile; the library is Android-only here (react-native.config.js), iOS keeps the browser sheet.
+function withGoogleSignIn(cfg: ExpoConfig): ExpoConfig {
+  const googleWebClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || undefined;
+  return { ...cfg, extra: { ...cfg.extra, googleWebClientId } };
+}
+
+export default (ctx: ConfigContext): ExpoConfig => withGoogleSignIn(buildConfig(ctx));
+
+function buildConfig({ config }: ConfigContext): ExpoConfig {
   const base = config as ExpoConfig;
   if (variant === "student") {
     return { ...base, extra: { ...base.extra, appVariant: variant } };
@@ -83,4 +97,4 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     plugins: plugins2,
     extra: { ...base.extra, appVariant: variant },
   };
-};
+}
