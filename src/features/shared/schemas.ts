@@ -209,8 +209,10 @@ export const NotifPrefsResponse = z.object({
       notifTrip: z.boolean().optional(),
       notifBilling: z.boolean().optional(),
       notifGeneral: z.boolean().optional(),
+      arrivalCall: z.boolean().optional(),
     })
     .passthrough()
     .default({}),
 });
-export type NotifPrefs = { allEmails: boolean; notifDefault: boolean; notifTrip: boolean; notifBilling: boolean; notifGeneral: boolean };
+/** Email switches, plus `arrivalCall`: ring this phone (bus call) when the bus is 5 min from the student's stop. */
+export type NotifPrefs = { allEmails: boolean; notifDefault: boolean; notifTrip: boolean; notifBilling: boolean; notifGeneral: boolean; arrivalCall: boolean };

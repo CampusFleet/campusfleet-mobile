@@ -108,13 +108,14 @@ export async function ackRingOnServer(tag: string): Promise<void> {
 
 export async function submitQuickRollCallAction(
   rollCallId: string,
-  action: "in_bus" | "coming"
+  action: "in_bus" | "coming" | "not_coming"
 ): Promise<boolean> {
   try {
-    const answer = action === "in_bus" ? "IN_BUS" : "COMING";
+    const answer = action === "in_bus" ? "IN_BUS" : action === "coming" ? "COMING" : "NOT_COMING";
+    // "Not coming" needs an explicit confirmation (the call screen asks first).
     const res = await apiFetch("/api/students/roll-call/answer", {
       method: "POST",
-      body: JSON.stringify({ rollCallId, answer }),
+      body: JSON.stringify({ rollCallId, answer, ...(answer === "NOT_COMING" ? { confirmNotComing: true } : {}) }),
     });
     return res.ok;
   } catch {

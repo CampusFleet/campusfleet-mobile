@@ -85,7 +85,7 @@ export function useMarkRead(audience: InboxAudience) {
   });
 }
 
-const DEFAULT_PREFS: NotifPrefs = { allEmails: true, notifDefault: true, notifTrip: true, notifBilling: true, notifGeneral: true };
+const DEFAULT_PREFS: NotifPrefs = { allEmails: true, notifDefault: true, notifTrip: true, notifBilling: true, notifGeneral: true, arrivalCall: false };
 
 export function useNotifPrefs() {
   return useQuery({

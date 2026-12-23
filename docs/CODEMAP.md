@@ -69,7 +69,10 @@ the browser), printing (Share instead), RFID card assignment (missing API). Full
 | `src/constants/theme.ts` | Colour tokens (light, pure-black dark), radii, spacing, type scale (12 px floor). |
 | `src/lib/auth.ts`, `auth-context.tsx` | Session in SecureStore (`AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`, so background GPS works on a locked iPhone; not restored to other devices), OTP/Google, refresh rotation, `useAuth`. Sign-out clears offline files and the query cache. |
 | `src/lib/notification-links.ts` | Tap on a push opens `appHref(data.url)`. Rings (roll call, SOS, bus stop) go to `RingingModal`. |
-| `src/components/RingingModal.tsx` | Call-style ring overlay; `extractRing` decides what is a ring. |
+| `src/components/RingingModal.tsx` | Bus calls, WhatsApp-style: incoming (Accept / Decline, ringing vibration) → connected (timer, CampusFleet bot speaks via `expo-speech`, answers I'm in the bus / Coming / Not coming (confirmed) or "OK, going"). A tap on the lock-screen notification counts as Accept. Also the staff SOS alarm. `extractRing` decides what is a ring. |
+| `src/lib/bus-call.ts` | Bot script (English / Hindi by phone language), caller line, push data → `CallInfo`. Tests `__tests__/bus-call.test.ts`. |
+| Account → Notifications | "Call me when my bus is 5 min away" (students, teachers) = `notification_preferences.arrivalCall`. |
+| Sounds | `assets/sounds/cf_call.wav` (24 s iPhone ring for bus calls); iOS entitlement `usernotifications.time-sensitive` in app.json. Android rings on channel `roll-call-ring-v1`. |
 | `src/lib/push.ts`, `offline-store.ts`, `sync.ts`, `updates.ts` | Push registration, offline files (cleared on sign-out), update checks (APK asset per app). |
 | `src/features/driver/location-task.ts` | Background GPS task (`cf-driver-gps-v1`), registered at module scope in the root layout for the Staff app. Pings `/api/telematics/live`, offline queue in SQLite. |
 | `__tests__/` | Jest (`jest-expo`, 235 tests): `hrefs`, `routes` (real route tree, guards, both apps) and per-phase logic + route tests. |

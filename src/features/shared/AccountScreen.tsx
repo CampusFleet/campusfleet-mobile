@@ -100,7 +100,8 @@ function AppearanceCard() {
 
 function NotificationsCard({ email }: { email: string | null }) {
   const { colors } = useTheme();
-  const { pushStatus, refreshPush } = useAuth();
+  const { pushStatus, refreshPush, user } = useAuth();
+  const commuter = user?.role === "student" || user?.role === "teacher";
   const prefs = useNotifPrefs();
   const save = useSaveNotifPrefs();
   const [busy, setBusy] = useState(false);
@@ -110,7 +111,8 @@ function NotificationsCard({ email }: { email: string | null }) {
   const setPref = (key: keyof NotifPrefs, value: boolean) => {
     const cur = prefs.data;
     if (!cur) return;
-    const next = key === "allEmails" ? { allEmails: value, notifDefault: value, notifTrip: value, notifBilling: value, notifGeneral: value } : { ...cur, [key]: value };
+    const next =
+      key === "allEmails" ? { ...cur, allEmails: value, notifDefault: value, notifTrip: value, notifBilling: value, notifGeneral: value } : { ...cur, [key]: value };
     save.mutate(next);
   };
 
@@ -158,6 +160,17 @@ function NotificationsCard({ email }: { email: string | null }) {
           />
         </View>
         {ringMsg ? <Alert tone="info">{ringMsg}</Alert> : null}
+        {commuter && prefs.data ? (
+          <>
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+            <Toggle
+              label="Call me when my bus is 5 min away"
+              description="On the way to campus, your phone rings like a call and a voice tells you when the bus will reach your stop. You always get a notification at 10 and 5 minutes."
+              value={prefs.data.arrivalCall}
+              onChange={(v) => setPref("arrivalCall", v)}
+            />
+          </>
+        ) : null}
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
         {prefs.data ? (
           <>
