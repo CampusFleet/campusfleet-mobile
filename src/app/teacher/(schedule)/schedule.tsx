@@ -1,12 +1,12 @@
-// Phase 0: the Gemini-built screen, until this role's phase rebuilds it (docs: platform/docs/NATIVE_APPS.md).
+// /teacher/schedule: weekly bus shifts per class.
 import { Stack } from "expo-router";
-import Screen from "@/legacy/screens/teacher-schedule";
+import { TeacherScheduleScreen } from "@/features/teacher/ScheduleScreen";
 
 export default function Route() {
   return (
     <>
-      <Stack.Screen options={{ title: "Class schedule" }} />
-      <Screen />
+      <Stack.Screen options={{ title: "Class timetable" }} />
+      <TeacherScheduleScreen />
     </>
   );
 }

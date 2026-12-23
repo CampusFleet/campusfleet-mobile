@@ -1,12 +1,12 @@
-// Phase 0: the Gemini-built screen, until this role's phase rebuilds it (docs: platform/docs/NATIVE_APPS.md).
+// /portal/wallet: balance, add money, refunds, history.
 import { Stack } from "expo-router";
-import Screen from "@/legacy/screens/wallet";
+import { WalletScreen } from "@/features/student/MoneyScreens";
 
 export default function Route() {
   return (
     <>
-      <Stack.Screen options={{ title: "Pass & wallet" }} />
-      <Screen />
+      <Stack.Screen options={{ title: "Wallet" }} />
+      <WalletScreen />
     </>
   );
 }

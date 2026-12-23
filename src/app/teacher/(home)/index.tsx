@@ -1,12 +1,12 @@
-// Phase 0: the Gemini-built screen, until this role's phase rebuilds it (docs: platform/docs/NATIVE_APPS.md).
+// /teacher: today's numbers, shortcuts and classes.
 import { Stack } from "expo-router";
-import Screen from "@/legacy/screens/tab-index";
+import { TeacherHomeScreen } from "@/features/teacher/HomeScreen";
 
 export default function Route() {
   return (
     <>
-      <Stack.Screen options={{ title: "Classes" }} />
-      <Screen />
+      <Stack.Screen options={{ title: "Teacher desk" }} />
+      <TeacherHomeScreen />
     </>
   );
 }

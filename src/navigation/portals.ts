@@ -34,7 +34,7 @@ const T = {
 const tab = (group: string, base: (typeof T)[keyof typeof T], label?: string): PortalTab => ({ group, ...base, label: label ?? base.label });
 
 export const PORTAL_TABS: Record<AppRole, PortalTab[]> = {
-  student: [tab("(home)", T.home, "My Commute"), tab("(pass)", T.pass), tab("(radar)", T.map, "Radar"), tab("(chat)", T.chat), tab("(account)", T.account)],
+  student: [tab("(home)", T.home, "My Commute"), tab("(pass)", T.pass, "Boarding"), tab("(radar)", T.map, "Radar"), tab("(chat)", T.chat), tab("(account)", T.account)],
   teacher: [tab("(home)", T.home, "Classes"), tab("(commute)", T.commute), tab("(schedule)", T.schedule), tab("(chat)", T.chat), tab("(account)", T.account)],
   conductor: [tab("(home)", T.home, "Duty"), tab("(scan)", T.scan), tab("(seats)", T.seats), tab("(chat)", T.chat), tab("(account)", T.account)],
   driver: [tab("(home)", T.home, "Duty"), tab("(map)", T.map), tab("(chat)", T.chat), tab("(account)", T.account)],

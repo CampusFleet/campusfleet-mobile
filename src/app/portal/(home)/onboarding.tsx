@@ -1,12 +1,12 @@
-// Phase 0: the Gemini-built screen, until this role's phase rebuilds it (docs: platform/docs/NATIVE_APPS.md).
+// /portal/onboarding: details, home and pickup stop, pass photo, Face ID.
 import { Stack } from "expo-router";
-import Screen from "@/legacy/screens/onboarding";
+import { OnboardingScreen } from "@/features/student/OnboardingScreen";
 
 export default function Route() {
   return (
     <>
-      <Stack.Screen options={{ title: "Onboarding & Face ID" }} />
-      <Screen />
+      <Stack.Screen options={{ title: "Your details" }} />
+      <OnboardingScreen />
     </>
   );
 }
