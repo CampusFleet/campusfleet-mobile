@@ -1,12 +1,12 @@
 /**
  * Student sections of Account (web: SettingsView for students → ProfileSection, HomeStopSettings,
- * BiometricPrivacyCard, SeatPreferencesSettings, ShiftPreferencesSettings).
+ * SeatPreferencesSettings, ShiftPreferencesSettings).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert as NativeAlert, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
-import { Armchair, ArrowUpRight, Clock, Lock, ScanFace, Trash2, UserRound, Users } from "lucide-react-native";
-import { Alert, Badge, Button, Card, Field, Input, QueryState, Segmented, Skeleton } from "@/components/ui";
+import { Armchair, ArrowUpRight, Clock, Lock, UserRound, Users } from "lucide-react-native";
+import { Alert, Button, Card, Field, Input, QueryState, Segmented, Skeleton } from "@/components/ui";
 import { RADII, SPACING, TYPE } from "@/constants/theme";
 import { formatRupees, to12h } from "@/lib/format";
 import { useTheme } from "@/lib/theme-context";
@@ -16,7 +16,6 @@ import { CardHeader, InfoRows, PickerField } from "@/features/shared/ui";
 import {
   studentKeys,
   useAcademic,
-  useConsent,
   useHomeLocation,
   usePickupOptions,
   useSaveHomeLocation,
@@ -29,7 +28,6 @@ import {
   useStudentMe,
   upgradeZone,
   useUpgradeQuote,
-  useWithdrawConsent,
 } from "./api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AcademicFields, type AcademicValue } from "./components/AcademicFields";
@@ -276,54 +274,6 @@ export function HomeStopCard() {
         </View>
       )}
     </QueryState>
-  );
-}
-
-export function FaceIdPrivacyCard() {
-  const { colors } = useTheme();
-  const to = usePortalHref();
-  const q = useConsent();
-  const withdraw = useWithdrawConsent();
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const s = q.data;
-  if (!s) return null;
-  const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-IN") : "");
-  return (
-    <Card>
-      <CardHeader icon={<ScanFace size={20} color={colors.primary} />} title="Face ID and privacy" action={s.enrolled ? <Badge tone="green" dot>Active</Badge> : <Badge>Off</Badge>} />
-      <Text style={[TYPE.body, { color: colors.mutedForeground }]}>
-        {s.enrolled
-          ? `Face ID is active (consent ${s.consentVersion ?? "version not set"}${s.grantedAt ? `, given ${date(s.grantedAt)}` : ""}).`
-          : s.withdrawnAt
-            ? `You withdrew consent on ${date(s.withdrawnAt)}. Your face data was deleted.`
-            : "Face ID is not set up. You can turn it on from Your details at any time."}
-      </Text>
-      {s.needsReconsent ? <Alert tone="warning">The privacy notice changed. Please enrol again to accept the new version.</Alert> : null}
-      {!s.enrolled ? <Button variant="secondary" label="Open Your details" onPress={() => router.push(to("onboarding"))} /> : null}
-      {s.enrolled ? (
-        <Button
-          variant="danger"
-          label="Withdraw consent and delete face data"
-          icon={<Trash2 size={16} color={colors.danger} />}
-          loading={withdraw.isPending}
-          onPress={() =>
-            NativeAlert.alert("Withdraw Face ID consent?", "Your face data will be deleted and bus cameras will stop recognising you. You can still board with your pass or RFID card.", [
-              { text: "Cancel", style: "cancel" },
-              {
-                text: "Withdraw and delete",
-                style: "destructive",
-                onPress: () =>
-                  withdraw.mutate(undefined, {
-                    onSuccess: (d) => setMsg({ ok: true, text: `Done. Deleted ${d?.templatesDeleted ?? 0} face template(s) and ${d?.evidenceDeleted ?? 0} camera photo(s).` }),
-                    onError: (e) => setMsg({ ok: false, text: e.message }),
-                  }),
-              },
-            ])
-          }
-        />
-      ) : null}
-      {msg ? <Alert tone={msg.ok ? "success" : "danger"}>{msg.text}</Alert> : null}
-    </Card>
   );
 }
 

@@ -8,7 +8,7 @@ import { useTheme } from "@/lib/theme-context";
 import { usePortalHref } from "@/navigation/hrefs";
 import { AccountScreen } from "@/features/shared/AccountScreen";
 import { usePlan, useStudentMe } from "./api";
-import { FaceIdPrivacyCard, HomeStopCard, SeatPrefsCard, ShiftPrefsCard, StudentProfileCard } from "./SettingsSections";
+import { HomeStopCard, SeatPrefsCard, ShiftPrefsCard, StudentProfileCard } from "./SettingsSections";
 
 export function StudentAccountScreen() {
   const { colors } = useTheme();
@@ -37,7 +37,6 @@ export function StudentAccountScreen() {
       </View>
       <StudentProfileCard />
       {me.data ? <HomeStopCard /> : null}
-      <FaceIdPrivacyCard />
       {canRide ? <SeatPrefsCard /> : null}
       {canRide ? <ShiftPrefsCard /> : null}
     </AccountScreen>

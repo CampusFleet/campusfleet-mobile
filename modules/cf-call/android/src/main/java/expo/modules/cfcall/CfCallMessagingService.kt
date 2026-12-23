@@ -10,10 +10,13 @@ import expo.modules.notifications.service.ExpoFirebaseMessagingService
  */
 class CfCallMessagingService : ExpoFirebaseMessagingService() {
   private val ringTagRe = Regex("^(rollcall|busstop|sos)-[A-Za-z0-9_-]{1,80}$")
-  private fun ringTag(data: Map<String, String>): String? = try {
-    org.json.JSONObject(data["body"] ?: return null).optString("tag").takeIf { ringTagRe.matches(it) }
-  } catch (_: Exception) {
-    null
+  private fun ringTag(data: Map<String, String>): String? {
+    val body = data["body"] ?: return null
+    return try {
+      org.json.JSONObject(body).optString("tag").takeIf { ringTagRe.matches(it) }
+    } catch (_: Exception) {
+      null
+    }
   }
 
   override fun onMessageReceived(remoteMessage: RemoteMessage) {

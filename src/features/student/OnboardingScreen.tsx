@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import Storage from "expo-sqlite/kv-store";
 import { Camera, Check, ChevronDown, ChevronUp, ScanFace, UserRound } from "lucide-react-native";
 import { useQueryClient } from "@tanstack/react-query";
@@ -24,6 +25,7 @@ import { useBoardingPolicy } from "@/features/shared/api";
 import { Avatar, CardHeader, PickerField } from "@/features/shared/ui";
 import { studentKeys, useAcademic, useCampuses, useConsent, usePickupOptions, usePlan, useStudentMe } from "./api";
 import { CONSENT_POINTS, CONSENT_SUMMARY } from "./consent";
+import { FACE_PRIVACY_URL, TERMS_URL, TERMS_VERSION } from "./terms";
 import { AcademicFields, type AcademicValue } from "./components/AcademicFields";
 import { FaceCapture, type CaptureMode } from "./components/FaceCapture";
 import { HomePickup, type HomeValue } from "./components/HomePickup";
@@ -102,6 +104,8 @@ function OnboardingForm({ userId, email, sessionName }: { userId: string; email:
   const [faceIdDone, setFaceIdDone] = useState(false);
   const [extraLook, setExtraLook] = useState(false);
   const [consent, setConsent] = useState(false);
+  // Nothing is saved (so no student account exists) until the Terms are accepted.
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [showConsent, setShowConsent] = useState(false);
   const [capture, setCapture] = useState<{ mode: CaptureMode; append: boolean } | null>(null);
   const [savedKey, setSavedKey] = useState<string | null>(null);
@@ -195,6 +199,10 @@ function OnboardingForm({ userId, email, sessionName }: { userId: string; email:
 
   const save = async (): Promise<boolean> => {
     setError(null);
+    if (!termsAccepted) {
+      setError(TERMS_MISSING);
+      return false;
+    }
     if (!formComplete) {
       setShowErrors(true);
       setError(`Still needed: ${[...problems.details, ...problems.home].join(", ")}.`);
@@ -212,6 +220,8 @@ function OnboardingForm({ userId, email, sessionName }: { userId: string; email:
         emergencyPhone: form.emergencyPhone,
         home: form.home,
         stopId: form.stopId,
+        acceptTerms: true,
+        termsVersion: TERMS_VERSION,
       });
       setSavedKey(formKey);
       void qc.invalidateQueries({ queryKey: studentKeys.me });
@@ -239,7 +249,9 @@ function OnboardingForm({ userId, email, sessionName }: { userId: string; email:
       ? "Take your pass photo first."
       : faceIdMissing
         ? "Set up Face ID first (step 2). The bus door cameras use it to check you in."
-        : null;
+        : !termsAccepted
+          ? TERMS_MISSING
+          : null;
 
   const saveAndContinue = async () => {
     if (blockedReason) {
@@ -404,6 +416,33 @@ function OnboardingForm({ userId, email, sessionName }: { userId: string; email:
           ) : blockedReason ? (
             <Text style={[TYPE.label, { color: colors.mutedForeground }]}>{blockedReason}</Text>
           ) : null}
+          <View style={styles.consentRow}>
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: termsAccepted }}
+              accessibilityLabel="I agree to the Terms and Conditions and the Face ID privacy notice"
+              hitSlop={10}
+              onPress={() => {
+                setTermsAccepted((v) => !v);
+                if (error === TERMS_MISSING) setError(null);
+              }}
+            >
+              <View style={[styles.box, { borderColor: termsAccepted ? colors.primary : colors.input, backgroundColor: termsAccepted ? colors.primary : "transparent" }]}>
+                {termsAccepted ? <Check size={14} color={colors.primaryForeground} /> : null}
+              </View>
+            </Pressable>
+            <Text style={[TYPE.body, styles.flex, { color: colors.foreground }]}>
+              I agree to the{" "}
+              <Text accessibilityRole="link" style={[styles.link, { color: colors.primary }]} onPress={() => void WebBrowser.openBrowserAsync(TERMS_URL)}>
+                Terms and Conditions
+              </Text>{" "}
+              and the{" "}
+              <Text accessibilityRole="link" style={[styles.link, { color: colors.primary }]} onPress={() => void WebBrowser.openBrowserAsync(FACE_PRIVACY_URL)}>
+                Face ID privacy notice
+              </Text>
+              , including that Face ID is required and is deleted only when I delete my account.
+            </Text>
+          </View>
           <Button size="lg" label="Save and continue" loading={busy === "save"} disabled={busy !== null} onPress={() => void saveAndContinue()} style={blockedReason ? { opacity: 0.7 } : undefined} />
         </View>
       </Screen>
@@ -429,8 +468,10 @@ function OnboardingForm({ userId, email, sessionName }: { userId: string; email:
   );
 }
 
+const TERMS_MISSING = "Accept the Terms and Conditions first (tick the box above Save and continue).";
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
+  link: { fontWeight: "700", textDecorationLine: "underline" },
   photoRow: { flexDirection: "row", alignItems: "flex-start", gap: SPACING.lg },
   photo: { width: 88, height: 88, borderRadius: 24 },
   photoEmpty: { borderWidth: 1, alignItems: "center", justifyContent: "center" },

@@ -250,14 +250,6 @@ export function useConsent() {
   return useQuery({ queryKey: studentKeys.consent, queryFn: () => api.get("/api/biometrics/consent", { schema: ConsentStatus }) });
 }
 
-export function useWithdrawConsent() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: () => api.delete<{ templatesDeleted?: number; evidenceDeleted?: number }>("/api/biometrics/consent"),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: studentKeys.consent }),
-  });
-}
-
 export function useCampuses() {
   return useQuery({ queryKey: studentKeys.campuses, queryFn: () => api.get("/api/students/onboarding", { schema: CampusesResponse }).then((d) => d.campuses) });
 }
