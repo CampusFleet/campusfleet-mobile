@@ -106,10 +106,9 @@ export function useAction<TVars, TResult = any>(
   return useMutation({
     mutationFn: fn,
     onSettled: async () => {
-      await Promise.all([
-        ...(opts.invalidate || []).map((k) => qc.invalidateQueries({ queryKey: k })),
-        opts.clientState ? refreshClientState(qc) : Promise.resolve(),
-      ]);
+      // Master data first, so its re-read is the fresh one even when a broad key also matches it.
+      const fresh = opts.clientState ? refreshClientState(qc) : Promise.resolve();
+      await Promise.all([fresh, ...(opts.invalidate || []).map((k) => qc.invalidateQueries({ queryKey: k }))]);
     },
   });
 }
