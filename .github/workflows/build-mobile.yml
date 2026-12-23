@@ -173,16 +173,18 @@ jobs:
             echo "CCACHE_NOHASHDIR=true"
             echo "CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_mtime,include_file_ctime"
             echo "CCACHE_MAXSIZE=3G"
+            abis="${{ inputs.abis || 'arm64-v8a,armeabi-v7a' }}"
+            echo "ABI_KEY=${abis//,/_}"
           } >> "$GITHUB_ENV"
       - name: Restore ccache
         uses: actions/cache@v4
         with:
           path: ~/.ccache
           # Same C++ for both apps; one cache per CPU set. Newest cache wins, older ones are a fallback.
-          key: ccache-android-${{ inputs.abis || 'arm64-v8a,armeabi-v7a' }}-${{ hashFiles('package-lock.json') }}-${{ github.run_id }}
+          key: ccache-android-${{ env.ABI_KEY }}-${{ hashFiles('package-lock.json') }}-${{ github.run_id }}
           restore-keys: |
-            ccache-android-${{ inputs.abis || 'arm64-v8a,armeabi-v7a' }}-${{ hashFiles('package-lock.json') }}-
-            ccache-android-${{ inputs.abis || 'arm64-v8a,armeabi-v7a' }}-
+            ccache-android-${{ env.ABI_KEY }}-${{ hashFiles('package-lock.json') }}-
+            ccache-android-${{ env.ABI_KEY }}-
       - name: Prebuild Expo Android
         run: |
           npx expo prebuild -p android --clean
