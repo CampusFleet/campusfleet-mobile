@@ -42,6 +42,12 @@ export const PORTAL_TABS: Record<AppRole, PortalTab[]> = {
   transport_admin: [tab("(home)", T.home), tab("(live)", T.live), tab("(chat)", T.chat), tab("(account)", T.account)],
   admin: [tab("(home)", T.home), tab("(chat)", T.chat), tab("(account)", T.account)],
   super_admin: [tab("(home)", T.home), tab("(chat)", T.chat), tab("(account)", T.account)],
-  transport_engineer: [tab("(home)", T.home), tab("(chat)", T.chat), tab("(account)", T.account)],
+  transport_engineer: [
+    tab("(home)", T.home),
+    { group: "(cameras)", label: "Cameras", sf: { default: "video", selected: "video.fill" }, md: "videocam" },
+    { group: "(devices)", label: "Devices", sf: { default: "cpu", selected: "cpu.fill" }, md: "memory" },
+    tab("(chat)", T.chat),
+    tab("(account)", T.account),
+  ],
   developer: [tab("(home)", T.home, "Errors"), tab("(account)", T.account)],
 };
