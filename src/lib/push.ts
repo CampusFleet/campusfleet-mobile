@@ -296,6 +296,16 @@ export async function sendTestRingNotification(): Promise<{ ok: boolean; message
     }
   }
 
+  // Real test: the server sends a bus-call push to this account's phones in 10 s (the same path as a
+  // conductor's roll call, which wakes a sleeping phone). A local timer notification is delayed by Android's
+  // battery saving while the screen is off, so it only proved the sound.
+  const remote = await apiFetch("/api/push/test-call", { method: "POST" }).catch(() => null);
+  if (remote) {
+    const d = await remote.json().catch(() => ({}));
+    if (remote.ok && d.success) return { ok: true, message: `Lock your phone now. It will ring in ${d.inSeconds ?? 10} seconds.` };
+    if (remote.status === 429) return { ok: false, message: d.error || "One test call a minute. Try again shortly." };
+  }
+  // Offline: local ring only (tests sound and the call screen with the app open).
   await Notifications.scheduleNotificationAsync({
     content: {
       title: "Test bus alert",
@@ -316,5 +326,5 @@ export async function sendTestRingNotification(): Promise<{ ok: boolean; message
       channelId: Platform.OS === "android" ? CHANNEL_ROLL_CALL : undefined,
     },
   });
-  return { ok: true, message: "Ringing in 2 seconds…" };
+  return { ok: true, message: "No connection: ringing in 2 seconds (keep the app open)." };
 }

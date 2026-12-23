@@ -155,7 +155,7 @@ function NotificationsCard({ email }: { email: string | null }) {
           ) : null}
           <Button
             variant="ghost"
-            label="Test the bus alert ring"
+            label="Test a bus call (lock your phone)"
             onPress={() => void sendTestRingNotification().then((r) => setRingMsg(r.message))}
           />
         </View>
