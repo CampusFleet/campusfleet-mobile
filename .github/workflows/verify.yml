@@ -28,6 +28,15 @@ jobs:
       - run: npm ci || npm install
       - run: npx tsc --noEmit
       - run: npx jest --ci
+      # The same JS step Gradle runs for a release APK (it differs from `expo export`), for both store apps.
+      - name: Release bundle (export:embed) for both apps
+        run: |
+          for v in student staff; do
+            mkdir -p /tmp/embed-$v/assets
+            APP_VARIANT=$v NODE_ENV=production npx expo export:embed --platform android --dev false \
+              --entry-file node_modules/expo-router/entry.js \
+              --bundle-output /tmp/embed-$v/index.android.bundle --assets-dest /tmp/embed-$v/assets
+          done
       - name: Both app configs resolve
         run: |
           npx expo config --type public > /dev/null

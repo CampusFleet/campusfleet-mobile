@@ -32,10 +32,14 @@ export const queryClient = new QueryClient({
   },
 });
 
-onlineManager.setEventListener((setOnline) => {
-  const sub = addNetworkStateListener((s) => setOnline(s.isConnected !== false && s.isInternetReachable !== false));
-  return () => sub.remove();
-});
+// Phones only. On web (and when the release build evaluates routes in Node for the server manifest) TanStack Query
+// keeps its default browser online/offline listener; expo-network's web module touches `window` at subscribe time.
+if (Platform.OS !== "web") {
+  onlineManager.setEventListener((setOnline) => {
+    const sub = addNetworkStateListener((s) => setOnline(s.isConnected !== false && s.isInternetReachable !== false));
+    return () => sub.remove();
+  });
+}
 
 function useAppFocus() {
   useEffect(() => {
