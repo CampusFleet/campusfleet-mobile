@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
-import Svg, { Circle, Path, Rect } from "react-native-svg";
+import Svg, { Circle, G, Path, Rect } from "react-native-svg";
 import { RADII } from "@/constants/theme";
 import { useTheme } from "@/lib/theme-context";
 
@@ -30,18 +30,23 @@ export function BrandMark({ size = "md" }: { size?: "sm" | "md" }) {
   );
 }
 
-/** The CampusFleet mark (same drawing as the app icon, scripts/gen-icons.mjs): a map pin with a bus front. */
+/**
+ * The CampusFleet mark at small sizes ("Option 2": wide pin, big bus; same drawing as scripts/gen-icons.mjs
+ * MARKS.small). App icons use the "Option 1" mark.
+ */
 export function PinBus({ size = 24, ink = "#6d28d9" }: { size?: number; ink?: string }) {
   return (
-    <Svg width={size} height={size} viewBox="232 160 560 760" accessibilityElementsHidden importantForAccessibility="no">
-      <Path d="M512 900 C 420 770 252 630 252 440 A 260 260 0 1 1 772 440 C 772 630 604 770 512 900 Z" fill="#fff" />
-      <Rect x={382} y={300} width={260} height={250} rx={52} fill={ink} />
-      <Rect x={414} y={334} width={196} height={96} rx={22} fill="#fff" />
-      <Rect x={452} y={312} width={120} height={12} rx={6} fill="#fbbf24" />
-      <Circle cx={432} cy={496} r={20} fill="#fbbf24" />
-      <Circle cx={592} cy={496} r={20} fill="#fbbf24" />
-      <Rect x={404} y={540} width={52} height={46} rx={14} fill={ink} />
-      <Rect x={568} y={540} width={52} height={46} rx={14} fill={ink} />
+    <Svg width={size} height={size} viewBox="172 130 680 786" accessibilityElementsHidden importantForAccessibility="no">
+      <Path d="M182 470 A330 330 0 0 1 842 470 C 842 674.6 650.6 806.6 512 905.6 C 373.4 806.6 182 674.6 182 470 Z" fill="#fff" />
+      <G transform="translate(512 470) scale(1.55) translate(-512 -443)">
+        <Rect x={382} y={300} width={260} height={250} rx={52} fill={ink} />
+        <Rect x={414} y={334} width={196} height={96} rx={22} fill="#fff" />
+        <Rect x={452} y={312} width={120} height={12} rx={6} fill="#fbbf24" />
+        <Circle cx={432} cy={496} r={20} fill="#fbbf24" />
+        <Circle cx={592} cy={496} r={20} fill="#fbbf24" />
+        <Rect x={404} y={540} width={52} height={46} rx={14} fill={ink} />
+        <Rect x={568} y={540} width={52} height={46} rx={14} fill={ink} />
+      </G>
     </Svg>
   );
 }

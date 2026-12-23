@@ -16,8 +16,9 @@ import * as Notifications from "expo-notifications";
 import * as Speech from "expo-speech";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BusFront, Phone, PhoneOff, RotateCcw, Siren, Volume2 } from "lucide-react-native";
+import { Phone, PhoneOff, RotateCcw, Siren, Volume2 } from "lucide-react-native";
 import { useAuth } from "@/lib/auth-context";
+import { PinBus } from "@/components/BrandMark";
 import { appHref, portalHref } from "@/navigation/hrefs";
 import { RADII, TYPE } from "@/constants/theme";
 import { RING_VIBRATE, ackRingOnServer, isRingTag, submitQuickRollCallAction } from "@/lib/push";
@@ -287,7 +288,7 @@ function BusCall({
           <View style={styles.avatarWrap}>
             {phase === "incoming" ? <Animated.View style={[styles.halo, halo]} /> : null}
             <View style={styles.avatar}>
-              <BusFront size={44} color="#ffffff" strokeWidth={2} />
+              <PinBus size={64} ink="#5b21b6" />
             </View>
           </View>
           <Text style={styles.caller} accessibilityRole="header">
