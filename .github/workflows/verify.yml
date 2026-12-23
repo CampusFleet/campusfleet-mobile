@@ -28,6 +28,10 @@ jobs:
       - run: npm ci || npm install
       - run: npx tsc --noEmit
       - run: npx jest --ci
+      - name: Both app configs resolve
+        run: |
+          npx expo config --type public > /dev/null
+          APP_VARIANT=staff npx expo config --type public > /dev/null
       - name: Bundle the app for Android & iOS
         run: |
           npx expo export --platform android --output-dir /tmp/export-android

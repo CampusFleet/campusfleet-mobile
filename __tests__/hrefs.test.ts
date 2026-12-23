@@ -43,3 +43,17 @@ describe("appHref (links from push, email, web)", () => {
     expect(appHref("/chat", "teacher")).toBe("/teacher/chat");
   });
 });
+
+import { roleFitsThisApp, variantForRole } from "@/lib/app-variant";
+describe("app variants", () => {
+  it("puts students and teachers in CampusFleet and every other role in CampusFleet Staff", () => {
+    expect(variantForRole("student")).toBe("student");
+    expect(variantForRole("teacher")).toBe("student");
+    expect(variantForRole(undefined)).toBe("student");
+    for (const r of ["driver", "conductor", "transport_manager", "transport_admin", "admin", "super_admin", "transport_engineer", "developer"]) {
+      expect(variantForRole(r)).toBe("staff");
+    }
+    expect(roleFitsThisApp("conductor", "student")).toBe(false);
+    expect(roleFitsThisApp("conductor", "staff")).toBe(true);
+  });
+});

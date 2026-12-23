@@ -3,10 +3,13 @@ import * as Device from "expo-device";
 import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
 import { API_BASE_URL } from "./config";
+import { appVariant } from "./app-variant";
 
 WebBrowser.maybeCompleteAuthSession();
 
-const MOBILE_OAUTH_REDIRECT = "campusfleet://auth/callback";
+// Each store app has its own scheme so neither catches the other's sign-in (server: NATIVE_CALLBACK).
+const oauthRedirect = () => (appVariant() === "staff" ? "campusfleet-staff://auth/callback" : "campusfleet://auth/callback");
+const oauthMode = () => (appVariant() === "staff" ? "staff" : "mobile");
 
 const KEY_ACCESS = "cf_access_token";
 const KEY_REFRESH = "cf_refresh_token";
@@ -120,8 +123,8 @@ const OAUTH_ERROR_TEXT: Record<string, string> = {
  * campusfleet://auth/callback?code=... (no JWT ever passes through the URL).
  */
 export async function signInWithGoogle(): Promise<StoredSession | null> {
-  const startUrl = `${API_BASE_URL}/api/auth/google?mode=mobile`;
-  const result = await WebBrowser.openAuthSessionAsync(startUrl, MOBILE_OAUTH_REDIRECT);
+  const startUrl = `${API_BASE_URL}/api/auth/google?mode=${oauthMode()}`;
+  const result = await WebBrowser.openAuthSessionAsync(startUrl, oauthRedirect());
   if (result.type !== "success" || !result.url) {
     return null; // User cancelled or dismissed the browser sheet
   }

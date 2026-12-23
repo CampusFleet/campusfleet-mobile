@@ -12,12 +12,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Two store apps from one codebase (app.config.ts): CampusFleet (students, teachers) and CampusFleet Staff.
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    permissions:
-      contents: write
-
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - variant: student
+            apk: CampusFleet.apk
+          - variant: staff
+            apk: CampusFleet-Staff.apk
+    env:
+      APP_VARIANT: ${{ matrix.variant }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -58,7 +66,19 @@ jobs:
           npx tsc --noEmit
           npx expo export --platform android --output-dir /tmp/export
 
+      - name: Configure Firebase google-services.json (Staff app)
+        if: matrix.variant == 'staff'
+        env:
+          GOOGLE_SERVICES_JSON_STAFF: ${{ secrets.GOOGLE_SERVICES_JSON_STAFF }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_STAFF" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_STAFF" > google-services-staff.json
+            echo "GOOGLE_SERVICES_FILE_STAFF=./google-services-staff.json" >> "$GITHUB_ENV"
+          else
+            echo "::warning::GOOGLE_SERVICES_JSON_STAFF secret not set; the Staff app is built without push notifications."
+          fi
       - name: Configure Firebase google-services.json
+        if: matrix.variant == 'student'
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
@@ -114,7 +134,7 @@ jobs:
 
       - name: Rename APK
         working-directory: ./android/app/build/outputs/apk/release
-        run: mv app-release.apk CampusFleet.apk
+        run: mv app-release.apk ${{ matrix.apk }}
 
       - name: Verify APK has WorkManager Room constructor
         run: |
@@ -130,7 +150,7 @@ jobs:
                   shift += 7
 
           found = {}
-          with zipfile.ZipFile("android/app/build/outputs/apk/release/CampusFleet.apk") as z:
+          with zipfile.ZipFile("android/app/build/outputs/apk/release/${{ matrix.apk }}") as z:
               for name in sorted(n for n in z.namelist() if n.startswith("classes") and n.endswith(".dex")):
                   buf = z.read(name)
                   _, s_off = struct.unpack_from("<II", buf, 56)
@@ -171,10 +191,27 @@ jobs:
               sys.exit(1)
           PY
 
-      - name: Create Release & Upload APK
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ matrix.variant }}
+          path: android/app/build/outputs/apk/release/${{ matrix.apk }}
+          if-no-files-found: error
+  # One release with both APKs (the in-app updater picks its own by file name).
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: apk-*
+          merge-multiple: true
+          path: apks
+      - name: Create Release & Upload APKs
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Release v1.0.${{ github.run_number }}
-          files: android/app/build/outputs/apk/release/*.apk
+          files: apks/*.apk
           generate_release_notes: true

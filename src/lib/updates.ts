@@ -8,6 +8,7 @@ import { Directory, File, Paths } from "expo-file-system";
 import * as IntentLauncher from "expo-intent-launcher";
 import { Platform } from "react-native";
 import { RELEASES_URL } from "./config";
+import { apkAssetName } from "./app-variant";
 
 const ALLOWED_APK_RE =
   /^https:\/\/github\.com\/CampusFleet\/campusfleet-mobile\/releases\/download\/[^\s"'<>]+\.apk$/i;
@@ -40,7 +41,7 @@ export function formatMb(bytes: number): string {
 
 function safeFileName(version: string): string {
   const clean = version.replace(/[^A-Za-z0-9._-]/g, "_");
-  return `CampusFleet-${clean}.apk`;
+  return `${apkAssetName().replace(/\.apk$/, "")}-${clean}.apk`;
 }
 
 export function getApkFile(version: string): File {
@@ -94,7 +95,7 @@ export async function checkForUpdate(): Promise<UpdateCheck> {
     if (!res.ok) return { status: "error", message: `GitHub answered ${res.status}` };
     const data = await res.json();
     const apk = (data.assets ?? []).find(
-      (a: { name?: unknown }) => typeof a.name === "string" && a.name.endsWith(".apk")
+      (a: { name?: unknown }) => a.name === apkAssetName() // each release carries both apps' APKs
     );
     if (!data.tag_name || !apk || !isNewerVersion(String(data.tag_name), currentVersion)) {
       cleanupOldApks();

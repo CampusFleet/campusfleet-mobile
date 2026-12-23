@@ -17,12 +17,31 @@ Read this before changing code. Plan, research and the page-by-page parity check
 Until a role's phase is done, its routes render the Gemini-built screen from `src/legacy/screens/` (each route
 file says so in its first line). A rebuilt screen replaces the route file's body and its legacy file is deleted.
 
+## App variants (two store apps, one codebase)
+
+| | CampusFleet | CampusFleet Staff |
+|---|---|---|
+| `APP_VARIANT` | `student` (default) | `staff` |
+| Bundle / package | `app.campusfleet.mobile` | `app.campusfleet.staff` |
+| Roles (`VARIANT_ROLES`) | student, teacher | driver, conductor, transport_manager, transport_admin, admin, super_admin, transport_engineer, developer |
+| Scheme / Google sign-in | `campusfleet://` / `?mode=mobile` | `campusfleet-staff://` / `?mode=staff` (web `NATIVE_CALLBACK`) |
+| Extra permissions | none | background location + location foreground service (driver GPS with screen off) |
+| APK asset / updater | `CampusFleet.apk` | `CampusFleet-Staff.apk` (`apkAssetName()`) |
+| Firebase | `google-services.json` (secret `GOOGLE_SERVICES_JSON`) | secret `GOOGLE_SERVICES_JSON_STAFF` → `GOOGLE_SERVICES_FILE_STAFF`; without it the Staff build has no push |
+
+- `app.config.ts` changes only what differs; static config stays in `app.json`.
+- `src/lib/app-variant.ts`: `appVariant()`, `VARIANT_ROLES`, `variantForRole`, `roleFitsThisApp`, `downloadUrlFor`, `apkAssetName`.
+- A role signed in to the other app gets `/wrong-app` (button to the right app, sign out). Guards in `_layout.tsx`.
+- Release CI (`build-mobile.yml`) builds both APKs in a matrix and publishes one release with both.
+- Local: `APP_VARIANT=staff npx expo start`.
+
 ## Layout
 
 | Path | What it is |
 |---|---|
 | `src/app/_layout.tsx` | Providers (theme, updates, auth, query cache) and the root Stack. `Stack.Protected` guards: signed out → `login`; signed in → only the user's own portal. |
-| `src/app/index.tsx` | Redirects to the user's portal (`portalHref`). |
+| `src/app/index.tsx` | Redirects to the user's portal (`portalHref`), or `/wrong-app`. |
+| `src/app/wrong-app.tsx` | Role belongs to the other store app: link to it, sign out. |
 | `src/app/login.tsx`, `src/app/auth/callback.tsx` | Email OTP and Google sign-in (`campusfleet://auth/callback`). |
 | `src/app/<portal>/_layout.tsx` | `PortalTabs` for the role. Portal folders = web prefixes: `portal` (student), `teacher`, `conductor`, `driver`, `transport-manager`, `transport-admin`, `admin`, `super-admin`, `engineer`, `developer`. |
 | `src/app/<portal>/(<tab>)/_layout.tsx` | `TabStack`: the Stack inside one tab (`anchor` = the tab's first screen). |

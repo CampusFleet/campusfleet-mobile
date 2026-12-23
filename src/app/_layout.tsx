@@ -16,6 +16,7 @@ import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { AppThemeProvider, useTheme } from "@/lib/theme-context";
 import { UpdateProvider } from "@/lib/update-context";
 import { useNotificationLinks } from "@/lib/notification-links";
+import { roleFitsThisApp } from "@/lib/app-variant";
 
 export { ErrorBoundary } from "expo-router";
 
@@ -45,11 +46,13 @@ function SessionProviders() {
 /** Folder name of each role's portal under src/app ("/transport-admin" → "transport-admin"). */
 const PORTAL_SCREENS = Object.entries(PORTAL_OF_ROLE).map(([role, path]) => ({ role: role as AppRole, name: path.slice(1) }));
 
+
 function RootNavigator() {
   const { colors, isDark } = useTheme();
   const { user, loading } = useAuth();
   const role: AppRole | null = user ? (isAppRole(user.role) ? user.role : "student") : null;
-  useNotificationLinks(loading ? null : role);
+  const fits = roleFitsThisApp(role);
+  useNotificationLinks(loading || !fits ? null : role);
 
   // Keep the splash screen up while the stored session loads, so the user never sees a login flash.
   useEffect(() => {
@@ -84,15 +87,19 @@ function RootNavigator() {
         <Stack.Protected guard={!user}>
           <Stack.Screen name="login" />
         </Stack.Protected>
-        <Stack.Screen name="auth/callback" />
-        <Stack.Protected guard={Boolean(user)}>
+        <Stack.Protected guard={Boolean(user) && !fits}>
+          <Stack.Screen name="wrong-app" />
+        </Stack.Protected>
+        <Stack.Protected guard={Boolean(user) && fits}>
           <Stack.Screen name="index" />
+          {/* Every portal is declared (undeclared routes are open by default). Only the user's own opens, and only in its own app (`fits`). */}
           {PORTAL_SCREENS.map((p) => (
             <Stack.Protected key={p.name} guard={role === p.role}>
               <Stack.Screen name={p.name} />
             </Stack.Protected>
           ))}
         </Stack.Protected>
+        <Stack.Screen name="auth/callback" />
         <Stack.Screen name="+not-found" options={{ headerShown: true, title: "Not found" }} />
       </Stack>
     </ThemeProvider>

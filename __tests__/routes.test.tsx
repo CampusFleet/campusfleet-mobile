@@ -9,6 +9,11 @@ import { join, relative } from "node:path";
 import { renderRouter, screen, testRouter } from "expo-router/testing-library";
 
 let mockUser: { id: string; role: string } | null = null;
+let mockVariant: "student" | "staff" = "student";
+jest.mock("expo-constants", () => ({
+  __esModule: true,
+  default: { get expoConfig() { return { extra: { appVariant: mockVariant } }; } },
+}));
 jest.mock("@/lib/auth-context", () => ({
   AuthProvider: ({ children }: any) => children,
   useAuth: () => ({ user: mockUser, loading: false }),
@@ -50,29 +55,44 @@ describe("session guards", () => {
   });
 
   it.each([
-    ["student", "/portal"],
-    ["teacher", "/teacher"],
-    ["conductor", "/conductor"],
-    ["driver", "/driver"],
-    ["transport_manager", "/transport-manager"],
-    ["transport_admin", "/transport-admin"],
-    ["admin", "/admin"],
-    ["super_admin", "/super-admin"],
-    ["transport_engineer", "/engineer"],
-    ["developer", "/developer"],
-  ])("opens the %s portal at %s", async (role: string, home: string) => {
+    ["student", "student", "/portal"],
+    ["student", "teacher", "/teacher"],
+    ["staff", "conductor", "/conductor"],
+    ["staff", "driver", "/driver"],
+    ["staff", "transport_manager", "/transport-manager"],
+    ["staff", "transport_admin", "/transport-admin"],
+    ["staff", "admin", "/admin"],
+    ["staff", "super_admin", "/super-admin"],
+    ["staff", "transport_engineer", "/engineer"],
+    ["staff", "developer", "/developer"],
+  ])("%s app opens the %s portal at %s", async (variant: string, role: string, home: string) => {
+    mockVariant = variant as "student" | "staff";
     mockUser = { id: "u1", role };
     await open("/");
     expect(screen).toHavePathname(home);
   });
 
+  it.each([
+    ["student", "conductor", "/conductor"],
+    ["student", "admin", "/admin/users"],
+    ["staff", "student", "/portal"],
+    ["staff", "teacher", "/teacher/schedule"],
+  ])("%s app sends a %s to the wrong-app screen, even from %s", async (variant: string, role: string, url: string) => {
+    mockVariant = variant as "student" | "staff";
+    mockUser = { id: "u1", role };
+    await open(url);
+    expect(screen).toHavePathname("/wrong-app");
+  });
+
   it("opens a deep link inside the user's own portal", async () => {
+    mockVariant = "student";
     mockUser = { id: "u1", role: "student" };
     await open("/portal/wallet");
     expect(screen).toHavePathname("/portal/wallet");
   });
 
   it("does not open another role's portal", async () => {
+    mockVariant = "student";
     mockUser = { id: "u1", role: "student" };
     await open("/portal");
     // testRouter.push asserts it arrived; the guard stops it, so it rejects and the user stays home.
