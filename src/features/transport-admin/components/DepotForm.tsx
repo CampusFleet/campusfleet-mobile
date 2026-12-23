@@ -43,7 +43,9 @@ export function DepotForm({
     setLandmark(depot?.landmark || "");
     setCapacity(depot?.fleetCapacity != null ? String(depot.fleetCapacity) : "");
     setPos(depot ? { latitude: depot.latitude, longitude: depot.longitude } : near ?? (campus ? { latitude: campus.latitude, longitude: campus.longitude } : null));
-  }, [open, depot, near, campus]);
+    // Reset only when the sheet opens or another depot is picked (near / campus are new objects each render).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, depot?.id]);
   const writes = { invalidate: [taKeys.restZones, taKeys.fleetAreas], clientState: true };
   const save = useAction((body: Record<string, unknown>) => (depot ? api.patch<{ restZone: RestZone }>("/api/rest-zones", { id: depot.id, ...body }) : api.post<{ restZone: RestZone }>("/api/rest-zones", body)), writes);
   const remove = useAction(() => api.delete("/api/rest-zones", { query: { id: depot?.id } }), writes);

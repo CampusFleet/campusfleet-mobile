@@ -82,16 +82,18 @@ export function TeacherRideScreen({ userId, name }: { userId: string; name?: str
   const [outId, setOutId] = useState("");
   const [days, setDays] = useState<Day[]>(["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"]);
   const [active, setActive] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     const st = q.data?.settings;
-    if (!st) return;
+    if (!st || loaded) return;
+    setLoaded(true);
     setRouteId(st.routeId || "");
     setStopId(st.stopId || "");
     setInId(st.incomingShiftId || "");
     setOutId(st.outgoingShiftId || "");
     if (st.days?.length) setDays(st.days as Day[]);
     setActive(st.isActive);
-  }, [q.data]);
+  }, [q.data, loaded]);
   const save = useAction(
     () => api.put<{ message?: string }>("/api/transport-manager/teacher-rides", { userId, routeId, stopId, incomingShiftId: inId || null, outgoingShiftId: outId || null, days, isActive: active }),
     { invalidate: [taKeys.teacherRides, taKeys.teacherRide(userId)] }

@@ -154,11 +154,11 @@ export function useFleetDay(date: string | null) {
   });
 }
 
-export function useLiveMerges(date: string | null, enabled: boolean) {
+export function useLiveMerges(date: string | null, enabled: boolean, poll = true) {
   return useQuery({
     queryKey: taKeys.liveMerges(date || ""),
     enabled: Boolean(date) && enabled,
-    refetchInterval: 15_000,
+    refetchInterval: poll ? 15_000 : false,
     queryFn: async () => {
       try {
         return (await api.get<{ merges: LiveMerge[] }>("/api/transport-admin/live-merges", { query: { date } })).merges || [];
@@ -179,19 +179,20 @@ export function useRunRiders(tripId: string | null) {
 
 // ── Live fleet ──────────────────────────────────────────────────────────────
 
-export function useFleetLive() {
+/** Today's runs with GPS. `poll` (screen focused) refreshes every 10 s like the web. */
+export function useFleetLive(poll = true) {
   return useQuery({
     queryKey: taKeys.fleetLive,
-    refetchInterval: 10_000,
+    refetchInterval: poll ? 10_000 : false,
     queryFn: async () => (await api.get<{ runs: FleetRun[] }>("/api/transport-manager/fleet-live")).runs || [],
   });
 }
 
-export function useRunDuty(tripId: string | null) {
+export function useRunDuty(tripId: string | null, poll = true) {
   return useQuery({
     queryKey: taKeys.duty(tripId || ""),
     enabled: Boolean(tripId),
-    refetchInterval: 8_000,
+    refetchInterval: poll ? 8_000 : false,
     queryFn: () => api.get<CrewDuty>("/api/crew/duty", { query: { tripId } }),
   });
 }

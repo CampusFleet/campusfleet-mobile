@@ -61,7 +61,9 @@ export function BusForm({ open, bus, onClose, onDone }: { open: boolean; bus: Bu
       setF({ busNumber: "", registrationNo: "", model: "", status: "ACTIVE", gpsDeviceId: "" });
       setMap(templateSeatMap({ capacity: 41, seatLayout: "2x2", totalRows: 10 }));
     }
-  }, [open, bus]);
+    // Only when the form opens: a background refetch must not wipe what is being typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, bus?.id]);
   const save = useAction(
     async () => {
       const seats = seatsFromMap(map).length;

@@ -2,7 +2,7 @@
  * One run's live map (web: CrewLiveMap opened from Live fleet): route with its stops, the bus's last GPS fix,
  * rider counts and the riders. Data /api/crew/duty?tripId= every 8 s.
  */
-import { Stack } from "expo-router";
+import { Stack, useIsFocused } from "expo-router";
 import { Text, View } from "react-native";
 import { TransitMap } from "@/components/TransitMap";
 import { Badge, Card, QueryState, Screen, Skeleton, Stat } from "@/components/ui";
@@ -14,7 +14,7 @@ import { formatTime, freshnessLabel, gpsFreshness, runStatusLabel, runStatusTone
 
 export function LiveRunScreen({ tripId }: { tripId: string }) {
   const { colors } = useTheme();
-  const q = useRunDuty(tripId);
+  const q = useRunDuty(tripId, useIsFocused());
   return (
     <Screen onRefresh={() => q.refetch()}>
       <QueryState query={q} skeleton={<Skeleton lines={3} height={160} />}>

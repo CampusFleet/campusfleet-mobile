@@ -406,13 +406,15 @@ function Fares({ show }: { show: Show }) {
     const r = d.settings[id];
     if (r) setF({ sub: r.subscriptionEnabled, trip: r.perTripEnabled, base: String(r.basePaise / 100), perKm: String(r.perKmPaise / 100), min: String(r.minPaise / 100), round: String(r.roundToPaise / 100) });
   };
+  // Fill the form when the fares load or are saved (the save returns fresh data), not on every focus refetch.
+  const stamp = q.data ? JSON.stringify(q.data.settings) : "";
   useEffect(() => {
     if (!q.data) return;
     const id = campusId && q.data.settings[campusId] ? campusId : q.data.campuses[0]?.id || "";
     setCampusId(id);
     if (id) load(q.data, id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q.data]);
+  }, [stamp]);
   const num = (v: string) => (v.trim() === "" ? NaN : Number(v));
   const rates = useMemo(() => {
     if (!f) return null;

@@ -2,7 +2,7 @@
  * Transport admin home (web /transport-admin, TransportAdminHubView): today's fleet at a glance, the boarding
  * checks in force, and the daily operations screens. Setup screens live in the Setup tab.
  */
-import { router } from "expo-router";
+import { router, useIsFocused } from "expo-router";
 import { Text, View } from "react-native";
 import {
   BookOpen,
@@ -30,7 +30,7 @@ import { boardingCheckNames, joinWays } from "../lib/locks";
 export function HomeScreen() {
   const { colors } = useTheme();
   const to = usePortalHref();
-  const live = useFleetLive();
+  const live = useFleetLive(useIsFocused());
   const settings = useFleetSettings();
   const runs = live.data ?? [];
   const running = runs.filter((r) => r.status === "IN_PROGRESS").length;

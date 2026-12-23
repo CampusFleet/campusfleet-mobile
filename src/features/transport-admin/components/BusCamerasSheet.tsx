@@ -44,13 +44,19 @@ export function BusCamerasSheet({ busId, busLabel, onClose, onSaved }: { busId: 
   const [fns, setFns] = useState<Record<string, CameraFunction>>({});
   const [tolerance, setTolerance] = useState(2);
   const [error, setError] = useState<string | null>(null);
+  // Load the saved settings once per bus; a background refetch must not wipe unsaved switches.
+  const [loadedFor, setLoadedFor] = useState<number | null>(null);
   useEffect(() => {
-    if (q.data) {
+    if (q.data && busId != null && loadedFor !== busId) {
       setFns(q.data.functions || {});
       setTolerance(q.data.headcountTolerance ?? 2);
+      setLoadedFor(busId);
     }
-  }, [q.data]);
-  useEffect(() => setError(null), [busId]);
+  }, [q.data, busId, loadedFor]);
+  useEffect(() => {
+    setError(null);
+    if (busId == null) setLoadedFor(null);
+  }, [busId]);
   const save = useAction(() => api.put(`/api/transport-admin/buses/${busId}/cameras`, { functions: fns, headcountTolerance: tolerance }), { invalidate: [taKeys.cameras(busId ?? 0)] });
   const check = useAction(() => api.post<{ online?: boolean }>(`/api/transport-manager/buses/${busId}/mdvr-status`), { invalidate: [taKeys.cameras(busId ?? 0)] });
   const update = (ch: string, patch: Partial<CameraFunction>) => setFns((f) => ({ ...f, [ch]: { ...DEFAULT, ...f[ch], ...patch } }));

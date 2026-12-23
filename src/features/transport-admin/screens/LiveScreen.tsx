@@ -4,7 +4,7 @@
  * Tapping a run or a bus opens its live map with riders (live-run/[tripId]).
  */
 import { useMemo, useState } from "react";
-import { router } from "expo-router";
+import { router, useIsFocused } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { BusFront } from "lucide-react-native";
 import { TransitMap, type TransitMapBus } from "@/components/TransitMap";
@@ -21,7 +21,7 @@ type Filter = "ALL" | "IN_PROGRESS" | "SCHEDULED" | "COMPLETED";
 const inFilter = (r: FleetRun, f: Filter) => f === "ALL" || r.status === f || (f === "SCHEDULED" && r.status === "DELAYED");
 
 export function LiveScreen() {
-  const q = useFleetLive();
+  const q = useFleetLive(useIsFocused());
   const [filter, setFilter] = useState<Filter>("ALL");
   return (
     <Screen onRefresh={() => q.refetch()}>

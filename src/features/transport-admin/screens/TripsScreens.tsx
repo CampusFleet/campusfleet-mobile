@@ -5,7 +5,7 @@
  * Data: /api/transport-admin/trips, /fleet-day, /live-merges, /trips/:id/riders. Schedule trip: dispatch ADD.
  */
 import { useEffect, useMemo, useState } from "react";
-import { router, Stack } from "expo-router";
+import { router, Stack, useIsFocused } from "expo-router";
 import { Alert as RNAlert, Pressable, Text, View } from "react-native";
 import { BusFront, CalendarDays, ChevronLeft, ChevronRight, Clock, Plus, Route as RouteIcon, Trash2, Users } from "lucide-react-native";
 import { api } from "@/api/client";
@@ -144,7 +144,8 @@ export function TripDayScreen({ day }: { day: string }) {
   const today = istDay();
   const runsQ = useTripDay(day);
   const fleetDay = useFleetDay(day);
-  const merges = useLiveMerges(day, day === today);
+  const focused = useIsFocused();
+  const merges = useLiveMerges(day, day === today, focused);
   const [flash, show] = useFlash();
   const [formOpen, setFormOpen] = useState(false);
   const [now, setNow] = useState(Date.now());
