@@ -1,12 +1,11 @@
-// Phase 0: the Gemini-built screen, until this role's phase rebuilds it (docs: platform/docs/NATIVE_APPS.md).
 import { Stack } from "expo-router";
-import Screen from "@/legacy/screens/crew-halts";
+import { WaitRequestsScreen } from "@/features/crew/WaitRequestsScreen";
 
 export default function Route() {
   return (
     <>
-      <Stack.Screen options={{ title: "Halts & SOS" }} />
-      <Screen />
+      <Stack.Screen options={{ title: "Wait requests & SOS" }} />
+      <WaitRequestsScreen role="conductor" />
     </>
   );
 }
