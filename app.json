@@ -77,7 +77,8 @@
         }
       ],
       "@maplibre/maplibre-react-native",
-      "./plugins/withRoomProguard"
+      "./plugins/withRoomProguard",
+      "expo-sqlite"
     ],
     "experiments": {
       "typedRoutes": true
