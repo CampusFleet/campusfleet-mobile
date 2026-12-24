@@ -42,6 +42,19 @@ env:
   GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
 
 jobs:
+  # Unit tests, next to plan: nothing ships (no APK, no OTA update) unless they pass.
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci || npm install
+      - run: npx jest --ci
+
   # Native fingerprint per app vs the one recorded with the latest APK release.
   plan:
     runs-on: ubuntu-latest
@@ -66,7 +79,7 @@ jobs:
 
   # Two store apps from one codebase (app.config.ts): CampusFleet (students, teachers) and CampusFleet Staff.
   build:
-    needs: plan
+    needs: [plan, test]
     if: needs.plan.outputs.native == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -275,7 +288,7 @@ jobs:
   # No native change: publish an over-the-air JavaScript update for each app (Expo Updates protocol, served by
   # platform /api/ota/manifest; files on a GitHub prerelease so /download and the APK updater ignore them).
   ota:
-    needs: plan
+    needs: [plan, test]
     if: needs.plan.outputs.native == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 20
