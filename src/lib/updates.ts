@@ -3,6 +3,7 @@
  * background with byte-level progress tracking, verifies completeness against the release
  * asset size, and opens Android's package installer only when the user taps Install.
  */
+import * as Application from "expo-application";
 import Constants from "expo-constants";
 import { Directory, File, Paths } from "expo-file-system";
 import * as IntentLauncher from "expo-intent-launcher";
@@ -18,7 +19,11 @@ export type UpdateCheck =
   | { status: "available"; version: string; apkUrl: string; sizeBytes: number | null }
   | { status: "error"; message: string };
 
-export const currentVersion = Constants.expoConfig?.version ?? "0.0.0";
+/**
+ * Version of the installed APK. Not Constants.expoConfig: after an over-the-air update that config comes from the
+ * update, so comparing it with the latest APK release would offer the APK the phone already has.
+ */
+export const currentVersion = Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? "0.0.0";
 
 export function isNewerVersion(remoteTag: string, local: string): boolean {
   const parse = (v: string) =>
