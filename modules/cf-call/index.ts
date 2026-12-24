@@ -68,12 +68,14 @@ export const batteryUnrestricted = (): boolean | null => (native ? native.isIgno
 export const openAutostartSettings = (): boolean => native?.openAutostart() ?? false;
 export const openBatterySettings = (): boolean => native?.openBatteryExemption() ?? false;
 
-/** Ring tags this phone received (native, recorded before anything else runs). null when unknown (iOS, no module). */
-export function receivedRingTags(): Set<string> | null {
+/** Rings this phone received (native, recorded before anything else runs). null when unknown (iOS, no module). */
+export function receivedRings(): { tag: string; at: number }[] | null {
   if (!native) return null;
   try {
-    return new Set((JSON.parse(native.receivedRings()) as { tag: string }[]).map((r) => r.tag));
+    return (JSON.parse(native.receivedRings()) as { tag: string; at?: number }[])
+      .filter((r) => typeof r?.tag === "string")
+      .map((r) => ({ tag: r.tag, at: Number(r.at) || 0 }));
   } catch {
-    return new Set();
+    return [];
   }
 }

@@ -3,10 +3,12 @@
  * Server: rings sent to me that I never answered (GET /api/push/missed-rings). Phone: rings it actually received
  * (native, modules/cf-call). Sent ≥ 2 min ago, after tracking started on this install, and never received → the
  * phone blocked it. Only then the app asks for the one fix this phone needs (pure rule: `missedRings`).
+ * A ring received after the missed one proves this phone gets calls now (the miss was no signal, phone off, a
+ * stale login…), so it does not count: no setup card for a phone that already rings.
  */
 import * as SecureStore from "expo-secure-store";
 import { api } from "@/api/client";
-import { receivedRingTags } from "../../modules/cf-call";
+import { receivedRings } from "../../modules/cf-call";
 
 const KEY_SINCE = "cf_ring_tracking_since";
 const KEY_DISMISSED = "cf_missed_dismissed_at";
@@ -18,13 +20,27 @@ export interface SentRing {
   at: string;
 }
 
-export function missedRings(sent: SentRing[], received: Set<string>, sinceMs: number, dismissedMs: number, now = Date.now()): SentRing[] {
+export function missedRings(
+  sent: SentRing[],
+  received: { tag: string; at: number }[],
+  sinceMs: number,
+  dismissedMs: number,
+  now = Date.now()
+): SentRing[] {
+  const tags = new Set(received.map((r) => r.tag));
+  const lastReceivedAt = Math.max(0, ...received.map((r) => r.at));
   return sent.filter((r) => {
     const at = Date.parse(r.at);
-    return Number.isFinite(at) && at >= sinceMs && at > dismissedMs && now - at >= GRACE_MS && !received.has(r.tag);
+    return (
+      Number.isFinite(at) &&
+      at >= sinceMs &&
+      at > dismissedMs &&
+      at > lastReceivedAt &&
+      now - at >= GRACE_MS &&
+      !tags.has(r.tag)
+    );
   });
 }
-
 async function trackingSince(): Promise<number> {
   const v = await SecureStore.getItemAsync(KEY_SINCE).catch(() => null);
   if (v && Number.isFinite(Number(v))) return Number(v);
@@ -35,7 +51,7 @@ async function trackingSince(): Promise<number> {
 
 /** Newest missed ring, or null (also null on iOS / without the native module: no false alarms). */
 export async function findMissedRing(): Promise<SentRing | null> {
-  const received = receivedRingTags();
+  const received = receivedRings();
   if (!received) return null;
   const [since, dismissed] = await Promise.all([trackingSince(), SecureStore.getItemAsync(KEY_DISMISSED).catch(() => null)]);
   try {
