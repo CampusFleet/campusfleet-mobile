@@ -4,7 +4,7 @@ jest.mock("@/api/client", () => ({ api: { get: jest.fn() } }));
 import { missedRings } from "@/lib/missed-calls";
 
 const NOW = Date.parse("2026-12-24T10:00:00Z");
-const got = (tag: string, minsAgo: number) => ({ tag, at: NOW - minsAgo * 60_000 });
+const got = (tag: string, minsAgo: number, background = true) => ({ tag, at: NOW - minsAgo * 60_000, background });
 const r = (tag: string, minsAgo: number) => ({ tag, kind: "ROLL_CALL", at: new Date(NOW - minsAgo * 60_000).toISOString() });
 
 describe("missed bus calls", () => {
@@ -21,5 +21,9 @@ describe("missed bus calls", () => {
     const sent = [r("rollcall-test-1", 5), r("rollcall-x", 30)];
     expect(missedRings(sent, [got("rollcall-test-1", 5)], 0, 0, NOW)).toEqual([]);
     expect(missedRings([r("rollcall-x", 30)], [got("busstop-y", 40)], 0, 0, NOW).map((x) => x.tag)).toEqual(["rollcall-x"]);
+  });
+  it("a later ring that arrived with the app open does not cancel a miss (it says nothing about sleep)", () => {
+    const sent = [r("rollcall-open", 5), r("rollcall-x", 30)];
+    expect(missedRings(sent, [got("rollcall-open", 5, false)], 0, 0, NOW).map((x) => x.tag)).toEqual(["rollcall-x"]);
   });
 });

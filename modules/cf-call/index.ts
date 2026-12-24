@@ -69,12 +69,13 @@ export const openAutostartSettings = (): boolean => native?.openAutostart() ?? f
 export const openBatterySettings = (): boolean => native?.openBatteryExemption() ?? false;
 
 /** Rings this phone received (native, recorded before anything else runs). null when unknown (iOS, no module). */
-export function receivedRings(): { tag: string; at: number }[] | null {
+/** `background`: arrived while the app was not on screen or the phone was locked (APKs before it: unknown = true). */
+export function receivedRings(): { tag: string; at: number; background: boolean }[] | null {
   if (!native) return null;
   try {
-    return (JSON.parse(native.receivedRings()) as { tag: string; at?: number }[])
+    return (JSON.parse(native.receivedRings()) as { tag: string; at?: number; bg?: boolean }[])
       .filter((r) => typeof r?.tag === "string")
-      .map((r) => ({ tag: r.tag, at: Number(r.at) || 0 }));
+      .map((r) => ({ tag: r.tag, at: Number(r.at) || 0, background: r.bg !== false }));
   } catch {
     return [];
   }

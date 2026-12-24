@@ -31,12 +31,15 @@ object CallStore {
 
   private const val KEY_RECEIVED = "received"
 
-  /** Every bus call / SOS push this phone actually received (last 30), to spot calls blocked while asleep. */
-  fun recordReceived(c: Context, tag: String) {
+  /**
+   * Every bus call / SOS push this phone actually received (last 30), to spot calls blocked while asleep.
+   * `bg`: the app was not on screen (or the phone was locked), so this ring proves calls reach a sleeping phone.
+   */
+  fun recordReceived(c: Context, tag: String, background: Boolean) {
     if (tag.isEmpty()) return
     val list = try { org.json.JSONArray(prefs(c).getString(KEY_RECEIVED, "[]")) } catch (_: Exception) { org.json.JSONArray() }
     for (i in 0 until list.length()) if (list.optJSONObject(i)?.optString("tag") == tag) return
-    val next = org.json.JSONArray().put(JSONObject().put("tag", tag).put("at", System.currentTimeMillis()))
+    val next = org.json.JSONArray().put(JSONObject().put("tag", tag).put("at", System.currentTimeMillis()).put("bg", background))
     for (i in 0 until minOf(list.length(), 29)) next.put(list.get(i))
     prefs(c).edit().putString(KEY_RECEIVED, next.toString()).apply()
   }

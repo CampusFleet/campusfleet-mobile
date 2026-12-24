@@ -20,12 +20,13 @@ class CfCallMessagingService : ExpoFirebaseMessagingService() {
   }
 
   override fun onMessageReceived(remoteMessage: RemoteMessage) {
+    val foreground = try { CallNotifier.appInForeground(applicationContext) } catch (_: Exception) { false }
     try {
-      ringTag(remoteMessage.data)?.let { CallStore.recordReceived(applicationContext, it) }
+      ringTag(remoteMessage.data)?.let { CallStore.recordReceived(applicationContext, it, !foreground) }
     } catch (_: Exception) {}
     try {
       val call = CallNotifier.parse(remoteMessage.data)
-      if (call != null && !CallNotifier.appInForeground(applicationContext)) {
+      if (call != null && !foreground) {
         if (CallStore.isHandled(applicationContext, call.optString("tag"))) return // answered or declined already
         if (CallNotifier.show(applicationContext, call)) return
       }
