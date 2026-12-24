@@ -315,7 +315,7 @@ export function ClassDetailScreen({ classId }: { classId: string }) {
               ) : null}
               {tab === "SHIFTS" ? (
                 <>
-                  <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Every shift is allowed by default. Turn off a shift or a day to stop this section booking it.</Text>
+                  <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Every shift is on by default. Turn off a shift or day to stop this section booking it.</Text>
                   <Button variant="secondary" label="Reset to all on" loading={patch.isPending} onPress={() => patch.mutate({ shiftSchedule: {} }, { onSuccess: () => show("Every shift is allowed again."), onError: (e) => show(errorText(e), "danger") })} />
                   {shifts.isLoading ? <Skeleton /> : null}
                   {fleetShifts.length === 0 && !shifts.isLoading ? <Card><EmptyState icon={<BookOpen size={22} color={colors.mutedForeground} />} title="No shifts set up" description="Create shifts in Shifts to control booking here." /></Card> : null}

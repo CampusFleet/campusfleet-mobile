@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { Linking, Pressable, View } from "react-native";
 import { ChevronDown, ChevronRight, Phone } from "lucide-react-native";
-import { Alert, Badge, Card, IconButton, SectionTitle } from "@/components/ui";
+import { Alert, Badge, Card, IconButton, SectionTitle, WithInfo } from "@/components/ui";
 import { useTheme } from "@/lib/theme-context";
 import { useRollCall } from "../api";
 import { timeIst } from "../format";
@@ -73,7 +73,9 @@ export function RollCallSummary({ tripId }: { tripId: string }) {
           </View>
         );
       })}
-      <Muted>Only the conductor or driver of the bus starts, reminds or closes it. It also starts by itself.</Muted>
+      <WithInfo label="Roll call" info={{ text: "Only the conductor or driver of the bus can start, remind or close it. It also starts by itself before the bus leaves." }}>
+        <Muted>The bus crew starts, reminds or closes it.</Muted>
+      </WithInfo>
     </Card>
   );
 }

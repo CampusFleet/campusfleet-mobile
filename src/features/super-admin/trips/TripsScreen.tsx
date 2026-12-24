@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Alert as RNAlert, Text, View } from "react-native";
 import { router } from "expo-router";
 import { ArrowLeftRight, ArrowRight, Bus, Calendar, Clock, GraduationCap, Plus, Route as RouteIcon, Sparkles, Trash2, UserCheck, Users, X } from "lucide-react-native";
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, QueryState, Screen, Segmented, Skeleton, Stat, type Tone } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, QueryState, Screen, Segmented, Skeleton, Stat, type Tone, WithInfo } from "@/components/ui";
 import { RADII, SPACING, TYPE } from "@/constants/theme";
 import { to12h } from "@/lib/format";
 import { useTheme } from "@/lib/theme-context";
@@ -130,7 +130,9 @@ function Trips({ data }: { data: Workspace }) {
     <>
       <View style={{ gap: SPACING.xs }}>
         <Text style={[TYPE.pageTitle, { color: colors.foreground }]}>Inter-campus trips</Text>
-        <Muted>Occasional shuttles between campuses for students and teachers. The app picks the best route, bus and crew.</Muted>
+        <WithInfo label="Inter-campus trips" info={{ text: "The app picks the best route, bus and crew for each trip." }}>
+          <Muted>Occasional shuttles between campuses for students and teachers.</Muted>
+        </WithInfo>
       </View>
       {notice.node}
       {!data.ready ? (
@@ -468,8 +470,8 @@ function ScheduleSheet({ data, onClose, onDone }: { data: Workspace; onClose: ()
               label="Keep same bus and crew until return"
               description={
                 keepBus
-                  ? `Bus and crew stay reserved for this trip through ${formatDay(returnDate)} (not used on daily campus routes).`
-                  : "A separate free bus and crew are allocated for the return, so the daily campus fleet stays available."
+                  ? `Bus and crew stay reserved through ${formatDay(returnDate)}, off daily campus routes.`
+                  : "A separate free bus and crew do the return, so the daily fleet stays available."
               }
               value={keepBus}
               onChange={(v) => {

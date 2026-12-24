@@ -56,7 +56,7 @@ function Audit() {
     <>
       <View style={{ gap: 2 }}>
         <Text accessibilityRole="header" style={[TYPE.pageTitle, { color: colors.foreground }]}>Attendance audit</Text>
-        <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Every scan, card tap and manual mark on this run. Pull down to refresh.</Text>
+        <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Every scan, card tap and manual mark on this run.</Text>
       </View>
       <StatGrid items={[{ label: "Total", value: records.length }, ...KEYS.map((k) => ({ label: METHODS[k].label, value: counts[k] }))]} />
       <Card>

@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { Alert as NativeAlert, StyleSheet, Text, View } from "react-native";
 import { BusFront, Clock, Send } from "lucide-react-native";
-import { Alert, Badge, Button, Card, EmptyState, Field, QueryState, Screen, SectionTitle, Skeleton } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, Field, InfoTip, QueryState, Screen, SectionTitle, Skeleton } from "@/components/ui";
 import { SPACING, TYPE } from "@/constants/theme";
 import { useTheme } from "@/lib/theme-context";
 import { ChoiceList, TextArea } from "@/features/shared/ui";
@@ -34,9 +34,15 @@ export function LeaveEarlyScreen() {
 
   return (
     <Screen onRefresh={() => q.refetch()}>
-      <Text style={[TYPE.body, { color: colors.mutedForeground }]}>
-        Ask your class teacher to let you go home on an earlier bus today. If they approve, you're booked on that bus and your usual bus home is released.
-      </Text>
+      <View style={styles.row}>
+        <Text style={[TYPE.body, styles.flex, { color: colors.mutedForeground }]}>
+          {"Go home on an earlier bus today, with your teacher's OK."}
+        </Text>
+        <InfoTip
+          label="Leave early"
+          text="Your class teacher gets your request. If they approve, you're booked on that bus and your usual bus home is released."
+        />
+      </View>
       <QueryState query={q} skeleton={<Skeleton lines={2} height={120} />}>
         {(s) => (
           <>

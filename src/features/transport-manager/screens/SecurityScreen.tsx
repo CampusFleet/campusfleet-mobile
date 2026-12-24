@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { router } from "expo-router";
 import { Linking, View } from "react-native";
 import { BarChart3, Camera, Eye, Radio, ShieldCheck } from "lucide-react-native";
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, Screen, SectionTitle, Skeleton, Stat } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, Screen, SectionTitle, Skeleton, Stat, WithInfo } from "@/components/ui";
 import { usePortalHref } from "@/navigation/hrefs";
 import { useTheme } from "@/lib/theme-context";
 import { useFaceScans, useFleetSettings, useIncidents, useSeatAlerts } from "../api";
@@ -43,7 +43,7 @@ export function SecurityScreen({ tab: initialTab }: { tab?: string }) {
 
   return (
     <Screen onRefresh={() => Promise.all([incidents.refetch(), seat.refetch(), scans.refetch(), settings.refetch()])}>
-      <Body>Cabin seat checks and face-camera alerts with proof photos and resolution tracking.</Body>
+      <Body>Seat checks and face-camera alerts, with proof photos.</Body>
       <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
         <Button style={{ flexGrow: 1 }} variant="secondary" label="Live fleet" icon={<Radio size={16} color={colors.primary} />} onPress={() => router.push(to("live"))} />
         {faceOn ? <Button style={{ flexGrow: 1 }} variant="secondary" label="Face ID metrics" icon={<BarChart3 size={16} color={colors.primary} />} onPress={() => router.push(to("face-metrics"))} /> : null}
@@ -117,8 +117,12 @@ function DoorTab() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <Camera size={20} color={colors.primary} />
           <View style={{ flex: 1 }}>
-            <SectionTitle>Recent face-camera check-ins</SectionTitle>
-            <Muted>Auto-boarded when the bus slows below 10 km/h, or when students tap “I'm in front of the camera”.</Muted>
+            <WithInfo
+              label="Recent face-camera check-ins"
+              info={{ text: "Students are boarded by the camera when the bus slows below 10 km/h, or when they tap “I'm in front of the camera”." }}
+            >
+              <SectionTitle>Recent face-camera check-ins</SectionTitle>
+            </WithInfo>
           </View>
         </View>
         {scans.isLoading ? <Skeleton lines={2} height={56} /> : null}

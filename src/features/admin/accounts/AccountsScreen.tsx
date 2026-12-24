@@ -7,7 +7,7 @@
 import { useMemo, useState } from "react";
 import { Alert as RNAlert, Pressable, StyleSheet, Text, View } from "react-native";
 import { Building2, Plus, UserPlus, Users } from "lucide-react-native";
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, QueryState, Screen, Skeleton, Stat } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, QueryState, Screen, Skeleton, Stat, WithInfo } from "@/components/ui";
 import { RADII, SPACING, TYPE } from "@/constants/theme";
 import { canChangeRole, grantableRoles, roleChoices, type AppRole } from "@/core/roles";
 import { useAuth } from "@/lib/auth-context";
@@ -94,13 +94,24 @@ function Accounts({ data, portal }: { data: Directory; portal: "admin" | "super_
     <>
       <View style={{ gap: SPACING.xs }}>
         <Text style={[TYPE.pageTitle, { color: colors.foreground }]}>Accounts and roles</Text>
-        <Muted>
-          {isSuperAdmin
-            ? "Manage super admins, administrators and developers, and assign each administrator their campus."
-            : myCampus
-              ? `People on ${myCampus.name} (and new accounts without a campus). Adding or changing a role sets them to ${myCampus.name}.`
-              : "Find people and change what they can open."}
-        </Muted>
+        <WithInfo
+          label="Accounts and roles"
+          info={
+            isSuperAdmin
+              ? { text: "Each administrator manages one campus. You pick it when you make someone an administrator." }
+              : myCampus
+                ? { text: `Adding or changing a role sets the person to ${myCampus.name}.` }
+                : null
+          }
+        >
+          <Muted>
+            {isSuperAdmin
+              ? "Super admins, administrators and developers."
+              : myCampus
+                ? `People on ${myCampus.name} and new accounts without a campus.`
+                : "Find people and change what they can open."}
+          </Muted>
+        </WithInfo>
       </View>
 
       {notice.node}

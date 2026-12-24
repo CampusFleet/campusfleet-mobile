@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from "react";
 import { Alert as NativeAlert, StyleSheet, View } from "react-native";
 import { ArrowRight, BusFront, Check, Clock, Fuel, GitMerge, MapPin, Plus, Waypoints, Zap } from "lucide-react-native";
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, Screen, SectionTitle, Skeleton, Stat } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, Screen, SectionTitle, Skeleton, Stat, WithInfo } from "@/components/ui";
 import { RADII } from "@/constants/theme";
 import { useTheme } from "@/lib/theme-context";
 import {
@@ -86,7 +86,9 @@ export function CombineBusesScreen() {
 
   return (
     <Screen onRefresh={() => Promise.all([merges.refetch(), points.refetch(), queue.refetch()])}>
-      <Body>When students are absent, merge half-empty buses at a merge stop or join two quiet routes to save diesel.</Body>
+      <WithInfo label="Combine buses" info={{ text: "Half-empty buses can meet at a merge stop, or two quiet routes can be joined into one run." }}>
+        <Body>Merge half-empty buses when students are absent, to save diesel.</Body>
+      </WithInfo>
       <Button label="Check attendance" icon={<GitMerge size={18} color={colors.primaryForeground} />} loading={busyKey === "reconcile"} onPress={reconcile} />
       {pending.length > 0 ? (
         <Button variant="success" label={`Merge all (${pending.length})`} icon={<Zap size={18} color="#ffffff" />} loading={busyKey === "all"} onPress={mergeAll} />

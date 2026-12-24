@@ -6,7 +6,7 @@
 import { useMemo, useState } from "react";
 import { Alert as RNAlert, Pressable, StyleSheet, Text, View } from "react-native";
 import { Banknote, CheckCircle2, CircleAlert, History, Users, Zap } from "lucide-react-native";
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, QueryState, Screen, Segmented, Skeleton, Stat, type Tone } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, QueryState, Screen, Segmented, Skeleton, Stat, type Tone, WithInfo } from "@/components/ui";
 import { RADII, SPACING, TYPE } from "@/constants/theme";
 import { useTheme } from "@/lib/theme-context";
 import {
@@ -51,7 +51,7 @@ function PayrollView({ data }: { data: Payroll }) {
     <>
       <View style={{ gap: SPACING.xs }}>
         <Text style={[TYPE.pageTitle, { color: colors.foreground }]}>Staff pay</Text>
-        <Muted>Salaries, bonuses and RazorpayX payouts for drivers, conductors, managers and admins.</Muted>
+        <Muted>Salaries, bonuses and RazorpayX payouts for staff.</Muted>
       </View>
       {notice.node}
       <StatGrid>
@@ -68,9 +68,11 @@ function PayrollView({ data }: { data: Payroll }) {
           <Stat label={`Paid this month (${data.recentPayouts.length})`} value={inr(stats.disbursedThisMonth ?? 0)} />
         </StatCell>
       </StatGrid>
-      <Muted>
-        {stats.driverCount ?? 0} drivers · {stats.conductorCount ?? 0} conductors · {stats.managerCount ?? 0} managers. Ready to pay means bank or UPI details are on file.
-      </Muted>
+      <WithInfo label="Ready to pay" info={{ text: "Ready to pay means the person's bank or UPI details are on file." }}>
+        <Muted>
+          {stats.driverCount ?? 0} drivers · {stats.conductorCount ?? 0} conductors · {stats.managerCount ?? 0} managers
+        </Muted>
+      </WithInfo>
       <Segmented
         value={section}
         onChange={setSection}

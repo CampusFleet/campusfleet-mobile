@@ -70,7 +70,7 @@ export function PlanScreen() {
 
   return (
     <Screen onRefresh={() => Promise.all([plan.refetch(), quote.refetch(), payments.check()])}>
-      <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Pick what suits you. You can see what each option costs before paying.</Text>
+      <Text style={[TYPE.body, { color: colors.mutedForeground }]}>See what each option costs before you pay.</Text>
       <InterCampusInvites />
       <Notices payments={payments} />
       {choosePerTrip.isError ? <Alert tone="danger">{choosePerTrip.error.message}</Alert> : null}
@@ -171,13 +171,13 @@ export function PlanScreen() {
               ) : null}
               {p.ready && trip === "ZONE_NO_FARE" ? (
                 <Card style={{ opacity: 0.85 }}>
-                  <CardHeader icon={<Bus size={20} color={colors.mutedForeground} />} title="Pay per trip" subtitle="Add money to a wallet and pay for each ride" action={<Badge>Not available</Badge>} />
+                  <CardHeader icon={<Bus size={20} color={colors.mutedForeground} />} title="Pay per trip" subtitle="Pay for each ride from a wallet" action={<Badge>Not available</Badge>} />
                   <Text style={[TYPE.body, { color: colors.mutedForeground }]}>{zoneNoFareText(p.zoneName)}</Text>
                 </Card>
               ) : null}
               {p.ready && trip === "CAMPUS_OFF" ? (
                 <Card style={{ opacity: 0.85 }}>
-                  <CardHeader icon={<Bus size={20} color={colors.mutedForeground} />} title="Pay per trip" subtitle="Add money to a wallet and pay for each ride" action={<Badge>Not offered yet</Badge>} />
+                  <CardHeader icon={<Bus size={20} color={colors.mutedForeground} />} title="Pay per trip" subtitle="Pay for each ride from a wallet" action={<Badge>Not offered yet</Badge>} />
                   <Text style={[TYPE.body, { color: colors.mutedForeground }]}>
                     Your campus's transport office has not switched on pay per trip. When they do, you can choose it here instead of the semester pass.
                   </Text>
@@ -188,7 +188,7 @@ export function PlanScreen() {
                   <CardHeader
                     icon={<Bus size={20} color={colors.primary} />}
                     title="Pay per trip"
-                    subtitle="Add money to your wallet; each ride is paid from it"
+                    subtitle="Pay for each ride from your wallet"
                     action={onPerTrip ? <Badge tone="green" dot>Your plan</Badge> : undefined}
                   />
                   <InfoRows
@@ -411,7 +411,11 @@ export function WalletScreen() {
                 />
               ) : null}
               <Card>
-                <CardHeader icon={<Wallet size={20} color={colors.primary} />} title="Wallet balance" subtitle="Money you can use for new rides" />
+                <CardHeader
+                  icon={<Wallet size={20} color={colors.primary} />}
+                  title="Wallet balance"
+                  info={{ text: "Money for your rides. Add money with Razorpay; each ride you take is paid from this balance." }}
+                />
                 <Text style={[styles.big, { color: colors.foreground }]}>{formatRupees(d.wallet.walletBalancePaise)}</Text>
                 {d.wallet.kept.map((k, i) => (
                   <View key={i} style={styles.tick}>
@@ -531,7 +535,12 @@ function RefundCard({ walletBalancePaise, refundablePaise, requests }: { walletB
   };
   return (
     <Card>
-      <CardHeader icon={<Undo2 size={20} color={colors.primary} />} title="Get money back" subtitle="Back to the account you paid from, after approval" />
+      <CardHeader
+        icon={<Undo2 size={20} color={colors.primary} />}
+        title="Get money back"
+        subtitle="Back to the account you paid from, after approval"
+        info={{ text: "The transport office checks each request. Approved money goes back to the account you paid from in 5–7 working days." }}
+      />
       {sent ? <Alert tone="success">Refund request sent.</Alert> : null}
       {waiting ? (
         <Text style={[TYPE.body, { color: colors.mutedForeground }]}>You have a request waiting. You can send another once it is decided.</Text>

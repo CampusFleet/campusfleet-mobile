@@ -460,9 +460,7 @@ function ReaderSheet({
         />
       ) : (
         <>
-          <Text style={[TYPE.body, { color: colors.mutedForeground }]}>
-            Pair ESP32 readers with buses without reflashing the firmware. Leave the device ID empty to remove the reader from the bus.
-          </Text>
+          <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Leave the device ID empty to remove the reader from the bus.</Text>
           <Field label="Bus">
             <Button variant="secondary" label={bus ? `Bus ${bus.busNumber}` : "Choose a bus"} onPress={() => setPick(true)} />
           </Field>

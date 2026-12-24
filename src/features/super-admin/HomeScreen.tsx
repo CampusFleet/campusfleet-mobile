@@ -5,7 +5,7 @@
 import { Text, View } from "react-native";
 import { router } from "expo-router";
 import { ArrowLeftRight, Building2, CircleHelp, FileText, History, Route, Users } from "lucide-react-native";
-import { Alert, Badge, ListRow, Screen, Stat } from "@/components/ui";
+import { Alert, Badge, ListRow, Screen, Stat, WithInfo } from "@/components/ui";
 import { SPACING, TYPE } from "@/constants/theme";
 import { useAuth } from "@/lib/auth-context";
 import { useTheme } from "@/lib/theme-context";
@@ -31,7 +31,9 @@ export function SuperAdminHomeScreen() {
       <View style={{ gap: SPACING.xs }}>
         <Badge tone="brand">Super Admin</Badge>
         <Text style={[TYPE.pageTitle, { color: colors.foreground }]}>{user?.fullName ? `Hello, ${user.fullName.split(" ")[0]}` : "Super Admin"}</Text>
-        <Muted>Campuses, inter-campus trips, and administrators. Everything else is run by each campus's administrators.</Muted>
+        <WithInfo label="Super Admin" info={{ text: "Everything else is run by each campus's administrators." }}>
+          <Muted>Campuses, inter-campus trips and administrators.</Muted>
+        </WithInfo>
       </View>
       {noAdmin.length > 0 ? (
         <Alert tone="warning" title="Campuses without an administrator">

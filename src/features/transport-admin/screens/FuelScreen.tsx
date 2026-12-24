@@ -385,7 +385,7 @@ function PricesTab({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
           <>
             {d.canEdit ? (
               <Card>
-                <SectionHead title="Set a price" subtitle="Applies from the date you choose. A refuel with a bill amount uses the bill instead." />
+                <SectionHead title="Set a price" subtitle="Applies from the date you choose." info={{ text: "A refuel with a bill amount uses the bill instead of this price." }} />
                 {error ? <Alert tone="danger">{error}</Alert> : null}
                 {campuses.length > 1 ? <OptionPicker label="Campus" value={campus} onChange={setCampusId} options={campuses.map((c) => ({ value: c.id, label: c.name }))} /> : null}
                 <OptionPicker label="Fuel type" value={fuelType} onChange={setFuelType} options={FUEL_TYPES.map((f) => ({ value: f, label: FUEL_TYPE_LABELS[f] }))} />
