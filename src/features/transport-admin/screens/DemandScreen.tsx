@@ -4,7 +4,7 @@ import { Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, BusFront } from "lucide-react-native";
 import { api } from "@/api/client";
-import { Badge, Button, Card, EmptyState, QueryState, Screen, Stat } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, QueryState, Screen, Stat, WithInfo } from "@/components/ui";
 import { TYPE } from "@/constants/theme";
 import { usePortalHref } from "@/navigation/hrefs";
 import { useTheme } from "@/lib/theme-context";
@@ -37,7 +37,9 @@ export function DemandScreen() {
   const q = useQuery({ queryKey: taKeys.demand, queryFn: async () => (await api.get<{ analytics: RouteDemand[] }>("/api/staff/route-analytics")).analytics || [] });
   return (
     <Screen onRefresh={() => q.refetch()}>
-      <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Buses needed per route, from registered riders, stops and a 10% peak buffer.</Text>
+      <WithInfo label="Passenger demand" info={{ text: "Worked out from registered riders and stops, plus a 10% buffer for busy days." }}>
+        <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Buses needed per route.</Text>
+      </WithInfo>
       <Button variant="secondary" label="Assign buses" icon={<BusFront size={16} color={colors.foreground} />} onPress={() => router.push(to("bus-routes"))} />
       <QueryState query={q}>
         {(rows) => {

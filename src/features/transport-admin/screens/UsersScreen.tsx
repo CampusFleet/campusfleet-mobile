@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus, Users } from "lucide-react-native";
 import { api } from "@/api/client";
 import { canChangeRole, grantableRoles, roleChoices, ROLE_LABELS, type AppRole } from "@/core/roles";
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, ListRow, QueryState, Screen, Stat } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, ListRow, QueryState, Screen, Stat, WithInfo } from "@/components/ui";
 import { TYPE } from "@/constants/theme";
 import { useAuth } from "@/lib/auth-context";
 import { useTheme } from "@/lib/theme-context";
@@ -55,9 +55,11 @@ export function UsersScreen() {
       <QueryState query={q}>
         {() => (
           <>
-            <Text style={[TYPE.body, { color: colors.mutedForeground }]}>
-              {campus ? `People on ${campus.name} (and new accounts without a campus). Adding or changing a role sets them to ${campus.name}.` : "Everyone who can sign in, and what they can access."}
-            </Text>
+            <WithInfo label="User accounts" info={campus ? { text: `Adding or changing a role sets the person to ${campus.name}.` } : null}>
+              <Text style={[TYPE.body, { color: colors.mutedForeground }]}>
+                {campus ? `People on ${campus.name} and new accounts without a campus.` : "Everyone who can sign in, and what they can access."}
+              </Text>
+            </WithInfo>
             {!campus ? <Alert tone="warning" title="No campus assigned yet">Ask your administrator to assign your campus before adding users or changing roles.</Alert> : null}
             <Button label="Add user" icon={<Plus size={18} color={colors.primaryForeground} />} disabled={!campus} onPress={() => (setError(null), setInvite({ fullName: "", email: "", phone: "", role: "student" }))} />
             <View style={{ flexDirection: "row", gap: 8 }}>

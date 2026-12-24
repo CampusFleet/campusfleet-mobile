@@ -4,21 +4,14 @@
  * `InfoTip`). Scans string-literal `subtitle="…"` / `description="…"` (and `{"…"}` forms) in src/**\/*.tsx.
  * `EmptyState` descriptions are exempt: empty-state text is never hidden. Scanner: scripts/short-descriptions.mjs.
  *
- * ALLOW_LIST = offenders when the guard was added (file → number of long props). Shorten them and lower or
- * remove the entry; the test also fails when an entry is larger than needed. Regenerate the list with
- * `node scripts/short-descriptions.mjs`.
+ * ALLOW_LIST (file → number of long props) is empty since the all-portals text pass; keep it empty and move
+ * the explanation into `info` instead. The test also fails when an entry is larger than needed. List current
+ * offenders with `node scripts/short-descriptions.mjs`.
  */
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
-const ALLOW_LIST: Record<string, number> = {
-  "src/features/engineer/TransitSettingsScreen.tsx": 1,
-  "src/features/shared/AccountScreen.tsx": 1,
-  "src/features/student/SettingsSections.tsx": 1,
-  "src/features/transport-admin/components/BusCamerasSheet.tsx": 1,
-  "src/features/transport-admin/screens/BillingScreen.tsx": 1,
-  "src/features/transport-admin/screens/LocationsScreen.tsx": 1,
-};
+const ALLOW_LIST: Record<string, number> = {};
 
 interface Hit {
   file: string;

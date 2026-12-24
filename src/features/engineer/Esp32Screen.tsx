@@ -50,7 +50,7 @@ export function Esp32Screen() {
       <View style={kitStyles.row}>
         <Button variant="secondary" label="RFID cards" icon={<Radio size={16} color={colors.foreground} />} onPress={() => router.push(to("rfid"))} />
       </View>
-      <Lead>New readers appear at the top. Assign each reader to a bus. Door cameras and readers get a device key below.</Lead>
+      <Lead>New readers appear at the top. Assign each reader to a bus.</Lead>
       <QueryState query={tap} skeleton={<Skeleton lines={3} height={88} />}>
         {(d) => <Readers data={d} />}
       </QueryState>

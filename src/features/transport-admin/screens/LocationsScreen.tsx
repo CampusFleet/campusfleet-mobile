@@ -9,7 +9,7 @@ import { Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { Building2, MapPin, ParkingSquare, Plus, RefreshCw, Warehouse } from "lucide-react-native";
 import { api } from "@/api/client";
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, QueryState, Screen, Skeleton } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, QueryState, Screen, Skeleton, WithInfo } from "@/components/ui";
 import { TYPE } from "@/constants/theme";
 import { useTheme } from "@/lib/theme-context";
 import { taKeys, useAction, useClientState, useRestZones } from "../api";
@@ -109,7 +109,9 @@ export function LocationsScreen() {
   return (
     <Screen onRefresh={() => Promise.all([cs.refetch(), areas.refetch(), restZones.refetch()])}>
       {flash}
-      <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Your campuses and bus areas. A super admin adds campuses; administrators edit their details.</Text>
+      <WithInfo label="Campus locations" info={{ text: "A super admin adds campuses. Administrators edit their details." }}>
+        <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Your campuses and bus areas.</Text>
+      </WithInfo>
       <QueryState query={cs} skeleton={<Skeleton lines={1} height={140} />}>
         {() =>
           campuses.length === 0 ? (
@@ -142,7 +144,7 @@ export function LocationsScreen() {
         }
       </QueryState>
 
-      <SectionHead title="Bus areas" subtitle="A bus counts as at a place anywhere inside its area, so GPS error does not hide a parked bus." />
+      <SectionHead title="Bus areas" info={{ text: "A bus counts as at a place anywhere inside its area, so GPS error does not hide a parked bus." }} />
       <QueryState query={areas} skeleton={<Skeleton lines={2} height={120} />}>
         {(places) =>
           places.map((p) => {

@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { router } from "expo-router";
 import { Text, View } from "react-native";
 import { BusFront, Camera } from "lucide-react-native";
-import { Badge, Card, EmptyState, Input, ListRow, QueryState, Screen, Skeleton } from "@/components/ui";
+import { Badge, Card, EmptyState, Input, ListRow, QueryState, Screen, Skeleton, WithInfo } from "@/components/ui";
 import { SPACING, TYPE } from "@/constants/theme";
 import { useTheme } from "@/lib/theme-context";
 import { usePortalHref } from "@/navigation/hrefs";
@@ -25,7 +25,12 @@ export function CamerasScreen() {
 
   return (
     <Screen onRefresh={() => query.refetch()}>
-      <Lead>What each recorder camera does: face attendance, head count, seat check. Mark seats on an empty-bus picture.</Lead>
+      <WithInfo
+        label="Bus cameras"
+        info={{ text: "Each recorder camera can do face attendance, head count or seat check. Seat check needs the seats marked on an empty-bus picture." }}
+      >
+        <Lead>What each recorder camera does.</Lead>
+      </WithInfo>
       <Input value={q} onChangeText={setQ} placeholder="Find a bus" accessibilityLabel="Find a bus" autoCorrect={false} />
       <QueryState
         query={query}

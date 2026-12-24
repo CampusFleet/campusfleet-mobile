@@ -85,7 +85,7 @@ export function Esp32Screen() {
   return (
     <Screen onRefresh={() => Promise.all([tap.refetch(), cs.refetch()])}>
       {flash}
-      <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Pair each bus's ESP32 RFID reader. New readers show up here a few seconds after they first send.</Text>
+      <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Pair each bus's RFID reader. New readers show up here within seconds.</Text>
       <HardwareStatus s={tap.data?.hardwareStatus} />
       <Button variant="secondary" label="Pair by device ID" icon={<Cpu size={16} color={colors.foreground} />} onPress={() => (setManualId(""), setManual(true))} />
       <Chips

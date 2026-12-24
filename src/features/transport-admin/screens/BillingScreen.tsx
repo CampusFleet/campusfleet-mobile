@@ -449,12 +449,18 @@ function Fares({ show }: { show: Show }) {
             <Card>
               <SectionHead title="How students pay" subtitle={d.settings[campusId]?.saved ? undefined : "Not saved yet: this campus uses the semester pass only."} />
               <ToggleRow label="Semester pass" description="One fee per semester from the zone of the student's stop (Zones and fees)." value={f.sub} onChange={(sub) => setF({ ...f, sub })} />
-              <ToggleRow label="Pay per trip" description="Students pay each ride from their wallet. One ride costs the per-trip fare of the zone of their stop." value={f.trip} onChange={(trip) => setF({ ...f, trip })} />
+              <ToggleRow
+                label="Pay per trip"
+                description="Students pay each ride from their wallet."
+                info={{ text: "One ride costs the per-trip fare of the zone of the student's stop." }}
+                value={f.trip}
+                onChange={(trip) => setF({ ...f, trip })}
+              />
               {formError ? <Alert tone="warning">{formError}</Alert> : null}
               <Button label="Save fares" loading={save.isPending} disabled={Boolean(formError)} onPress={doSave} />
             </Card>
             <Card>
-              <SectionHead title="Per-trip fare by zone" subtitle="One ride, one direction. Every stop in a zone costs the same, whichever bus." />
+              <SectionHead title="Per-trip fare by zone" subtitle="One ride, one direction." info={{ text: "Every stop in a zone costs the same, whichever bus the student rides." }} />
               {missing > 0 ? <Alert tone="warning">{`${missing} active ${missing === 1 ? "zone has" : "zones have"} no per-trip fare. Students in ${missing === 1 ? "that zone" : "those zones"} cannot pay per trip.`}</Alert> : null}
               {zones.length === 0 ? <Text style={[TYPE.body, { color: colors.mutedForeground }]}>No zones on this campus. Add zones in the Zones and fees tab first.</Text> : null}
               {zones.map((z) => (
