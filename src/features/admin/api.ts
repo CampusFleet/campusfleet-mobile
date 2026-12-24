@@ -4,6 +4,7 @@
  */
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
+import { perTripFareRupeesSchema } from "@/lib/zone-fare";
 import {
   AuditPageSchema,
   CampusesSchema,
@@ -87,6 +88,8 @@ export interface ZoneInput {
   code: string;
   name: string;
   semesterFee: number;
+  /** Rupees; null = not set (clears the fare). Checked with the server's rule before sending. */
+  perTripFareRupees: number | null;
   installmentsAllowed: number;
   corridorDescription: string;
   isActive: boolean;
@@ -97,8 +100,10 @@ export interface ZoneInput {
 export function useSaveZone() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...body }: ZoneInput & { id?: string }) =>
-      id ? api.patch(`/api/zones/${encodeURIComponent(id)}`, body) : api.post("/api/zones", body),
+    mutationFn: ({ id, ...body }: ZoneInput & { id?: string }) => {
+      const checked = { ...body, perTripFareRupees: perTripFareRupeesSchema.parse(body.perTripFareRupees) };
+      return id ? api.patch(`/api/zones/${encodeURIComponent(id)}`, checked) : api.post("/api/zones", checked);
+    },
     onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: adminKeys.zones }), qc.invalidateQueries({ queryKey: adminKeys.stops })]),
   });
 }

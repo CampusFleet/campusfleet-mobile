@@ -12,7 +12,10 @@ export const PlanSchema = z.object({
   profileDone: z.boolean().default(false),
   passActive: z.boolean().default(false),
   passEnabled: z.boolean().default(true),
+  /** Pay per trip open to this student: campus allows it AND their zone has a per-trip fare. */
   perTripEnabled: z.boolean().default(false),
+  /** The campus allows pay per trip, whatever the zone (false on servers before Jan 2027). */
+  campusPerTripEnabled: z.boolean().default(false),
   billingMode: z.enum(["SUBSCRIPTION", "PER_TRIP"]).nullish().transform((v) => v ?? null),
   fee: nnum,
   farePaise: nnum,

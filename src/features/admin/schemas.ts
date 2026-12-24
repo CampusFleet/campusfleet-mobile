@@ -61,6 +61,8 @@ export const ZoneSchema = z.object({
   corridorDescription: z.string().nullish(),
   semesterFee: num,
   installmentsAllowed: num.nullish(),
+  /** Per-trip fare (one ride) in paise; null = not set (pay per trip not offered in this zone). */
+  perTripFarePaise: z.number().nullish().transform((v) => (v != null && v > 0 ? v : null)),
   isActive: z.boolean().nullish(),
   updatedAt: optStr,
 });

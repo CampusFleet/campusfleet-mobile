@@ -1,10 +1,10 @@
 /**
  * Fees and payments (web /transport-admin/billing, StaffBillingView): Razorpay ledger and payments that need a
- * check ("Check with Razorpay"), zone fees per campus (create, edit with stops, delete), fares and plans per
- * campus (semester pass / per trip, fare rates, distances), wallet refunds (approve / reject) and the wallet
- * report with CSV.
+ * check ("Check with Razorpay"), zone fees per campus (create, edit with stops, delete; semester fee and per-trip
+ * fare), fares and plans per campus (semester pass / pay per trip switches, per-trip fare of each zone), wallet
+ * refunds (approve / reject) and the wallet report with CSV.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert as RNAlert, Share, Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Check, FileText, Pencil, Plus, RefreshCw, Trash2, Wallet } from "lucide-react-native";
@@ -18,6 +18,7 @@ import { Chips, errorText, KeyValue, SearchField, SectionHead, ToggleRow, useFla
 import { FormSheet } from "../components/FormSheet";
 import { formatDate, inr, isDate, istDay, rupeesFromPaise } from "../lib/format";
 import type { Campus, Stop, TransitZone } from "../types";
+import { faresFormError, parseTripFareField, tripFareFieldFromPaise, zoneFareText } from "@/lib/zone-fare";
 
 type Tab = "LEDGER" | "ZONES" | "FARES" | "WALLET";
 
@@ -174,6 +175,8 @@ interface ZoneForm {
   code: string;
   name: string;
   fee: string;
+  /** Per-trip fare in rupees as typed; "" = not set. */
+  tripFare: string;
   installments: number;
   description: string;
   isActive: boolean;
@@ -201,11 +204,12 @@ function Zones({ show }: { show: Show }) {
   const stops: Stop[] = (cs.data?.stops || []).filter((s) => s.campusId === campusId);
   const campus = campuses.find((c) => c.id === campusId);
   const save = useAction(
-    (f: ZoneForm) => {
+    (f: ZoneForm & { tripFareRupees: number | null }) => {
       const body = {
         code: f.code.trim().toUpperCase(),
         name: f.name.trim(),
         semesterFee: Number(f.fee) || 0,
+        perTripFareRupees: f.tripFareRupees,
         installmentsAllowed: f.installments,
         corridorDescription: f.description.trim(),
         isActive: f.isActive,
@@ -229,8 +233,10 @@ function Zones({ show }: { show: Show }) {
     if (!campusId) return setError("Choose a campus first.");
     if (!form.code.trim() || !form.name.trim()) return setError("Zone code and zone name are required.");
     if (!(Number(form.fee) > 0)) return setError("Enter the semester fee for this zone.");
+    const tripFare = parseTripFareField(form.tripFare);
+    if (!tripFare.ok) return setError(tripFare.error);
     setError(null);
-    save.mutate(form, {
+    save.mutate({ ...form, tripFareRupees: tripFare.rupees }, {
       onSuccess: () => {
         show(form.id ? `Zone ${form.code.toUpperCase()} saved with ${form.stopIds.length} stops.` : `Zone ${form.code.toUpperCase()} created${campus ? ` for ${campus.name}` : ""} with a fee of ${inr(form.fee)}.`);
         setForm(null);
@@ -251,7 +257,7 @@ function Zones({ show }: { show: Show }) {
             onPress={() => {
               setError(null);
               setStopQ("");
-              setForm({ code: `ZONE_${String.fromCharCode(65 + (zones.length % 26))}`, name: "", fee: "", installments: 1, description: "", isActive: true, stopIds: [] });
+              setForm({ code: `ZONE_${String.fromCharCode(65 + (zones.length % 26))}`, name: "", fee: "", tripFare: "", installments: 1, description: "", isActive: true, stopIds: [] });
             }}
           />
           {zones.length === 0 ? (
@@ -273,6 +279,7 @@ function Zones({ show }: { show: Show }) {
                   <KeyValue
                     rows={[
                       ["Semester fee", inr(z.semesterFee)],
+                      ["Per-trip fare", zoneFareText(z.perTripFarePaise)],
                       ["Instalments", String(z.installmentsAllowed || 1)],
                       ["Stops", zs.length ? zs.map((s) => s.name).join(", ") : "None"],
                     ]}
@@ -291,6 +298,7 @@ function Zones({ show }: { show: Show }) {
                           code: z.code,
                           name: z.name,
                           fee: String(z.semesterFee || ""),
+                          tripFare: tripFareFieldFromPaise(z.perTripFarePaise),
                           installments: z.installmentsAllowed || 1,
                           description: z.corridorDescription || "",
                           isActive: z.isActive !== false,
@@ -326,6 +334,9 @@ function Zones({ show }: { show: Show }) {
                 </Field>
                 <Field label="Semester fee (₹)" hint="What each student in this zone pays.">
                   <Input value={form.fee} onChangeText={(fee) => setForm({ ...form, fee: fee.replace(/[^0-9.]/g, "") })} keyboardType="decimal-pad" />
+                </Field>
+                <Field label="Per-trip fare (₹)" hint="One ride, one direction, from any stop in this zone. Leave empty: pay per trip is not offered in this zone.">
+                  <Input value={form.tripFare} onChangeText={(tripFare) => setForm({ ...form, tripFare: tripFare.replace(/[^0-9.]/g, "") })} keyboardType="decimal-pad" placeholder="Not set" />
                 </Field>
                 <Field label="Zone name">
                   <Input value={form.name} onChangeText={(name) => setForm({ ...form, name })} placeholder="Near zone" />
@@ -372,39 +383,36 @@ function Zones({ show }: { show: Show }) {
 }
 
 // ── Fares and plans ────────────────────────────────────────────────────────
-
+// Web: components/transport-admin/billing/BillingFares.tsx. Two switches per campus (PUT /api/transport-admin/fares)
+// and the per-trip fare of each zone (PATCH /api/zones/[id]). One ride costs the fare of the student's zone.
 interface FareRow {
   campusId: string;
   subscriptionEnabled: boolean;
   perTripEnabled: boolean;
-  basePaise: number;
-  perKmPaise: number;
-  minPaise: number;
-  roundToPaise: number;
   saved: boolean;
+}
+interface FareZone {
+  id: string;
+  code: string | null;
+  name: string | null;
+  isActive: boolean;
+  perTripFarePaise: number | null;
 }
 interface FaresData {
   ready: boolean;
   campuses: { id: string; name: string }[];
   settings: Record<string, FareRow>;
-  routes: Record<string, { id: string; name: string; stops: { stopId: string; name: string; meters: number | null }[] }[]>;
+  /** Missing on servers before Jan 2027. */
+  zones?: Record<string, FareZone[]>;
 }
-
-export function computeFare(meters: number | null | undefined, r: { basePaise: number; perKmPaise: number; minPaise: number; roundToPaise: number }): number | null {
-  if (meters === null || meters === undefined || !Number.isFinite(meters) || meters < 0) return null;
-  const round = Math.max(1, Math.round(r.roundToPaise));
-  const raw = r.basePaise + (meters / 1000) * r.perKmPaise;
-  return Math.max(Math.round(r.minPaise), Math.ceil(raw / round - 1e-9) * round);
-}
-
 function Fares({ show }: { show: Show }) {
   const { colors } = useTheme();
   const q = useQuery({ queryKey: taKeys.fares, queryFn: () => api.get<FaresData>("/api/transport-admin/fares") });
   const [campusId, setCampusId] = useState("");
-  const [f, setF] = useState<{ sub: boolean; trip: boolean; base: string; perKm: string; min: string; round: string } | null>(null);
+  const [f, setF] = useState<{ sub: boolean; trip: boolean } | null>(null);
   const load = (d: FaresData, id: string) => {
     const r = d.settings[id];
-    if (r) setF({ sub: r.subscriptionEnabled, trip: r.perTripEnabled, base: String(r.basePaise / 100), perKm: String(r.perKmPaise / 100), min: String(r.minPaise / 100), round: String(r.roundToPaise / 100) });
+    if (r) setF({ sub: r.subscriptionEnabled, trip: r.perTripEnabled });
   };
   // Fill the form when the fares load or are saved (the save returns fresh data), not on every focus refetch.
   const stamp = q.data ? JSON.stringify(q.data.settings) : "";
@@ -415,36 +423,9 @@ function Fares({ show }: { show: Show }) {
     if (id) load(q.data, id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stamp]);
-  const num = (v: string) => (v.trim() === "" ? NaN : Number(v));
-  const rates = useMemo(() => {
-    if (!f) return null;
-    const [b, k, m, r] = [num(f.base), num(f.perKm), num(f.min), num(f.round)];
-    if ([b, k, m, r].some((x) => Number.isNaN(x) || x < 0) || r < 1) return null;
-    return { basePaise: Math.round(b * 100), perKmPaise: Math.round(k * 100), minPaise: Math.round(m * 100), roundToPaise: Math.round(r * 100) };
-  }, [f]);
-  const formError = !f
-    ? null
-    : !f.sub && !f.trip
-      ? "Keep at least one way to pay on."
-      : !rates
-        ? "Enter amounts of ₹0 or more; round to at least ₹1."
-        : f.trip && rates.basePaise + rates.perKmPaise + rates.minPaise === 0
-          ? "Set a fare before turning per trip on."
-          : null;
-  const save = useAction(
-    () =>
-      api.put<FaresData>("/api/transport-admin/fares", {
-        campusId,
-        subscriptionEnabled: f!.sub,
-        perTripEnabled: f!.trip,
-        baseRupees: rates!.basePaise / 100,
-        perKmRupees: rates!.perKmPaise / 100,
-        minRupees: rates!.minPaise / 100,
-        roundToRupees: rates!.roundToPaise / 100,
-      }),
-    { invalidate: [taKeys.fares] }
-  );
-  const recalc = useAction(() => api.post<{ done: number; failed?: unknown[] }>("/api/transport-admin/fares", { action: "RECALC", campusId }), { invalidate: [taKeys.fares] });
+  const zones = q.data?.zones?.[campusId] ?? [];
+  const formError = f ? faresFormError(f, zones) : null;
+  const save = useAction(() => api.put<FaresData>("/api/transport-admin/fares", { campusId, subscriptionEnabled: f!.sub, perTripEnabled: f!.trip }), { invalidate: [taKeys.fares] });
   const doSave = () => {
     const before = q.data?.settings[campusId];
     const go = () => save.mutate(undefined, { onSuccess: () => show("Fares saved."), onError: (e) => show(errorText(e, "Could not save the fares."), "danger") });
@@ -461,71 +442,23 @@ function Fares({ show }: { show: Show }) {
         if (d.campuses.length === 0) return <Card><EmptyState icon={<Wallet size={22} color={colors.mutedForeground} />} title="You have no campus yet" description="Ask your administrator to assign your campus on Accounts and roles." /></Card>;
         if (!d.ready) return <Alert tone="warning" title="Database update needed">Fares need the fares and wallet database update. Ask a super admin to run it.</Alert>;
         if (!f) return <Skeleton />;
-        const routes = d.routes[campusId] || [];
-        const missing = routes.reduce((n, r) => n + r.stops.filter((s) => s.meters == null).length, 0);
-        const example = rates ? computeFare(10_000, rates) : null;
+        const missing = zones.filter((z) => z.isActive && z.perTripFarePaise == null).length;
         return (
           <>
             {d.campuses.length > 1 ? <Chips label="Campus" value={campusId} onChange={(id) => (setCampusId(id), load(d, id))} options={d.campuses.map((c) => ({ value: c.id, label: c.name }))} /> : null}
             <Card>
               <SectionHead title="How students pay" subtitle={d.settings[campusId]?.saved ? undefined : "Not saved yet: this campus uses the semester pass only."} />
               <ToggleRow label="Semester pass" description="One fee per semester from the zone of the student's stop (Zones and fees)." value={f.sub} onChange={(sub) => setF({ ...f, sub })} />
-              <ToggleRow label="Pay per trip" description="Students pay each ride from their wallet. The fare depends on the road distance from their stop to campus." value={f.trip} onChange={(trip) => setF({ ...f, trip })} />
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                <View style={{ flex: 1 }}>
-                  <Field label="Base fare (₹)" hint="Added to every ride.">
-                    <Input value={f.base} onChangeText={(base) => setF({ ...f, base })} keyboardType="decimal-pad" />
-                  </Field>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Field label="Per km (₹)" hint="Times the road distance.">
-                    <Input value={f.perKm} onChangeText={(perKm) => setF({ ...f, perKm })} keyboardType="decimal-pad" />
-                  </Field>
-                </View>
-              </View>
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                <View style={{ flex: 1 }}>
-                  <Field label="Minimum fare (₹)" hint="No ride costs less.">
-                    <Input value={f.min} onChangeText={(min) => setF({ ...f, min })} keyboardType="decimal-pad" />
-                  </Field>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Field label="Round up to (₹)" hint="5: ₹43 becomes ₹45.">
-                    <Input value={f.round} onChangeText={(round) => setF({ ...f, round })} keyboardType="decimal-pad" />
-                  </Field>
-                </View>
-              </View>
-              {example != null ? <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Example: a 10 km ride costs {rupeesFromPaise(example)}.</Text> : null}
+              <ToggleRow label="Pay per trip" description="Students pay each ride from their wallet. One ride costs the per-trip fare of the zone of their stop." value={f.trip} onChange={(trip) => setF({ ...f, trip })} />
               {formError ? <Alert tone="warning">{formError}</Alert> : null}
               <Button label="Save fares" loading={save.isPending} disabled={Boolean(formError)} onPress={doSave} />
             </Card>
             <Card>
-              <SectionHead title="Fare from each stop" subtitle="Road distance along the route to campus." />
-              <Button
-                variant="secondary"
-                label="Work out distances"
-                icon={<RefreshCw size={16} color={colors.foreground} />}
-                loading={recalc.isPending}
-                disabled={!routes.length}
-                onPress={() =>
-                  recalc.mutate(undefined, {
-                    onSuccess: (r) => show(r?.failed?.length ? `${r.done} routes done. ${r.failed.length} could not be worked out.` : `Distances worked out for ${r?.done ?? 0} routes.`, r?.failed?.length ? "warning" : "success"),
-                    onError: (e) => show(errorText(e, "Could not work out the distances."), "danger"),
-                  })
-                }
-              />
-              {missing > 0 ? <Alert tone="warning">{`${missing} ${missing === 1 ? "stop has" : "stops have"} no distance yet. Students at those stops cannot book per-trip rides.`}</Alert> : null}
-              {routes.length === 0 ? <Text style={[TYPE.body, { color: colors.mutedForeground }]}>No routes on this campus. Add routes in Setup → Routes and stops.</Text> : null}
-              {routes.map((r) => (
-                <View key={r.id} style={{ gap: 4 }}>
-                  <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{r.name}</Text>
-                  <KeyValue
-                    rows={r.stops.map((s) => [
-                      s.name,
-                      s.meters == null ? "Distance not set" : `${(s.meters / 1000).toFixed(1)} km · ${rates ? rupeesFromPaise(computeFare(s.meters, rates) || 0) : "—"}`,
-                    ])}
-                  />
-                </View>
+              <SectionHead title="Per-trip fare by zone" subtitle="One ride, one direction. Every stop in a zone costs the same, whichever bus." />
+              {missing > 0 ? <Alert tone="warning">{`${missing} active ${missing === 1 ? "zone has" : "zones have"} no per-trip fare. Students in ${missing === 1 ? "that zone" : "those zones"} cannot pay per trip.`}</Alert> : null}
+              {zones.length === 0 ? <Text style={[TYPE.body, { color: colors.mutedForeground }]}>No zones on this campus. Add zones in the Zones and fees tab first.</Text> : null}
+              {zones.map((z) => (
+                <ZoneFareRow key={z.id} zone={z} show={show} />
               ))}
             </Card>
           </>
@@ -534,7 +467,59 @@ function Fares({ show }: { show: Show }) {
     </QueryState>
   );
 }
-
+function ZoneFareRow({ zone, show }: { zone: FareZone; show: Show }) {
+  const { colors } = useTheme();
+  const [value, setValue] = useState<string | null>(null); // null = not editing
+  const [error, setError] = useState<string | null>(null);
+  const label = zone.name || zone.code || "Zone";
+  const save = useAction((rupees: number | null) => api.patch(`/api/zones/${encodeURIComponent(zone.id)}`, { perTripFareRupees: rupees }), {
+    clientState: true,
+    invalidate: [taKeys.fares],
+  });
+  const submit = () => {
+    const parsed = parseTripFareField(value ?? "");
+    if (!parsed.ok) return setError(parsed.error);
+    setError(null);
+    save.mutate(parsed.rupees, {
+      onSuccess: () => {
+        setValue(null);
+        show(parsed.rupees == null ? `Per-trip fare for ${label} cleared.` : `Per-trip fare for ${label} saved.`);
+      },
+      onError: (e) => setError(errorText(e, "Could not save the fare.")),
+    });
+  };
+  return (
+    <View style={{ gap: 6, paddingVertical: 6 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{label}</Text>
+          <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+            {zone.code ? <Badge tone="blue">{zone.code}</Badge> : null}
+            {!zone.isActive ? <Badge>Inactive</Badge> : null}
+          </View>
+        </View>
+        {value == null ? (
+          <>
+            {zone.perTripFarePaise != null ? <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{zoneFareText(zone.perTripFarePaise)}</Text> : <Badge tone="amber">Not set</Badge>}
+            <IconButton label={`Edit the per-trip fare for ${label}`} icon={<Pencil size={16} color={colors.foreground} />} onPress={() => (setError(null), setValue(tripFareFieldFromPaise(zone.perTripFarePaise)))} />
+          </>
+        ) : null}
+      </View>
+      {value != null ? (
+        <>
+          <Field label={`Per-trip fare for ${label} (₹)`} hint="Leave empty to clear: students in this zone then cannot pay per trip.">
+            <Input value={value} onChangeText={(v) => setValue(v.replace(/[^0-9.]/g, ""))} keyboardType="decimal-pad" placeholder="Not set" autoFocus />
+          </Field>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <Button style={{ flex: 1 }} label="Save" loading={save.isPending} onPress={submit} />
+            <Button style={{ flex: 1 }} variant="secondary" label="Cancel" disabled={save.isPending} onPress={() => setValue(null)} />
+          </View>
+        </>
+      ) : null}
+      {error ? <Alert tone="danger">{error}</Alert> : null}
+    </View>
+  );
+}
 // ── Wallet and refunds ─────────────────────────────────────────────────────
 
 interface RefundRow {

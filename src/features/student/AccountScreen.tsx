@@ -33,7 +33,7 @@ export function StudentAccountScreen() {
         ) : null}
         <ListRow label="Plan" hint="Semester pass or pay per trip" icon={<ListChecks size={18} color={colors.primary} />} onPress={() => router.push(to("plan"))} />
         {canRide ? <ListRow label="Pass & fees" hint="Semester pass, fees and receipts" icon={<CreditCard size={18} color={colors.primary} />} onPress={() => router.push(to("payments"))} /> : null}
-        {plan.data?.perTripEnabled ? <ListRow label="Wallet" hint="Money for pay-per-trip rides" icon={<Wallet size={18} color={colors.primary} />} onPress={() => router.push(to("wallet"))} /> : null}
+        {plan.data?.perTripEnabled || plan.data?.campusPerTripEnabled ? <ListRow label="Wallet" hint="Money for pay-per-trip rides" icon={<Wallet size={18} color={colors.primary} />} onPress={() => router.push(to("wallet"))} /> : null}
       </View>
       <StudentProfileCard />
       {me.data ? <HomeStopCard /> : null}
