@@ -49,10 +49,9 @@ jobs:
         run: |
           npx expo config --type public > /dev/null
           APP_VARIANT=staff npx expo config --type public > /dev/null
-      - name: Bundle the app for Android & iOS
-        run: |
-          npx expo export --platform android --output-dir /tmp/export-android
-          npx expo export --platform ios --output-dir /tmp/export-ios
+      # Android is already bundled above (export:embed, both apps); only iOS is left.
+      - name: Bundle the app for iOS
+        run: npx expo export --platform ios --output-dir /tmp/export-ios
       # Same rule as the main build: compile Android only when the change would need a new APK. A JavaScript-only
       # change ships over the air after merge, so the 20-minute compile would test nothing new.
       - name: Did native code change? (fingerprint vs latest APK)
