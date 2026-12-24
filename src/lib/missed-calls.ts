@@ -3,8 +3,9 @@
  * Server: rings sent to me that I never answered (GET /api/push/missed-rings). Phone: rings it actually received
  * (native, modules/cf-call). Sent ≥ 2 min ago, after tracking started on this install, and never received → the
  * phone blocked it. Only then the app asks for the one fix this phone needs (pure rule: `missedRings`).
- * A ring received after the missed one proves this phone gets calls now (the miss was no signal, phone off, a
- * stale login…), so it does not count: no setup card for a phone that already rings.
+ * A ring received later while the app was closed or the phone locked proves this phone gets calls while asleep
+ * (the miss was no signal, phone off, a stale login…), so it does not count: no setup card for a phone that
+ * already rings. A ring received with the app open proves nothing about sleep, so it does not cancel a miss.
  */
 import * as SecureStore from "expo-secure-store";
 import { api } from "@/api/client";
@@ -22,13 +23,13 @@ export interface SentRing {
 
 export function missedRings(
   sent: SentRing[],
-  received: { tag: string; at: number }[],
+  received: { tag: string; at: number; background: boolean }[],
   sinceMs: number,
   dismissedMs: number,
   now = Date.now()
 ): SentRing[] {
   const tags = new Set(received.map((r) => r.tag));
-  const lastReceivedAt = Math.max(0, ...received.map((r) => r.at));
+  const lastReceivedAt = Math.max(0, ...received.filter((r) => r.background).map((r) => r.at));
   return sent.filter((r) => {
     const at = Date.parse(r.at);
     return (
