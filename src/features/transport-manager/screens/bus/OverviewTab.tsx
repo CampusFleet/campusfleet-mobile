@@ -7,6 +7,7 @@ import { Alert, Badge, Button, Card, EmptyState, Field, Input, SectionTitle } fr
 import { RADII } from "@/constants/theme";
 import { usePortalHref } from "@/navigation/hrefs";
 import { useTheme } from "@/lib/theme-context";
+import { fuelLine } from "@/features/shared/fuel-words";
 import { useCheckRecorder, useSaveRecorder } from "../../api";
 import { CHANNEL_LABEL, CHANNEL_TONE, healthAgeText } from "../../components/channel";
 import { FleetMap } from "../../components/FleetMap";
@@ -66,6 +67,7 @@ export function OverviewTab({ detail }: { detail: BusMonitorDetail }) {
             label="SD storage"
             value={mdvr?.sdUsedGb != null && mdvr?.sdTotalGb != null ? `${mdvr.sdUsedGb.toFixed(1)} / ${mdvr.sdTotalGb.toFixed(1)} GB` : "Not set"}
           />
+          <InfoTile label="Fuel and odometer" value={fuelLine(detail.fuel)} />
         </TileGrid>
         <View style={styles.header}>
           <Body strong>Cameras (from the recorder)</Body>

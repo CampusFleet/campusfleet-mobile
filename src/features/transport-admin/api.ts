@@ -10,7 +10,16 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { apiFetch } from "@/lib/auth";
-import { clientStateSchema, fleetPlanSchema, shiftsResponseSchema } from "./schemas";
+import {
+  clientStateSchema,
+  fleetPlanSchema,
+  fuelEventSchema,
+  fuelEventsResponseSchema,
+  fuelPricesResponseSchema,
+  fuelSummarySchema,
+  shiftsResponseSchema,
+  type FuelEvent,
+} from "./schemas";
 import type {
   ClientState,
   CrewDuty,
@@ -58,7 +67,54 @@ export const taKeys = {
   restZones: ["ta", "rest-zones"] as const,
   cameras: (busId: number) => ["ta", "cameras", busId] as const,
   audit: (filters: string) => ["ta", "audit", filters] as const,
+  fuel: ["ta", "fuel"] as const,
+  fuelSummary: (month: string) => ["ta", "fuel", "summary", month] as const,
+  fuelEvents: (filters: string) => ["ta", "fuel", "events", filters] as const,
+  fuelPrices: ["ta", "fuel", "prices"] as const,
 };
+// ── Fuel (web /transport-admin/fuel). Loaded on open and by pull to refresh; no polling. ────────
+export function useFuelSummary(month: string) {
+  return useQuery({
+    queryKey: taKeys.fuelSummary(month),
+    queryFn: () => api.get("/api/transport-admin/fuel/summary", { query: { month }, schema: fuelSummarySchema }),
+  });
+}
+export interface FuelEventFilters {
+  kind?: "REFUEL" | "DROP";
+  unreviewed?: boolean;
+}
+export function useFuelEvents(f: FuelEventFilters) {
+  const query = { ...(f.kind ? { kind: f.kind } : {}), ...(f.unreviewed ? { unreviewed: 1 } : {}) };
+  return useQuery({
+    queryKey: taKeys.fuelEvents(JSON.stringify(query)),
+    queryFn: () => api.get("/api/transport-admin/fuel/events", { query, schema: fuelEventsResponseSchema }),
+  });
+}
+export function useFuelPrices() {
+  return useQuery({ queryKey: taKeys.fuelPrices, queryFn: () => api.get("/api/transport-admin/fuel/prices", { schema: fuelPricesResponseSchema }) });
+}
+export function useUpdateFuelEvent() {
+  return useAction(
+    async (v: { id: string; billRupees?: number | null; note?: string | null; reviewed?: boolean }): Promise<FuelEvent> => {
+      const { id, ...body } = v;
+      const r = await api.patch<{ event: unknown }>(`/api/transport-admin/fuel/events/${encodeURIComponent(id)}`, body);
+      return fuelEventSchema.parse(r.event);
+    },
+    { invalidate: [taKeys.fuel] }
+  );
+}
+export function useFuelReceipt() {
+  return useAction(
+    (v: { id: string; base64: string }) => api.post(`/api/transport-admin/fuel/events/${encodeURIComponent(v.id)}/receipt`, { image: v.base64 }),
+    { invalidate: [taKeys.fuel] }
+  );
+}
+export function useSetFuelPrice() {
+  return useAction(
+    (v: { campusId: string; fuelType: string; pricePerLitreRupees: number; effectiveFrom: string }) => api.post("/api/transport-admin/fuel/prices", v),
+    { invalidate: [taKeys.fuel] }
+  );
+}
 
 // ── Client state (master data) ──────────────────────────────────────────────
 

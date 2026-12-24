@@ -32,7 +32,7 @@ export function StudentHomeScreen() {
   return (
     <>
       <Stack.Screen options={{ headerRight: () => <AlertsBell audience="commuter" /> }} />
-      {plan.data && !plan.data.hasAccess ? <SetupNeeded profileDone={plan.data.profileDone} onRefresh={() => plan.refetch()} /> : <Commute walletEnabled={Boolean(plan.data?.perTripEnabled)} onRefreshPlan={() => plan.refetch()} />}
+      {plan.data && !plan.data.hasAccess ? <SetupNeeded profileDone={plan.data.profileDone} onRefresh={() => plan.refetch()} /> : <Commute walletEnabled={Boolean(plan.data?.perTripEnabled || plan.data?.campusPerTripEnabled)} onRefreshPlan={() => plan.refetch()} />}
     </>
   );
 }

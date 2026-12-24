@@ -1,6 +1,7 @@
 /**
  * Fee zones for the administrator's campus (web: /admin/zones, components/admin/AdminZonesView.tsx).
- * Students pay the semester fee of the zone of their boarding stop.
+ * Students pay the semester fee of the zone of their boarding stop; on pay per trip one ride costs the zone's
+ * per-trip fare (not set = pay per trip not offered in that zone).
  */
 import { useMemo, useState } from "react";
 import { Alert as RNAlert, Text, View } from "react-native";
@@ -11,6 +12,7 @@ import { useTheme } from "@/lib/theme-context";
 import { useDeleteZone, useDirectory, useSaveZone, useStops, useZones, type ZoneInput } from "../api";
 import type { CampusOption, Stop, Zone } from "../schemas";
 import { CheckRow, Muted, SearchInput, SelectField, Sheet, ToggleRow, errorText, formatDay, inr, useNotice } from "../shared/ui";
+import { parseTripFareField, tripFareFieldFromPaise, zoneFareText } from "@/lib/zone-fare";
 
 export function ZonesScreen() {
   const { colors } = useTheme();
@@ -46,6 +48,8 @@ interface FormState {
   code: string;
   name: string;
   semesterFee: string;
+  /** Rupees as typed; "" = not set. */
+  perTripFare: string;
   installmentsAllowed: string;
   corridorDescription: string;
   isActive: boolean;
@@ -62,7 +66,7 @@ function Zones({ campus, zones, stops, stopsLoading }: { campus: CampusOption; z
     const used = new Set(zones.map((z) => z.code.toUpperCase()));
     const letter =
       Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i)).find((ch) => !used.has(`ZONE_${ch}`)) ?? String.fromCharCode(65 + (zones.length % 26));
-    setForm({ code: `ZONE_${letter}`, name: "", semesterFee: "", installmentsAllowed: "1", corridorDescription: "", isActive: true, assignedStopIds: [] });
+    setForm({ code: `ZONE_${letter}`, name: "", semesterFee: "", perTripFare: "", installmentsAllowed: "1", corridorDescription: "", isActive: true, assignedStopIds: [] });
   };
   const openEdit = (z: Zone) =>
     setForm({
@@ -70,6 +74,7 @@ function Zones({ campus, zones, stops, stopsLoading }: { campus: CampusOption; z
       code: z.code,
       name: z.name,
       semesterFee: String(z.semesterFee || ""),
+      perTripFare: tripFareFieldFromPaise(z.perTripFarePaise),
       installmentsAllowed: String(z.installmentsAllowed || 3),
       corridorDescription: z.corridorDescription || "",
       isActive: z.isActive !== false,
@@ -134,6 +139,14 @@ function Zones({ campus, zones, stops, stopsLoading }: { campus: CampusOption; z
                   {inr(zone.semesterFee)} <Text style={[TYPE.label, { color: colors.mutedForeground }]}>/ semester</Text>
                 </Text>
                 <Muted>Up to {zone.installmentsAllowed || 3} installments</Muted>
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: SPACING.xs }}>
+                  <Muted>Per-trip fare</Muted>
+                  {zone.perTripFarePaise != null ? (
+                    <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{zoneFareText(zone.perTripFarePaise)}</Text>
+                  ) : (
+                    <Badge tone="neutral">Not set</Badge>
+                  )}
+                </View>
               </View>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
@@ -216,11 +229,14 @@ function ZoneSheet({
     const fee = Number(form.semesterFee);
     if (!form.code.trim() || !form.name.trim()) return setError("Zone code and name are required.");
     if (!(fee > 0)) return setError("Enter the semester fee for this zone.");
+    const tripFare = parseTripFareField(form.perTripFare);
+    if (!tripFare.ok) return setError(tripFare.error);
     const body: ZoneInput & { id?: string } = {
       id: form.id,
       code: form.code.trim().toUpperCase(),
       name: form.name.trim(),
       semesterFee: fee,
+      perTripFareRupees: tripFare.rupees,
       installmentsAllowed: Number(form.installmentsAllowed) || 3,
       corridorDescription: form.corridorDescription.trim(),
       isActive: form.isActive,
@@ -256,6 +272,9 @@ function ZoneSheet({
       </Field>
       <Field label="Semester pass price (₹)">
         <Input value={form.semesterFee} onChangeText={(v) => set({ semesterFee: v.replace(/[^0-9]/g, "") })} keyboardType="number-pad" placeholder="12000" accessibilityLabel="Semester pass price in rupees" />
+      </Field>
+      <Field label="Per-trip fare (₹)" hint="One ride, one direction, from any stop in this zone. Leave empty: pay per trip is not offered in this zone.">
+        <Input value={form.perTripFare} onChangeText={(v) => set({ perTripFare: v.replace(/[^0-9.]/g, "") })} keyboardType="decimal-pad" placeholder="Not set" accessibilityLabel="Per-trip fare in rupees" />
       </Field>
       <Field label="Zone name">
         <Input value={form.name} onChangeText={(v) => set({ name: v })} placeholder="Zone A: Clock Tower and Rajpur Road" accessibilityLabel="Zone name" />

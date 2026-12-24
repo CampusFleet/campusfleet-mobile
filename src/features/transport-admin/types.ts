@@ -179,6 +179,8 @@ export interface TransitZone {
   corridorDescription: string;
   semesterFee: number;
   installmentsAllowed: number;
+  /** Per-trip fare (one ride) in paise; null / missing = not set. */
+  perTripFarePaise?: number | null;
   campusId?: string;
   isActive?: boolean;
 }

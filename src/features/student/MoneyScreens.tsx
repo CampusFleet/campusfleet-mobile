@@ -12,6 +12,7 @@ import { api } from "@/api/client";
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, QueryState, Screen, Skeleton } from "@/components/ui";
 import { SPACING, TYPE } from "@/constants/theme";
 import { formatRupees } from "@/lib/format";
+import { fareEachWayText, perTripState, zoneNoFareText } from "@/lib/zone-fare";
 import { useTheme } from "@/lib/theme-context";
 import { usePortalHref } from "@/navigation/hrefs";
 import { InterCampusInvites } from "@/features/shared/InterCampusInvites";
@@ -91,6 +92,7 @@ export function PlanScreen() {
           const w = quote.data && (p.billingMode === "PER_TRIP" || quote.data.fromWalletPaise > 0) ? quote.data : null;
           const onPerTrip = p.hasAccess && p.billingMode === "PER_TRIP" && !p.passActive;
           const busy = payments.paying !== null || choosePerTrip.isPending || buyFromWallet.isPending;
+          const trip = perTripState(p);
           const confirmWallet = () => {
             if (!w) return;
             const covered = w.coveredHeldPaise > 0 ? ` ${formatRupees(w.coveredHeldPaise)} kept for rides you have not taken yet comes back first, because the pass covers those rides.` : "";
@@ -109,7 +111,7 @@ export function PlanScreen() {
           return (
             <>
               {!p.ready ? <Alert tone="warning" title="Only the semester pass for now">Pay per trip is being set up by the transport office.</Alert> : null}
-              {!p.passEnabled && !p.perTripEnabled ? (
+              {!p.passEnabled && trip === "CAMPUS_OFF" ? (
                 <Card>
                   <EmptyState icon={<CreditCard size={24} color={colors.mutedForeground} />} title="No way to pay is offered yet" description="Contact the transport office. They decide how students pay on your campus." />
                 </Card>
@@ -167,7 +169,13 @@ export function PlanScreen() {
                   )}
                 </Card>
               ) : null}
-              {p.ready && !p.perTripEnabled ? (
+              {p.ready && trip === "ZONE_NO_FARE" ? (
+                <Card style={{ opacity: 0.85 }}>
+                  <CardHeader icon={<Bus size={20} color={colors.mutedForeground} />} title="Pay per trip" subtitle="Add money to a wallet and pay for each ride" action={<Badge>Not available</Badge>} />
+                  <Text style={[TYPE.body, { color: colors.mutedForeground }]}>{zoneNoFareText(p.zoneName)}</Text>
+                </Card>
+              ) : null}
+              {p.ready && trip === "CAMPUS_OFF" ? (
                 <Card style={{ opacity: 0.85 }}>
                   <CardHeader icon={<Bus size={20} color={colors.mutedForeground} />} title="Pay per trip" subtitle="Add money to a wallet and pay for each ride" action={<Badge>Not offered yet</Badge>} />
                   <Text style={[TYPE.body, { color: colors.mutedForeground }]}>
@@ -186,7 +194,7 @@ export function PlanScreen() {
                   <InfoRows
                     rows={[
                       { label: "Your stop", value: p.stopName },
-                      { label: "Fare each way", value: p.farePaise != null ? formatRupees(p.farePaise) : null, empty: "Fare not set yet", strong: true },
+                      { label: "Fare each way", value: fareEachWayText(p.farePaise, p.zoneName), empty: "Fare not set yet", strong: true },
                     ]}
                   />
                   {["Your rides are assigned as usual.", "The fare is kept aside from your wallet and charged when you board.", "Not paid by the booking cutoff? The ride is released and nothing is charged."].map((t) => (
