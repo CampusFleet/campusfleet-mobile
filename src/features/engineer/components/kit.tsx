@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Minus, Plus, X } from "lucide-react-native";
-import { CONTENT_MAX_WIDTH, IconButton } from "@/components/ui";
+import { CONTENT_MAX_WIDTH, IconButton, useInfoRow, WithInfo, type InfoProp } from "@/components/ui";
 import { RADII, SPACING, TYPE } from "@/constants/theme";
 import { useTheme } from "@/lib/theme-context";
 
@@ -61,6 +61,7 @@ export function SwitchRow({
   onChange,
   disabled,
   icon,
+  info,
 }: {
   label: string;
   description?: string;
@@ -68,8 +69,11 @@ export function SwitchRow({
   onChange: (v: boolean) => void;
   disabled?: boolean;
   icon?: ReactNode;
+  /** ⓘ after the label (also an "About …" screen reader action on the row). */
+  info?: InfoProp;
 }) {
   const { colors } = useTheme();
+  const tip = useInfoRow(info, label, () => !disabled && onChange(!value));
   return (
     <Pressable
       onPress={() => !disabled && onChange(!value)}
@@ -78,6 +82,7 @@ export function SwitchRow({
       accessibilityLabel={label}
       accessibilityHint={description}
       accessibilityState={{ checked: value, disabled }}
+      {...tip.a11y}
       style={[
         styles.switchRow,
         { borderColor: value ? colors.brandBorder : colors.border, backgroundColor: value ? colors.brandSoft : colors.card, opacity: disabled ? 0.6 : 1 },
@@ -85,7 +90,9 @@ export function SwitchRow({
     >
       {icon ? <View style={[styles.switchIcon, { backgroundColor: value ? colors.primary : colors.subtle }]}>{icon}</View> : null}
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{label}</Text>
+        <WithInfo info={info} label={label} open={tip.open} onOpenChange={tip.setOpen}>
+          <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{label}</Text>
+        </WithInfo>
         {description ? <Text style={[TYPE.label, { color: colors.mutedForeground }]}>{description}</Text> : null}
       </View>
       <Text style={[TYPE.labelStrong, { color: value ? colors.primary : colors.mutedForeground }]}>{value ? "On" : "Off"}</Text>
@@ -224,16 +231,30 @@ export function KeyValues({ items }: { items: Array<[string, string]> }) {
   );
 }
 
-/** Icon + title + subtitle at the top of a card. */
-export function CardHeader({ icon, title, subtitle, right }: { icon?: ReactNode; title: string; subtitle?: string; right?: ReactNode }) {
+/** Icon + title + subtitle at the top of a card. `info` adds an ⓘ tip after the title. */
+export function CardHeader({
+  icon,
+  title,
+  subtitle,
+  right,
+  info,
+}: {
+  icon?: ReactNode;
+  title: string;
+  subtitle?: string;
+  right?: ReactNode;
+  info?: InfoProp;
+}) {
   const { colors } = useTheme();
   return (
     <View style={styles.cardHeader}>
       {icon ? <View style={[styles.cardHeaderIcon, { backgroundColor: colors.brandSoft }]}>{icon}</View> : null}
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text style={[TYPE.sectionTitle, { color: colors.foreground }]} accessibilityRole="header">
-          {title}
-        </Text>
+        <WithInfo info={info} label={title}>
+          <Text style={[TYPE.sectionTitle, { color: colors.foreground }]} accessibilityRole="header">
+            {title}
+          </Text>
+        </WithInfo>
         {subtitle ? <Text style={[TYPE.label, { color: colors.mutedForeground }]}>{subtitle}</Text> : null}
       </View>
       {right}

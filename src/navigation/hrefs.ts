@@ -47,3 +47,10 @@ export function usePortalHref(): (screen?: string, params?: Record<string, strin
   const role = user?.role;
   return useCallback((screen?: string, params?: Record<string, string>) => portalHref(role, screen, params), [role]);
 }
+
+/** The signed-in user's "How it works" screen (`/<portal>/help`); null when nobody is signed in. */
+export function useHelpHref(): Href | null {
+  const { user } = useAuth();
+  const role = user?.role;
+  return role ? portalHref(role, "help") : null;
+}

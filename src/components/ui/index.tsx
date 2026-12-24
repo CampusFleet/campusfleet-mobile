@@ -489,3 +489,4 @@ const styles = StyleSheet.create({
   },
 });
 export { CONTENT_MAX_WIDTH, ListRow, QueryState, Screen, Skeleton } from "./screen";
+export { InfoTip, useInfoRow, WithInfo, type InfoProp } from "./InfoTip";

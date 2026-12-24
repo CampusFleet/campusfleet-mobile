@@ -20,7 +20,7 @@ import {
 } from "react-native";
 import { Check, ChevronDown, ImageOff, Square, SquareCheck, X } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { IconButton } from "@/components/ui";
+import { IconButton, WithInfo, type InfoProp } from "@/components/ui";
 import { RADII, SPACING, TYPE } from "@/constants/theme";
 import { useTheme } from "@/lib/theme-context";
 import { useAuthedImage } from "../api";
@@ -263,12 +263,15 @@ export function Body({ children, strong = false, numberOfLines }: { children: Re
   );
 }
 
-export function Title({ children }: { children: ReactNode }) {
+/** Section heading. `info` adds an ⓘ tip after it (sheet title = the heading text). */
+export function Title({ children, info }: { children: ReactNode; info?: InfoProp }) {
   const { colors } = useTheme();
   return (
-    <Text style={[TYPE.sectionTitle, { color: colors.foreground }]} accessibilityRole="header">
-      {children}
-    </Text>
+    <WithInfo info={info} label={typeof children === "string" ? children : "this section"}>
+      <Text style={[TYPE.sectionTitle, { color: colors.foreground }]} accessibilityRole="header">
+        {children}
+      </Text>
+    </WithInfo>
   );
 }
 
