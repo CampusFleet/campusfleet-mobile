@@ -16,7 +16,7 @@ export function OtaUpdateBanner() {
   return (
     <View style={[styles.wrap, { top: top + 8 }]} pointerEvents="box-none">
       <View style={[styles.bar, { backgroundColor: colors.foreground }]}>
-        <Text style={[TYPE.bodyStrong, styles.flex, { color: colors.background }]}>A new version of the app is ready.</Text>
+        <Text style={[TYPE.bodyStrong, styles.flex, { color: colors.background }]}>An update to CampusFleet is ready.</Text>
         <Pressable accessibilityRole="button" onPress={() => void Updates.reloadAsync()} style={[styles.btn, { backgroundColor: colors.primary }]}>
           <Text style={[TYPE.bodyStrong, { color: colors.primaryForeground }]}>Restart</Text>
         </Pressable>
