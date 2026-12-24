@@ -46,6 +46,8 @@ the browser), printing (Share instead), RFID card assignment (missing API). Full
 | Path | What it is |
 |---|---|
 | `src/app/_layout.tsx` | Providers (theme, updates, auth, query cache) and the root Stack. `Stack.Protected` guards: signed out → `login`; signed in → only the user's own portal. |
+| `src/components/TermsGate.tsx` | Mounted in the root layout for signed-in users: blocking "accept the updated Terms" dialog (accept, delete account, contact) or a dismissible banner for a scheduled update. API hooks in `src/features/shared/terms.ts` (web: `src/lib/terms.ts`). Skipped on onboarding, which has its own required checkbox. |
+| `src/features/super-admin/terms/` | Super admin Terms and Conditions (web `/super-admin/terms`): `TermsScreen.tsx`, editor rules in `logic.ts` (7-day notice, one point per line), hooks `useTermsAdmin` / `usePublishTerms` / `useCancelTerms` in `features/super-admin/api.ts`. |
 | `src/app/index.tsx` | Redirects to the user's portal (`portalHref`), or `/wrong-app`. |
 | `src/app/wrong-app.tsx` | Role belongs to the other store app: link to it, sign out. |
 | `src/app/login.tsx`, `src/app/auth/callback.tsx` | Email OTP and Google sign-in (`campusfleet://auth/callback`). |

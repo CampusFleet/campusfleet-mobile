@@ -4,7 +4,7 @@
  */
 import { Text, View } from "react-native";
 import { router } from "expo-router";
-import { ArrowLeftRight, Building2, CircleHelp, History, Route, Users } from "lucide-react-native";
+import { ArrowLeftRight, Building2, CircleHelp, FileText, History, Route, Users } from "lucide-react-native";
 import { Alert, Badge, ListRow, Screen, Stat } from "@/components/ui";
 import { SPACING, TYPE } from "@/constants/theme";
 import { useAuth } from "@/lib/auth-context";
@@ -60,6 +60,12 @@ export function SuperAdminHomeScreen() {
           label="Accounts"
           hint="Make super admins, administrators and developers, and assign each administrator a campus."
           onPress={() => router.push(to("accounts"))}
+        />
+        <ListRow
+          icon={icon(FileText)}
+          label="Terms and Conditions"
+          hint="Publish updated terms with a start date. Every user is emailed and must accept or delete their account."
+          onPress={() => router.push(to("terms"))}
         />
         <ListRow icon={icon(History)} label="Audit log" hint="See every change, with the name and role of the person who made it." onPress={() => router.push(to("audit"))} />
         <ListRow icon={icon(CircleHelp)} label="How it works" hint="Steps for every super admin task." onPress={() => router.push(to("help"))} />
