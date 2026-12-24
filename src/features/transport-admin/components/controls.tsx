@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { Check, ChevronDown, Search, X } from "lucide-react-native";
-import { Alert, Button, EmptyState, Field, Input, useInfoRow, WithInfo, type InfoProp } from "@/components/ui";
+import { Alert, Button, EmptyState, Field, Input } from "@/components/ui";
 import { RADII, SPACING, TYPE } from "@/constants/theme";
 import { useTheme } from "@/lib/theme-context";
 import { FormSheet } from "./FormSheet";
@@ -92,31 +92,24 @@ export function ToggleRow({
   value,
   onChange,
   disabled,
-  info,
 }: {
   label: string;
   description?: string;
   value: boolean;
   onChange: (v: boolean) => void;
   disabled?: boolean;
-  /** ⓘ after the label (also an "About …" screen reader action on the row). */
-  info?: InfoProp;
 }) {
   const { colors } = useTheme();
-  const tip = useInfoRow(info, label, () => !disabled && onChange(!value));
   return (
     <Pressable
       onPress={() => !disabled && onChange(!value)}
       accessibilityRole="switch"
       accessibilityState={{ checked: value, disabled }}
       accessibilityLabel={description ? `${label}. ${description}` : label}
-      {...tip.a11y}
       style={[styles.toggle, { borderColor: colors.border, opacity: disabled ? 0.55 : 1 }]}
     >
       <View style={{ flex: 1, gap: 2 }}>
-        <WithInfo info={info} label={label} open={tip.open} onOpenChange={tip.setOpen}>
-          <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{label}</Text>
-        </WithInfo>
+        <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{label}</Text>
         {description ? <Text style={[TYPE.label, { color: colors.mutedForeground }]}>{description}</Text> : null}
       </View>
       <Text style={[TYPE.labelStrong, { color: value ? colors.success : colors.mutedForeground }]}>{value ? "On" : "Off"}</Text>
@@ -356,17 +349,15 @@ export function DayToggles<T extends string>({ days, value, onToggle, label }: {
   );
 }
 
-/** Section heading with an optional action on the right. `info` adds an ⓘ tip after the title. */
-export function SectionHead({ title, action, subtitle, info }: { title: string; action?: ReactNode; subtitle?: string; info?: InfoProp }) {
+/** Section heading with an optional action on the right. */
+export function SectionHead({ title, action, subtitle }: { title: string; action?: ReactNode; subtitle?: string }) {
   const { colors } = useTheme();
   return (
     <View style={styles.sectionHead}>
       <View style={{ flex: 1, gap: 2 }}>
-        <WithInfo info={info} label={title}>
-          <Text style={[TYPE.sectionTitle, { color: colors.foreground }]} accessibilityRole="header">
-            {title}
-          </Text>
-        </WithInfo>
+        <Text style={[TYPE.sectionTitle, { color: colors.foreground }]} accessibilityRole="header">
+          {title}
+        </Text>
         {subtitle ? <Text style={[TYPE.label, { color: colors.mutedForeground }]}>{subtitle}</Text> : null}
       </View>
       {action}

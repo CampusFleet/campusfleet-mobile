@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { ReceiptIndianRupee, RefreshCw } from "lucide-react-native";
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, QueryState, Screen, Skeleton, Stat, WithInfo } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, QueryState, Screen, Skeleton, Stat } from "@/components/ui";
 import { useTheme } from "@/lib/theme-context";
 import { usePayments, useReverifyPayment } from "../api";
 import { BadgeRow, Body, ChipTabs, Muted, StatCell, StatGrid } from "../components/kit";
@@ -67,9 +67,7 @@ function Payments({ list }: { list: PaymentSubmission[] }) {
 
   return (
     <>
-      <WithInfo label="Fee payments" info={{ text: "If a student paid but their pass is not active, check the payment with Razorpay again." }}>
-        <Body>Payments are confirmed by Razorpay.</Body>
-      </WithInfo>
+      <Body>Payments are confirmed by Razorpay. If a student paid but their pass is not active, check the payment with Razorpay again.</Body>
       <StatGrid>
         <StatCell><Stat label="Needs attention" value={attention.length} tone={attention.length ? "warning" : "default"} /></StatCell>
         <StatCell><Stat label="Paid" value={paid.length} tone="success" /></StatCell>

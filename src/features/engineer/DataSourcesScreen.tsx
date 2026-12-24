@@ -6,7 +6,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { router } from "expo-router";
 import { Text, View } from "react-native";
 import { Cable, Camera, Cpu, DoorOpen, MapPin, Search, Video } from "lucide-react-native";
-import { Alert, Badge, Button, Card, EmptyState, Input, QueryState, Screen, Skeleton, Segmented, WithInfo } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, Input, QueryState, Screen, Skeleton, Segmented } from "@/components/ui";
 import { SPACING, TYPE } from "@/constants/theme";
 import { useTheme } from "@/lib/theme-context";
 import { usePortalHref } from "@/navigation/hrefs";
@@ -38,9 +38,7 @@ export function DataSourcesScreen() {
 
   return (
     <Screen onRefresh={() => query.refetch()}>
-      <WithInfo label="Bus data sources" info={{ text: "Each bus gets its live position, cameras, GPS unit, RFID reader and door cameras from the devices linked here." }}>
-        <Lead>Which device feeds each bus.</Lead>
-      </WithInfo>
+      <Lead>Which device feeds each bus: its live position, cameras, GPS unit, RFID reader and door cameras.</Lead>
       <View style={{ gap: 6 }}>
         <View style={kitStyles.row}>
           <Search size={16} color={colors.mutedForeground} />

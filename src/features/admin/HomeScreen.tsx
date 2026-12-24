@@ -36,7 +36,7 @@ export function AdminHomeScreen() {
       <View style={{ gap: SPACING.xs }}>
         <Badge tone="brand">Administrator</Badge>
         <Text style={[TYPE.pageTitle, { color: colors.foreground }]}>{user?.fullName ? `Hello, ${user.fullName.split(" ")[0]}` : "Admin"}</Text>
-        {campus ? <Muted>{campus.name}</Muted> : null}
+        <Muted>{campus ? `${campus.name} · Choose what you want to manage.` : "Choose what you want to manage."}</Muted>
       </View>
 
       {directory.data && !campus ? (

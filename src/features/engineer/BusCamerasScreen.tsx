@@ -12,7 +12,7 @@ import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { Text, View } from "react-native";
 import { Armchair, RefreshCw, Video } from "lucide-react-native";
-import { Alert, Badge, Button, Card, QueryState, Screen, Skeleton, WithInfo } from "@/components/ui";
+import { Alert, Badge, Button, Card, QueryState, Screen, Skeleton } from "@/components/ui";
 import { SPACING, TYPE } from "@/constants/theme";
 import { useTheme } from "@/lib/theme-context";
 import { usePortalHref } from "@/navigation/hrefs";
@@ -102,9 +102,9 @@ export function BusCamerasScreen({ busId, busLabel }: { busId: number; busLabel:
           const anyHeadcount = Object.values(current).some((f) => f.headcount);
           return (
             <>
-              <WithInfo label="Cameras" info={{ text: "Each picture uses about 0.1–0.2 MB of the bus SIM's data." }}>
-                <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Cameras work only during a trip, with the recorder online.</Text>
-              </WithInfo>
+              <Text style={[TYPE.body, { color: colors.mutedForeground }]}>
+                Cameras work only while this bus has a trip in progress and the recorder is online. Each picture uses about 0.1–0.2 MB of the bus SIM.
+              </Text>
               {offline ? (
                 <View style={{ gap: SPACING.sm }}>
                   <Alert tone="warning" title="Recorder is offline">

@@ -34,7 +34,9 @@ export function TeacherHomeScreen() {
     <Screen onRefresh={() => Promise.all([schedule.refetch(), arrivals.refetch(), passes.refetch()])}>
       <CallAlertPermissionCard />
       <Stack.Screen options={{ headerRight: () => <AlertsBell audience="commuter" /> }} />
-      {user?.fullName ? <Text style={[TYPE.body, { color: colors.mutedForeground }]}>{`Welcome, ${user.fullName}.`}</Text> : null}
+      <Text style={[TYPE.body, { color: colors.mutedForeground }]}>
+        {user?.fullName ? `Welcome, ${user.fullName}. ` : ""}Attendance, timetable, gate passes and your own commute.
+      </Text>
       <View style={styles.stats}>
         <Stat label="Classes" value={schedule.data ? classes.length : "…"} />
         <Stat label="Students" value={schedule.data ? totalStudents : "…"} />
@@ -70,11 +72,7 @@ export function TeacherHomeScreen() {
       </View>
 
       <Card>
-        <CardHeader
-          icon={<GraduationCap size={20} color={colors.primary} />}
-          title="Your classes"
-          info={{ text: "The classes the transport office linked to your teacher profile. Ask them if a class is missing." }}
-        />
+        <CardHeader icon={<GraduationCap size={20} color={colors.primary} />} title="Your classes" subtitle="Classes linked to your teacher profile." />
         <QueryState query={schedule} skeleton={<Skeleton lines={2} height={56} />}>
           {(d) =>
             d.classes.length === 0 ? (

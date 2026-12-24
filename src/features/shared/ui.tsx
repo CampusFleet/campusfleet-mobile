@@ -2,9 +2,9 @@
  * Small building blocks the shared, student and teacher screens need on top of `@/components/ui`
  * (which this phase may not edit). Other roles can reuse them at merge.
  *
- * - `CardHeader`: icon + title + subtitle + right action, the web's CardHeader. `info` adds an ⓘ tip after the title.
+ * - `CardHeader`: icon + title + subtitle + right action, the web's CardHeader.
  * - `InfoRows`: label/value list (the web's <dl>), "Not set" for empty values.
- * - `Toggle`: labelled switch row, 44 pt. `info` adds an ⓘ tip after the label.
+ * - `Toggle`: labelled switch row, 44 pt.
  * - `PickerField`: the web's <Select>: a field that opens a sheet with the options.
  * - `ChoiceList`: radio rows (stop list, earlier bus).
  * - `Sheet`: bottom sheet modal with a title and close button.
@@ -29,7 +29,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronDown, X } from "lucide-react-native";
-import { IconButton, Input, useInfoRow, WithInfo, type InfoProp } from "@/components/ui";
+import { IconButton, Input } from "@/components/ui";
 import { RADII, SPACING, TYPE } from "@/constants/theme";
 import { apiFetch } from "@/lib/auth";
 import { initialsOf } from "@/lib/format";
@@ -40,25 +40,20 @@ export function CardHeader({
   title,
   subtitle,
   action,
-  info,
 }: {
   icon?: ReactNode;
   title: string;
   subtitle?: string | null;
   action?: ReactNode;
-  /** ⓘ after the title: 1–2 sentences + "Learn more" (default: this portal's help screen). */
-  info?: InfoProp;
 }) {
   const { colors } = useTheme();
   return (
     <View style={styles.cardHeader}>
       {icon ? <View style={[styles.cardHeaderIcon, { backgroundColor: colors.brandSoft }]}>{icon}</View> : null}
       <View style={styles.flex}>
-        <WithInfo info={info} label={title}>
-          <Text style={[TYPE.sectionTitle, { color: colors.foreground }]} accessibilityRole="header">
-            {title}
-          </Text>
-        </WithInfo>
+        <Text style={[TYPE.sectionTitle, { color: colors.foreground }]} accessibilityRole="header">
+          {title}
+        </Text>
         {subtitle ? <Text style={[TYPE.label, { color: colors.mutedForeground }]}>{subtitle}</Text> : null}
       </View>
       {action ? <View style={styles.cardHeaderAction}>{action}</View> : null}
@@ -102,32 +97,25 @@ export function Toggle({
   value,
   onChange,
   disabled,
-  info,
 }: {
   label: string;
   description?: string;
   value: boolean;
   onChange: (next: boolean) => void;
   disabled?: boolean;
-  /** ⓘ after the label (also an "About …" screen reader action on the row). */
-  info?: InfoProp;
 }) {
   const { colors } = useTheme();
-  const tip = useInfoRow(info, label, () => !disabled && onChange(!value));
   return (
     <Pressable
       accessibilityRole="switch"
       accessibilityState={{ checked: value, disabled }}
       accessibilityLabel={label}
-      {...tip.a11y}
       disabled={disabled}
       onPress={() => onChange(!value)}
       style={[styles.toggleRow, { opacity: disabled ? 0.55 : 1 }]}
     >
       <View style={styles.flex}>
-        <WithInfo info={info} label={label} open={tip.open} onOpenChange={tip.setOpen}>
-          <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{label}</Text>
-        </WithInfo>
+        <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{label}</Text>
         {description ? <Text style={[TYPE.label, { color: colors.mutedForeground }]}>{description}</Text> : null}
       </View>
       <Switch

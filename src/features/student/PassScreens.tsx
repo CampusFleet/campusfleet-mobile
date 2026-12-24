@@ -18,7 +18,7 @@ import QRCode from "react-native-qrcode-svg";
 import { CheckCircle2, CloudOff, CreditCard, QrCode, RefreshCw, ScanFace, ScanLine, UserCheck } from "lucide-react-native";
 import { useMutation } from "@tanstack/react-query";
 import { api, isApiError } from "@/api/client";
-import { Alert, Badge, Button, Card, EmptyState, QueryState, Screen, Skeleton, WithInfo } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, QueryState, Screen, Skeleton } from "@/components/ui";
 import { RADII, SPACING, TYPE } from "@/constants/theme";
 import { useAuth } from "@/lib/auth-context";
 import { useTheme } from "@/lib/theme-context";
@@ -43,7 +43,9 @@ export function PassHubScreen() {
           const count = [locks.faceId, locks.staticQr, locks.rfid].filter(Boolean).length;
           return (
             <>
-              {count > 1 ? <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Use whichever is easiest at your bus.</Text> : null}
+              <Text style={[TYPE.body, { color: colors.mutedForeground }]}>
+                {count > 1 ? "Any of these works. Use the one that is easiest at your bus." : "This is how your bus checks you in."}
+              </Text>
               {locks.faceId ? (
                 <>
                   <Method icon={<ScanFace size={22} color={colors.primary} />} title="Face ID at the door" text="Look at the camera above the door as you get on. Nothing to show or scan." />
@@ -174,14 +176,9 @@ export function PassShowScreen() {
       ) : null}
       <Card style={[styles.pass, live ? { backgroundColor: colour!, borderColor: "transparent" } : null]}>
         <View style={styles.passTop}>
-          <WithInfo
-            label="Bus pass"
-            info={{ text: "The colour changes every second and matches the conductor's Scan button, so a screenshot does not work." }}
-          >
-            <Text style={[TYPE.sectionTitle, { color: fg }]} accessibilityRole="header">
-              Bus pass
-            </Text>
-          </WithInfo>
+          <Text style={[TYPE.sectionTitle, { color: fg }]} accessibilityRole="header">
+            Bus pass
+          </Text>
           {live ? (
             <View style={styles.validPill} accessibilityLabel={`Valid, ${clock}`}>
               <View style={[styles.liveDot, { backgroundColor: "#0a7552" }]} />
@@ -232,7 +229,7 @@ export function PassShowScreen() {
           </View>
         ) : null}
         <Text style={[TYPE.body, { color: sub, textAlign: "center" }]}>
-          Show this to the conductor.
+          Show this to the conductor. The colour changes every second and matches the conductor's Scan button; a screenshot does not.
         </Text>
       </Card>
     </Screen>

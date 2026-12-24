@@ -105,7 +105,7 @@ export function BusCamerasSheet({ busId, busLabel, onClose, onSaved }: { busId: 
                 />
               </View>
               <Text style={[TYPE.label, { color: colors.mutedForeground }]}>
-                Cameras work only during a trip. Live video and seat marking are on the website.
+                Cameras work only while the bus has a trip in progress and the recorder is online. Watching live video, testing a camera and marking seats are on the website.
               </Text>
               {(d.channels || []).map((c) => {
                 const f = { ...DEFAULT, ...fns[c.id] };
@@ -119,7 +119,7 @@ export function BusCamerasSheet({ busId, busLabel, onClose, onSaved }: { busId: 
                     </View>
                     <ToggleRow label="Face attendance" description="Match faces with students booked on the trip." value={f.face} disabled={!canEdit} onChange={(v) => update(c.id, { face: v })} />
                     <ToggleRow label="Head count" description="Count people and alert if more than boarded students." value={f.headcount} disabled={!canEdit} onChange={(v) => update(c.id, { headcount: v })} />
-                    <ToggleRow label="Seat check" description="Warn when someone sits in a seat with no attendance. Seats are marked on the website." value={f.seats} disabled={!canEdit} onChange={(v) => update(c.id, { seats: v })} />
+                    <ToggleRow label="Seat check" description="Warn when someone sits in a seat with no attendance marked. Seats are marked on the website." value={f.seats} disabled={!canEdit} onChange={(v) => update(c.id, { seats: v })} />
                     {f.face || f.headcount || f.seats ? (
                       <>
                         <Text style={[TYPE.labelStrong, { color: colors.foreground }]}>Picture every</Text>

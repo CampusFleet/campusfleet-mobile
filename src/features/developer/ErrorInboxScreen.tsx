@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { BookOpen, Bug, RefreshCw } from "lucide-react-native";
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, ListRow, QueryState, Screen, Segmented, Skeleton, WithInfo } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, ListRow, QueryState, Screen, Segmented, Skeleton } from "@/components/ui";
 import { RADII, SPACING, TYPE } from "@/constants/theme";
 import { useTheme } from "@/lib/theme-context";
 import { usePortalHref } from "@/navigation/hrefs";
@@ -42,9 +42,9 @@ export function ErrorInboxScreen() {
 
   return (
     <Screen onRefresh={() => query.refetch()}>
-      <WithInfo label="Errors" info={{ text: "Secrets are removed before saving. Errors are kept for 30 days." }}>
-        <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Every error any role hits, with the request that caused it.</Text>
-      </WithInfo>
+      <Text style={[TYPE.body, { color: colors.mutedForeground }]}>
+        Every error any role hits, with the request that caused it. Secrets are removed before saving; errors are kept 30 days.
+      </Text>
       <Field label="Search messages">
         <Input value={text} onChangeText={setText} placeholder="Error message" autoCapitalize="none" autoCorrect={false} returnKeyType="search" />
       </Field>
