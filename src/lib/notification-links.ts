@@ -8,6 +8,7 @@ import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
 import { extractRing } from "@/components/RingingModal";
 import { appHref } from "@/navigation/hrefs";
+import { pushTargetUrl } from "@/lib/push-targets";
 
 
 export function useNotificationLinks(role: string | null | undefined) {
@@ -16,7 +17,7 @@ export function useNotificationLinks(role: string | null | undefined) {
     const open = (n: Notifications.Notification) => {
       if (extractRing(n.request.content)) return;
       const data = n.request.content.data as Record<string, unknown> | undefined;
-      const url = typeof data?.url === "string" ? data.url : null;
+      const url = pushTargetUrl(data);
       if (!url) return;
       router.push(appHref(url, role));
       Notifications.clearLastNotificationResponse();

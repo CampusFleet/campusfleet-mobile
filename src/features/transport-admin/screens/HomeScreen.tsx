@@ -12,6 +12,7 @@ import {
   Clock,
   Compass,
   CreditCard,
+  Fuel,
   GraduationCap,
   Navigation,
   ScanFace,
@@ -87,6 +88,7 @@ export function HomeScreen() {
         <ListRow label="Daily bookings" hint="Seat reservations and cancellations" icon={icon(CalendarCheck)} onPress={() => router.push(to("academics/reservations"))} />
         <ListRow label="Students and passes" hint="Search students, suspend or restore transport" icon={icon(GraduationCap)} onPress={() => router.push(to("academics/students"))} />
         <ListRow label="Fees and payments" hint="Payments, zone fees, fares and refunds" icon={icon(CreditCard)} onPress={() => router.push(to("billing"))} />
+        <ListRow label="Fuel" hint="Refuels, fuel drops, km/L, prices and cost" icon={icon(Fuel)} onPress={() => router.push(to("fuel"))} />
       </View>
 
       <View style={{ gap: 10 }}>

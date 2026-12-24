@@ -71,6 +71,7 @@ describe("transport admin web URLs open in the app", () => {
     "/transport-admin/academics/students",
     "/transport-admin/academics/reservations",
     "/transport-admin/billing",
+    "/transport-admin/fuel",
     "/transport-admin/salary",
     "/transport-admin/demand",
     "/transport-admin/maintenance",
@@ -88,5 +89,12 @@ describe("transport admin web URLs open in the app", () => {
   ])("%s", async (url: string) => {
     await renderRouter(routes, { initialUrl: url });
     expect(screen).toHavePathname(url);
+  });
+});
+describe("fuel-drop push link", () => {
+  it("opens the Fuel screen with the event", async () => {
+    await renderRouter(routes, { initialUrl: "/transport-admin/fuel?tab=events&event=ev_1" });
+    expect(screen).toHavePathname("/transport-admin/fuel");
+    expect(screen).toHaveSearchParams({ tab: "events", event: "ev_1" });
   });
 });

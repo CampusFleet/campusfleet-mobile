@@ -161,6 +161,12 @@ export const BusMonitorDetailSchema = z.looseObject({
     })
     .nullish()
     .transform((v) => v ?? null),
+  /** Latest fuel / odometer from the recorder (web BusMonitorDetail.fuel); fuelL null = no fuel sensor. */
+  fuel: z
+    .object({ at: z.string(), fuelL: z.number().nullable().catch(null), odometerKm: z.number().nullable().catch(null) })
+    .nullish()
+    .catch(null)
+    .transform((v) => v ?? null),
   gateDevices: z.array(z.looseObject({ id: z.union([str, num]).transform(String), deviceMac: z.string().catch(""), kind: z.string().catch(""), door: z.string().catch("") })).catch([]),
   todayTrips: z.array(
     z.looseObject({
