@@ -61,22 +61,8 @@ jobs:
         id: fp
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          native=false
-          [ "${{ inputs.mode }}" = "apk" ] && native=true
-          mkdir -p /tmp/latest
-          gh release download --repo "${{ github.repository }}" --pattern 'runtime-*.txt' --dir /tmp/latest 2>/dev/null || echo "No runtime files on the latest release yet."
-          for v in student staff; do
-            git checkout -- app.json
-            APP_VARIANT=$v node scripts/ci-native-config.mjs > /dev/null
-            fp=$(APP_VARIANT=$v npx expo-updates fingerprint:generate --platform android | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).hash))')
-            echo "fp_$v=$fp" >> "$GITHUB_OUTPUT"
-            old=$(cat /tmp/latest/runtime-$v.txt 2>/dev/null || true)
-            echo "$v: fingerprint $fp, latest APK ${old:-none}"
-            [ "$fp" = "$old" ] || native=true
-          done
-          echo "native=$native" >> "$GITHUB_OUTPUT"
-          echo "Native code changed: $native"
+          FORCE_NATIVE: ${{ inputs.mode == 'apk' }}
+        run: bash scripts/native-plan.sh
 
   # Two store apps from one codebase (app.config.ts): CampusFleet (students, teachers) and CampusFleet Staff.
   build:

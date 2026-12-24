@@ -6,21 +6,26 @@ on:
   push:
     branches-ignore: [main]
 
+# A branch push and its pull request share one group: the newer run replaces the older one.
 concurrency:
-  group: verify-${{ github.ref }}
+  group: verify-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
+# Part of the app config, so of the native fingerprint (same as build-mobile.yml).
+env:
+  GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+  GOOGLE_SERVICES_JSON_STAFF: ${{ secrets.GOOGLE_SERVICES_JSON_STAFF }}
+  GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
+  EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
+
 jobs:
-  # Fast checks on every PR / branch push: types and Android JS bundle.
-  check:
+  # Independent checks run side by side; the run takes as long as the slowest one (about 1.5 minutes).
+  test:
+    name: Types and tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    outputs:
-      native: ${{ steps.changes.outputs.native }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -28,41 +33,65 @@ jobs:
       - run: npm ci || npm install
       - run: npx tsc --noEmit
       - run: npx jest --ci
-      # The same JS step Gradle runs for a release APK (it differs from `expo export`), for both store apps.
-      - name: Release bundle (export:embed) for both apps
-        run: |
-          for v in student staff; do
-            mkdir -p /tmp/embed-$v/assets
-            APP_VARIANT=$v NODE_ENV=production npx expo export:embed --platform android --dev false \
-              --entry-file node_modules/expo-router/entry.js \
-              --bundle-output /tmp/embed-$v/index.android.bundle --assets-dest /tmp/embed-$v/assets
-          done
       - name: Both app configs resolve
         run: |
           npx expo config --type public > /dev/null
           APP_VARIANT=staff npx expo config --type public > /dev/null
-      - name: Bundle the app for Android & iOS
-        run: |
-          npx expo export --platform android --output-dir /tmp/export-android
-          npx expo export --platform ios --output-dir /tmp/export-ios
-      - name: Did native code or config change?
-        id: changes
-        run: |
-          base="${{ github.event.before }}"
-          if [ "${{ github.event_name }}" = "pull_request" ]; then base="${{ github.event.pull_request.base.sha }}"; fi
-          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$base" 2>/dev/null; then
-            echo "native=true" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          if git diff --name-only "$base" HEAD | grep -qE '^(modules/|app\.json|package\.json|package-lock\.json|plugins/|eas\.json)'; then
-            echo "native=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "native=false" >> "$GITHUB_OUTPUT"
-          fi
 
-  # Slow Android compile runs only when native deps/config changed (or manually).
+  # Android: the same JS step Gradle runs for a release APK (export:embed differs from `expo export`).
+  bundle:
+    name: Bundle (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [student, staff, ios]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci || npm install
+      - name: Android release bundle
+        if: matrix.target != 'ios'
+        env:
+          APP_VARIANT: ${{ matrix.target }}
+          NODE_ENV: production
+        run: |
+          mkdir -p /tmp/embed/assets
+          npx expo export:embed --platform android --dev false --entry-file node_modules/expo-router/entry.js \
+            --bundle-output /tmp/embed/index.android.bundle --assets-dest /tmp/embed/assets
+      - name: iOS bundle
+        if: matrix.target == 'ios'
+        run: npx expo export --platform ios --output-dir /tmp/export-ios
+
+  # Same rule as the main build: compile Android only when the change would need a new APK. A JavaScript-only
+  # change ships over the air after merge, so the 20-minute compile would test nothing new.
+  native:
+    name: Native fingerprint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      native: ${{ steps.changes.outputs.native }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci || npm install
+      - name: Did native code change? (fingerprint vs latest APK)
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/native-plan.sh
+
+  # Slow Android compile runs only when the native fingerprint changed (or manually).
   android:
-    needs: check
-    if: needs.check.outputs.native == 'true' || github.event_name == 'workflow_dispatch'
+    needs: native
+    if: needs.native.outputs.native == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -77,48 +106,8 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - run: npm ci || npm install
-      - name: Configure Firebase google-services.json
-        env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: |
-          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
-          else
-            node -e '
-              const fs = require("fs");
-              const cfg = JSON.parse(fs.readFileSync("app.json", "utf8"));
-              if (cfg.expo?.android) delete cfg.expo.android.googleServicesFile;
-              fs.writeFileSync("app.json", JSON.stringify(cfg, null, 2) + "\n");
-            '
-          fi
-
-      - name: Configure Google Maps Android API key
-        env:
-          GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
-        run: |
-          if [ -n "$GOOGLE_MAPS_ANDROID_API_KEY" ]; then
-            node -e '
-              const fs = require("fs");
-              const key = process.env.GOOGLE_MAPS_ANDROID_API_KEY;
-              if (!/^AIza[0-9A-Za-z_-]{35}$/.test(key)) {
-                console.error("GOOGLE_MAPS_ANDROID_API_KEY does not match expected AIza... format (len=" + key.length + ").");
-                process.exit(1);
-              }
-              const cfg = JSON.parse(fs.readFileSync("app.json", "utf8"));
-              cfg.expo.plugins = (cfg.expo.plugins || []).filter((p) =>
-                Array.isArray(p) ? p[0] !== "react-native-maps" : p !== "react-native-maps"
-              );
-              cfg.expo.plugins.push([
-                "react-native-maps",
-                { androidGoogleMapsApiKey: key }
-              ]);
-              fs.writeFileSync("app.json", JSON.stringify(cfg, null, 2) + "\n");
-            '
-            echo "Google Maps Android API key configured."
-          else
-            echo "::warning::GOOGLE_MAPS_ANDROID_API_KEY secret not set; skipping Google Maps key injection."
-          fi
-
+      - name: Native config from secrets (same as the APK build)
+        run: node scripts/ci-native-config.mjs
       - name: Prebuild Android
         run: npx expo prebuild -p android --clean
       - name: Compile Android debug (arm64-v8a only)
