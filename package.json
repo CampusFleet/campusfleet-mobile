@@ -53,6 +53,8 @@
     "@testing-library/react-native": "^14.1.1",
     "@types/node": "^26.6.12",
     "@types/react": "~19.3.0",
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~58.0.4",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -62,7 +64,8 @@
     "web": "expo start --web",
     "test": "jest",
     "typecheck": "tsc --noEmit",
-    "sync-core": "node scripts/sync-core.mjs"
+    "sync-core": "node scripts/sync-core.mjs",
+    "lint": "expo lint"
   },
   "private": true,
   "jest": {
