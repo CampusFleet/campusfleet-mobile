@@ -313,11 +313,7 @@ export function SeatPrefsCard() {
 
   return (
     <Card>
-      <CardHeader
-        icon={<Armchair size={20} color={colors.primary} />}
-        title="Seat preferences"
-        info={{ text: "Your seat is given to you when the bus is planned. We follow these choices when we can." }}
-      />
+      <CardHeader icon={<Armchair size={20} color={colors.primary} />} title="Seat preferences" subtitle="Your seat is assigned by the boarding chart. It uses these when it can." />
       {!prefs.data ? (
         <Skeleton lines={2} height={44} />
       ) : (
@@ -440,11 +436,7 @@ export function ShiftPrefsCard() {
   );
   return (
     <Card>
-      <CardHeader
-        icon={<Clock size={20} color={colors.primary} />}
-        title="Shift preferences"
-        info={{ text: "Choose an earlier or later bus than your class's usual one. We use your choice when we plan the buses for the day." }}
-      />
+      <CardHeader icon={<Clock size={20} color={colors.primary} />} title="Shift preferences" subtitle="Pick a different bus shift than your class default. The boarding chart uses these when a trip exists." />
       {!d ? (
         q.isError ? <Alert tone="warning">{q.error.message}</Alert> : <Skeleton lines={2} height={44} />
       ) : d.isTodayOff ? (

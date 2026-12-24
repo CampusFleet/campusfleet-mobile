@@ -85,7 +85,7 @@ function AppearanceCard() {
   const { colors, mode, setMode } = useTheme();
   return (
     <Card>
-      <CardHeader icon={<Moon size={20} color={colors.primary} />} title="Appearance" />
+      <CardHeader icon={<Moon size={20} color={colors.primary} />} title="Appearance" subtitle="Dark mode uses pure black, easy on OLED screens." />
       <Segmented<ThemeMode>
         value={mode}
         onChange={setMode}
@@ -166,8 +166,7 @@ function NotificationsCard({ email }: { email: string | null }) {
             <View style={[styles.divider, { backgroundColor: colors.border }]} />
             <Toggle
               label="Call me when my bus is 5 min away"
-              description="Your phone rings like a call on the way to campus."
-              info={{ text: "A voice tells you when the bus will reach your stop. You always get a notification at 10 and 5 minutes." }}
+              description="On the way to campus, your phone rings like a call and a voice tells you when the bus will reach your stop. You always get a notification at 10 and 5 minutes."
               value={prefs.data.arrivalCall}
               onChange={(v) => setPref("arrivalCall", v)}
             />

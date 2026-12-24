@@ -11,7 +11,7 @@ import QRCode from "react-native-qrcode-svg";
 import { File, Paths } from "expo-file-system";
 import * as IntentLauncher from "expo-intent-launcher";
 import { Clock, Maximize2, Minimize2, QrCode, Share2, ShieldCheck } from "lucide-react-native";
-import { Alert, Badge, Button, Card, EmptyState, QueryState, Screen, Segmented, Skeleton, WithInfo } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, QueryState, Screen, Segmented, Skeleton } from "@/components/ui";
 import { RADII, SPACING, TYPE } from "@/constants/theme";
 import { useTheme } from "@/lib/theme-context";
 import { useBoardingLocks, useRollingToken } from "@/features/crew/api";
@@ -81,7 +81,7 @@ function BusQr({ trip }: { trip: DutyTrip }) {
     <>
       <View style={{ gap: 2 }}>
         <Text accessibilityRole="header" style={[TYPE.pageTitle, { color: colors.foreground }]}>Bus door QR</Text>
-        <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Students scan this code with their phone to check in.</Text>
+        <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Students scan this code with their phone to check in. No card needed.</Text>
       </View>
       <Segmented<View3>
         value={view}
@@ -186,10 +186,8 @@ function SeatSheet({ trip, onShare }: { trip: DutyTrip; onShare: (ref: any, name
   if (!seats.length) return <Alert tone="warning">This bus has no seat count set. Ask the transport office to add it.</Alert>;
   return (
     <Card>
-      <WithInfo label="Seat QR stickers" info={{ text: "Backup codes for the depot team to print and stick on each seat back, for when the door screen is off." }}>
-        <Text style={[TYPE.sectionTitle, { color: colors.foreground }]}>Seat QR stickers</Text>
-      </WithInfo>
-      <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Tap a code to share or print it.</Text>
+      <Text style={[TYPE.sectionTitle, { color: colors.foreground }]}>Seat QR stickers</Text>
+      <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Backup codes for the depot team to print and stick on each seat back. Tap a code to share or print it.</Text>
       <View style={styles.seatGrid}>
         {seats.map((n) => (
           <View key={n} style={[styles.seatCard, { borderColor: colors.border, backgroundColor: colors.subtle }]}>

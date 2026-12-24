@@ -19,7 +19,7 @@ import {
   SlidersHorizontal,
   Users,
 } from "lucide-react-native";
-import { Badge, Card, ListRow, Screen, Stat, WithInfo } from "@/components/ui";
+import { Badge, Card, ListRow, Screen, Stat } from "@/components/ui";
 import { TYPE } from "@/constants/theme";
 import { usePortalHref } from "@/navigation/hrefs";
 import { useTheme } from "@/lib/theme-context";
@@ -63,21 +63,18 @@ export function HomeScreen() {
       <Card>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <ScanFace size={20} color={colors.primary} />
-          <View style={{ flex: 1 }}>
-            <WithInfo label="Boarding checks" info={{ text: "The backup QR pass always works when crew scan it. Your transport engineer sets these checks." }}>
-              <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>Boarding checks</Text>
-            </WithInfo>
-          </View>
+          <Text style={[TYPE.bodyStrong, { color: colors.foreground, flex: 1 }]}>Boarding checks</Text>
           {settings.data ? <Badge tone={checks.length ? "green" : "amber"}>{checks.length ? `${checks.length} on` : "None on"}</Badge> : null}
         </View>
         <Text style={[TYPE.body, { color: colors.mutedForeground }]}>
           {settings.data
             ? checks.length
-              ? `Students board with ${joinWays(checks)}.`
+              ? `Students board with ${joinWays(checks)}. The backup QR pass always works when crew scan it.`
               : "No boarding check is on. Crew can still scan the backup QR pass."
             : settings.isError
               ? "Could not load the boarding checks."
-              : "Loading…"}
+              : "Loading…"}{" "}
+          Your transport engineer sets these.
         </Text>
       </Card>
 

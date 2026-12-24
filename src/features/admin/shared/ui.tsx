@@ -18,7 +18,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check, ChevronDown, Search, X } from "lucide-react-native";
-import { Alert as InlineAlert, IconButton, Input, useInfoRow, WithInfo, type InfoProp } from "@/components/ui";
+import { Alert as InlineAlert, IconButton, Input } from "@/components/ui";
 import { RADII, SPACING, TYPE } from "@/constants/theme";
 import { useTheme } from "@/lib/theme-context";
 
@@ -196,33 +196,26 @@ export function ToggleRow({
   value,
   onChange,
   disabled = false,
-  info,
 }: {
   label: string;
   description?: string;
   value: boolean;
   onChange: (v: boolean) => void;
   disabled?: boolean;
-  /** ⓘ after the label (also an "About …" screen reader action on the row). */
-  info?: InfoProp;
 }) {
   const { colors } = useTheme();
-  const tip = useInfoRow(info, label, () => !disabled && onChange(!value));
   return (
     <Pressable
       accessibilityRole="switch"
       accessibilityState={{ checked: value, disabled }}
       accessibilityLabel={label}
       accessibilityHint={description}
-      {...tip.a11y}
       disabled={disabled}
       onPress={() => onChange(!value)}
       style={[styles.toggle, { borderColor: colors.border, backgroundColor: colors.card, opacity: disabled ? 0.55 : 1 }]}
     >
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <WithInfo info={info} label={label} open={tip.open} onOpenChange={tip.setOpen}>
-          <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{label}</Text>
-        </WithInfo>
+        <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{label}</Text>
         {description ? <Text style={[TYPE.label, { color: colors.mutedForeground }]}>{description}</Text> : null}
       </View>
       <Switch
@@ -376,15 +369,12 @@ export function Muted({ children, style }: { children: ReactNode; style?: StyleP
   return <Text style={[TYPE.label, { color: colors.mutedForeground }, style]}>{children}</Text>;
 }
 
-/** Section heading. `info` adds an ⓘ tip after it (sheet title = the heading text). */
-export function Title({ children, info }: { children: ReactNode; info?: InfoProp }) {
+export function Title({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
   return (
-    <WithInfo info={info} label={typeof children === "string" ? children : "this section"}>
-      <Text accessibilityRole="header" style={[TYPE.sectionTitle, { color: colors.foreground }]}>
-        {children}
-      </Text>
-    </WithInfo>
+    <Text accessibilityRole="header" style={[TYPE.sectionTitle, { color: colors.foreground }]}>
+      {children}
+    </Text>
   );
 }
 

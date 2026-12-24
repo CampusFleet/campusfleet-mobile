@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { Alert as NativeAlert, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { FileText, Plus, Send, Trash2 } from "lucide-react-native";
-import { Alert, Badge, Button, Card, Field, IconButton, Input, QueryState, Screen, Skeleton, WithInfo } from "@/components/ui";
+import { Alert, Badge, Button, Card, Field, IconButton, Input, QueryState, Screen, Skeleton } from "@/components/ui";
 import { SPACING, TYPE } from "@/constants/theme";
 import { useTheme } from "@/lib/theme-context";
 import { CardHeader } from "@/features/shared/ui";
@@ -103,12 +103,9 @@ function Terms({ versions, contactEmail }: { versions: TermsVersion[]; contactEm
     <>
       <View style={{ gap: SPACING.xs }}>
         <Text style={[TYPE.pageTitle, { color: colors.foreground }]}>Terms and Conditions</Text>
-        <WithInfo
-          label="Terms and Conditions"
-          info={{ text: "Every user is emailed a summary. From the effective date they must accept the new terms or delete their account." }}
-        >
-          <Muted>Publish an update at least {TERMS_MIN_NOTICE_DAYS} days before it takes effect.</Muted>
-        </WithInfo>
+        <Muted>
+          Publish an update with an effective date at least {TERMS_MIN_NOTICE_DAYS} days away. Every user is emailed a summary; from that date they must accept or delete their account.
+        </Muted>
         <Button variant="ghost" label="Open the public page" onPress={() => void WebBrowser.openBrowserAsync(TERMS_URL)} />
       </View>
       {!contactEmail ? <Alert tone="warning">No contact email is set. Set TERMS_CONTACT_EMAIL (or GMAIL_USER) on the website so users can write to you about the terms.</Alert> : null}

@@ -109,7 +109,7 @@ export function HomePickup({
 
   return (
     <Card>
-      <CardHeader icon={<MapPin size={20} color={colors.primary} />} title={title} subtitle="We suggest the nearest bus stop" />
+      <CardHeader icon={<MapPin size={20} color={colors.primary} />} title={title} subtitle="We suggest the nearest stop on a bus route" />
       <Field label="Home address" error={showErrors && !home ? "Choose your home location" : showErrors && home && home.address.trim().length < 3 ? "Add your home address" : null}>
         <View>
           <Input

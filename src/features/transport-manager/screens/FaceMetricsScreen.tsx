@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { CheckCircle2, XCircle } from "lucide-react-native";
-import { Alert, Badge, Button, Card, Field, Input, QueryState, Screen, SectionTitle, Skeleton, Stat, WithInfo } from "@/components/ui";
+import { Alert, Badge, Button, Card, Field, Input, QueryState, Screen, SectionTitle, Skeleton, Stat } from "@/components/ui";
 import { useTheme } from "@/lib/theme-context";
 import { useFaceMetrics } from "../api";
 import { BadgeRow, Body, Muted, PickerField, StatCell, StatGrid } from "../components/kit";
@@ -24,9 +24,7 @@ export function FaceMetricsScreen() {
       .join(",");
   return (
     <Screen onRefresh={() => q.refetch()}>
-      <WithInfo label="Face ID metrics" info={{ text: "Use these numbers for the go / no-go decision on face boarding." }}>
-        <Body>Face-camera accuracy, speed and device health.</Body>
-      </WithInfo>
+      <Body>Face-camera accuracy, speed and device health. Use these numbers for the go / no-go decision.</Body>
       <PickerField
         label="Period"
         value={days}
@@ -69,7 +67,7 @@ export function FaceMetricsScreen() {
                 />
               </StatCell>
             </StatGrid>
-            <Muted>Unusable frames: blurred, too small or side-on. Stale queues: uploads older than 1 hour.</Muted>
+            <Muted>Unusable frames are blurred, too small or side-on. Stale queues are devices with uploads older than 1 hour.</Muted>
             <Card>
               <SectionTitle>Outcomes</SectionTitle>
               {Object.keys(m.outcomes).length === 0 ? (

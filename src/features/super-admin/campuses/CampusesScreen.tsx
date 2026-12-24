@@ -6,7 +6,7 @@
 import { useMemo, useState } from "react";
 import { Alert as RNAlert, Text, View } from "react-native";
 import { Building2, MapPin, Pencil, Phone, Plus, Trash2, UserCog } from "lucide-react-native";
-import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, QueryState, Screen, Skeleton, Stat, WithInfo } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, QueryState, Screen, Skeleton, Stat } from "@/components/ui";
 import { SPACING, TYPE } from "@/constants/theme";
 import { useTheme } from "@/lib/theme-context";
 import { useCampuses, useDeleteCampus, useDirectory, useSaveCampus, useSetUserCampus, useStops, useZones, type CampusInput } from "@/features/admin/api";
@@ -123,9 +123,7 @@ function Campuses({
     <>
       <View style={{ gap: SPACING.xs }}>
         <Text style={[TYPE.pageTitle, { color: colors.foreground }]}>Campuses</Text>
-        <WithInfo label="Campuses" info={{ text: "Administrators manage the fee zones of their own campus." }}>
-          <Muted>Add, edit and remove campuses.</Muted>
-        </WithInfo>
+        <Muted>Add, edit and remove campuses. Administrators manage fee zones for their campus.</Muted>
       </View>
       {notice.node}
       <Button label="Add campus" icon={<Plus size={18} color={colors.primaryForeground} />} onPress={openCreate} />

@@ -342,8 +342,7 @@ function OnboardingForm({ userId, email, sessionName }: { userId: string; email:
           <CardHeader
             icon={<Camera size={20} color={colors.primary} />}
             title="3. Pass photo"
-            subtitle="Taken live with your front camera."
-            info={{ text: "Conductors look at this photo to check it is you when you board." }}
+            subtitle="Taken live with your front camera. Conductors check it when you board."
             action={photo ? <Badge tone="green" dot>Done</Badge> : <Badge tone="amber">Needed</Badge>}
           />
           <View style={styles.photoRow}>

@@ -9,7 +9,7 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { Armchair, ChevronLeft, ChevronRight, ExternalLink, Film, Play, RefreshCw, Video } from "lucide-react-native";
-import { Alert, Badge, Button, Card, EmptyState, IconButton, SectionTitle, Skeleton, WithInfo } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, IconButton, SectionTitle, Skeleton } from "@/components/ui";
 import { RADII } from "@/constants/theme";
 import { API_BASE_URL } from "@/lib/config";
 import { useTheme } from "@/lib/theme-context";
@@ -83,9 +83,7 @@ export function LiveTab({ detail }: { detail: BusMonitorDetail }) {
         {note ? <Alert tone={note.ok ? "success" : "warning"}>{note.text}</Alert> : null}
         <Button size="lg" label={`Watch ${channel} live`} icon={<Play size={18} color={colors.primaryForeground} />} loading={live.isPending} disabled={channels.length === 0} onPress={watch} />
         <Button variant="secondary" label="Check now" icon={<RefreshCw size={16} color={colors.primary} />} loading={check.isPending} onPress={checkNow} />
-        <WithInfo label="Live camera" info={{ text: "Video opens in the phone's player. To keep a picture, take a screenshot." }}>
-          <Muted>Video uses the bus's 4G data. Every view is logged.</Muted>
-        </WithInfo>
+        <Muted>Video opens in the phone's player and uses the bus's 4G data. Every view is logged. To keep a picture, use the phone's screenshot.</Muted>
       </Card>
       <SeatCheckCard busId={bus.id} />
     </>

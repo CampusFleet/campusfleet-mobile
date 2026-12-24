@@ -122,11 +122,7 @@ function TeacherBusCard() {
 
   return (
     <Card>
-      <CardHeader
-        icon={<BusFront size={20} color={colors.primary} />}
-        title="My bus"
-        info={{ text: "Pick your route, stop, buses and days. The boarding chart puts you on that bus and gives teachers the front seats first." }}
-      />
+      <CardHeader icon={<BusFront size={20} color={colors.primary} />} title="My bus" subtitle="Teachers get the front seats on the bus." />
       <QueryState query={q} skeleton={<Skeleton lines={2} height={52} />}>
         {(d) =>
           !d.ready ? (

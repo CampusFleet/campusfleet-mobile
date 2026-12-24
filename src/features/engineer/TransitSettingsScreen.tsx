@@ -10,7 +10,7 @@ import { Alert, Badge, Button, Card, QueryState, Screen, Skeleton } from "@/comp
 import { SPACING, TYPE } from "@/constants/theme";
 import { useTheme } from "@/lib/theme-context";
 import { useResetCampusSettings, useSaveTransitSettings, useTransitSettings } from "./api";
-import { CardHeader, Choices, Stepper, SwitchRow, kitStyles } from "./components/kit";
+import { CardHeader, Choices, Lead, Stepper, SwitchRow, kitStyles } from "./components/kit";
 import { activeLockCount as activeCount, attendanceModeFor as modeFor, formatHoursMins } from "./logic";
 import type { TransportSettings, ValidationLocks } from "./schemas";
 
@@ -19,7 +19,7 @@ type LockKey = "faceId" | "rfid" | "staticQr";
 const LOCKS: { key: LockKey; title: string; tag: string; recommended?: boolean; description: string; Icon: typeof ScanFace }[] = [
   { key: "faceId", title: "Face ID", tag: "MobileFaceNet ONNX", recommended: true, description: "Door cameras identify students by face. No phone or card needed.", Icon: ScanFace },
   { key: "rfid", title: "RFID smart card", tag: "MIFARE Classic 1K / NFC", description: "Students tap a card on the door reader (ESP32/RC522). Works offline and syncs later.", Icon: CreditCard },
-  { key: "staticQr", title: "Bus QR (ESP32 display or poster)", tag: "GPS geofence checked", description: "Students scan the QR on the bus display or door poster, near the bus.", Icon: ScanLine },
+  { key: "staticQr", title: "Bus QR (ESP32 display or poster)", tag: "GPS geofence checked", description: "Students scan the rolling QR on the bus display, or the door poster, with their phone while near the bus.", Icon: ScanLine },
 ];
 
 const DEFAULTS: TransportSettings = {
@@ -146,6 +146,7 @@ export function TransitSettingsScreen() {
 
   return (
     <Screen onRefresh={() => Promise.all([first.refetch(), query.refetch()])}>
+      <Lead>Boarding checks, walking distance, ride time, roll call timing and bus switch rules.</Lead>
       <QueryState query={query} skeleton={<Skeleton lines={4} height={120} />}>
         {() =>
           !settings || waitingForTarget ? (
@@ -189,8 +190,7 @@ export function TransitSettingsScreen() {
                 <CardHeader
                   icon={<ScanFace size={18} color={colors.primary} />}
                   title="Boarding checks"
-                  subtitle="How students check in at the bus door."
-                  info={{ text: "All checks that are on work at the same time. A student is only counted once." }}
+                  subtitle="Turn on the ways students can check in at the bus door. All active checks work at the same time; a student is only counted once."
                 />
                 <View style={[kitStyles.between, { alignItems: "center" }]}>
                   <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{activeCount(settings.validationLocks)} of 3 checks on</Text>

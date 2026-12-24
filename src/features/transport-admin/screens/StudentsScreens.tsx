@@ -52,7 +52,7 @@ export function StudentsScreen() {
   const stopName = (id: string) => cs.data?.stops.find((st) => st.id === id)?.name || "Stop not set";
   return (
     <Screen onRefresh={() => Promise.all([cs.refetch(), settings.refetch()])}>
-      <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Class, pickup stop, pass photo and transport access for each student.</Text>
+      <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Class, pickup stop, emergency contact, pass photo and transport access for each student.</Text>
       <SearchField value={q} onChange={setQ} placeholder="Name, email, student ID or class" label="Search students" />
       <Chips<Filter>
         label="Filter students"
@@ -187,7 +187,7 @@ export function StudentDetailScreen({ studentId }: { studentId: string }) {
               <Button variant={s.transportAccessSuspended ? "success" : "danger"} label={s.transportAccessSuspended ? "Restore transport" : "Suspend transport"} loading={access.isPending} onPress={toggle} />
               <Button variant="secondary" label="Move to another class" onPress={() => (setClassId(s.classId || ""), setSheetError(null), setClassOpen(true))} />
               <Button variant="secondary" label="Replace pass photo" icon={<Camera size={16} color={colors.foreground} />} onPress={() => (setPhoto(null), setCamera(true))} />
-              {s.photoLocked ? <Text style={[TYPE.label, { color: colors.mutedForeground }]}>The pass photo is locked so passes cannot be shared. Only staff can replace it.</Text> : null}
+              {s.photoLocked ? <Text style={[TYPE.label, { color: colors.mutedForeground }]}>The pass photo is locked so students cannot share passes or swap ID cards. Only staff can replace it.</Text> : null}
             </>
           )
         }

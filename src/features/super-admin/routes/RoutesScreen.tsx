@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Alert as RNAlert, Text, View } from "react-native";
 import { router } from "expo-router";
 import { ArrowDown, ArrowRight, ArrowUp, Building2, MapPin, Plus, Route as RouteIcon, Trash2, X } from "lucide-react-native";
-import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, QueryState, Screen, Skeleton, WithInfo } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, QueryState, Screen, Skeleton } from "@/components/ui";
 import { TransitMap } from "@/components/TransitMap";
 import { RADII, SPACING, TYPE } from "@/constants/theme";
 import { fetchRoadPath } from "@/lib/directions";
@@ -83,9 +83,7 @@ function Routes({ data }: { data: RoutesData }) {
     <>
       <View style={{ gap: SPACING.xs }}>
         <Text style={[TYPE.pageTitle, { color: colors.foreground }]}>Inter-campus routes</Text>
-        <WithInfo label="Inter-campus routes" info={{ text: "Inter-campus trips use these corridors, or create a direct one when none exists." }}>
-          <Muted>Shuttle corridors between campuses.</Muted>
-        </WithInfo>
+        <Muted>Shuttle corridors between campuses. Inter-campus trips use them, or create a direct one when none exists.</Muted>
       </View>
       {notice.node}
       <Button label="Create route" icon={<Plus size={18} color={colors.primaryForeground} />} onPress={openCreate} />

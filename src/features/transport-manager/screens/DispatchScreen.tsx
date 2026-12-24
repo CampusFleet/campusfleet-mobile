@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { Alert as NativeAlert, StyleSheet, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Plus, X } from "lucide-react-native";
-import { Alert, Badge, Button, Card, EmptyState, IconButton, QueryState, Screen, SectionTitle, Skeleton, WithInfo } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, IconButton, QueryState, Screen, SectionTitle, Skeleton } from "@/components/ui";
 import { RADII } from "@/constants/theme";
 import { useTheme } from "@/lib/theme-context";
 import { useDispatchAction, useDispatchBoard, type DispatchActionBody } from "../api";
@@ -124,9 +124,7 @@ function Board({ board }: { board: DispatchBoard }) {
           options={groups.map((g) => ({ value: g.shift.id, label: `${g.shift.start ? `${g.shift.start} ` : ""}${g.shift.name} (${g.runs.length})` }))}
         />
       )}
-      <WithInfo label="Today's trips" info={{ text: "A bus's regular driver, conductor and route are set by the transport admin." }}>
-        <Muted>Changes here apply to this run only.</Muted>
-      </WithInfo>
+      <Muted>Changes here apply to this run only. A bus's regular driver, conductor and route are set by the transport admin.</Muted>
       {visible.map(({ shift, runs }) => (
         <View key={shift.id} style={{ gap: 12 }}>
           <SectionTitle>{`${shift.start ? `${shift.start} · ` : ""}${shift.name}${shift.direction === "HOME_TO_CAMPUS" ? " · To campus" : shift.direction === "CAMPUS_TO_HOME" ? " · From campus" : ""}`}</SectionTitle>
