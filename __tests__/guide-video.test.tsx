@@ -31,7 +31,7 @@ jest.mock("expo-secure-store", () => ({
     mockStore[k] = v;
   }),
 }));
-// Mutable copy of the generated data, so a test can add the "attendance" entry the next upload will publish.
+// Mutable copy of the generated data, so a test can remove the "attendance" entry.
 jest.mock("@/features/shared/guideVideoData", () => {
   const actual = jest.requireActual("@/features/shared/guideVideoData");
   return { ...actual, GUIDE_VIDEO_DATA: { ...actual.GUIDE_VIDEO_DATA } };
@@ -86,30 +86,27 @@ describe("GuideVideoCard", () => {
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(v.portrait.url);
     expect(screen.queryByTestId("expo-video-view")).toBeNull();
   });
-  it("help section: the role's video and the overview", async () => {
+  it("help section: the role's video, the overview and How attendance works", async () => {
+    const att = attendanceVideo();
+    expect(att).not.toBeNull();
     await render(<GuideVideoSection role="conductor" />);
     expect(screen.getByText("How the portal works")).toBeTruthy();
     expect(screen.getByText("Ek bus ka din: how all roles work together")).toBeTruthy();
+    expect(screen.getByText("How attendance works")).toBeTruthy();
     const posters = screen.getAllByTestId("guide-video-poster").map((p) => p.props.source.uri);
-    expect(posters).toEqual([guideVideoFor("conductor").portrait.poster, overviewVideo.portrait.poster]);
+    expect(posters).toEqual([guideVideoFor("conductor").portrait.poster, overviewVideo.portrait.poster, att!.portrait.poster]);
   });
-  it("help section: no attendance card while the data has no attendance video", async () => {
-    expect(attendanceVideo()).toBeNull();
-    await render(<GuideVideoSection role="transport_manager" />);
-    expect(screen.queryByText("How attendance works")).toBeNull();
-    expect(screen.getAllByTestId("guide-video-poster")).toHaveLength(2);
-  });
-  it("help section: third card “How attendance works” once the data has it", async () => {
+  it("help section: no attendance card when the data has no attendance video", async () => {
     const data = GUIDE_VIDEO_DATA as Record<string, unknown>;
-    const file = { url: "https://example.test/attendance-9x16.mp4", poster: "https://example.test/attendance-9x16.jpg", durationSec: 70 };
-    data.attendance = { title: "How attendance works", landscape: file, portrait: file };
+    const saved = data.attendance;
+    delete data.attendance;
     try {
-      await render(<GuideVideoSection role="conductor" />);
-      expect(screen.getByText("How attendance works")).toBeTruthy();
-      const posters = screen.getAllByTestId("guide-video-poster").map((p) => p.props.source.uri);
-      expect(posters).toEqual([guideVideoFor("conductor").portrait.poster, overviewVideo.portrait.poster, file.poster]);
+      expect(attendanceVideo()).toBeNull();
+      await render(<GuideVideoSection role="transport_manager" />);
+      expect(screen.queryByText("How attendance works")).toBeNull();
+      expect(screen.getAllByTestId("guide-video-poster")).toHaveLength(2);
     } finally {
-      delete data.attendance;
+      data.attendance = saved;
     }
   });
 });
