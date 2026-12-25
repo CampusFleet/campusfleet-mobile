@@ -4,8 +4,8 @@
  * Both must produce the same app config, because the runtime version is a fingerprint of it: an OTA update
  * only reaches APKs whose fingerprint matches.
  *
- * Env: GOOGLE_SERVICES_JSON, GOOGLE_SERVICES_JSON_STAFF (optional), GOOGLE_MAPS_ANDROID_API_KEY, APP_VARIANT,
- * GITHUB_ENV (to export GOOGLE_SERVICES_FILE_STAFF).
+ * Env: GOOGLE_SERVICES_JSON, GOOGLE_SERVICES_JSON_STAFF (optional), APP_VARIANT, GITHUB_ENV (to export
+ * GOOGLE_SERVICES_FILE_STAFF). Maps need no key: every platform uses MapLibre with OpenFreeMap / Carto tiles.
  */
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 
@@ -25,19 +25,6 @@ if (env.APP_VARIANT === "staff" && env.GOOGLE_SERVICES_JSON_STAFF) {
   writeFileSync("google-services-staff.json", env.GOOGLE_SERVICES_JSON_STAFF);
   if (env.GITHUB_ENV) appendFileSync(env.GITHUB_ENV, "GOOGLE_SERVICES_FILE_STAFF=./google-services-staff.json\n");
   process.env.GOOGLE_SERVICES_FILE_STAFF = "./google-services-staff.json";
-}
-
-const key = env.GOOGLE_MAPS_ANDROID_API_KEY || "";
-if (key) {
-  if (!/^AIza[0-9A-Za-z_-]{35}$/.test(key)) {
-    console.error(`GOOGLE_MAPS_ANDROID_API_KEY does not match the AIza… format (length ${key.length}).`);
-    process.exit(1);
-  }
-  cfg.expo.plugins = (cfg.expo.plugins || []).filter((p) => (Array.isArray(p) ? p[0] : p) !== "react-native-maps");
-  cfg.expo.plugins.push(["react-native-maps", { androidGoogleMapsApiKey: key }]);
-  console.log("Google Maps Android API key configured.");
-} else {
-  console.log("::warning::GOOGLE_MAPS_ANDROID_API_KEY not set; the Android map will not load.");
 }
 
 writeFileSync("app.json", JSON.stringify(cfg, null, 2) + "\n");

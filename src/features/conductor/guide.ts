@@ -2,19 +2,37 @@
  * Conductor "How it works", from platform src/lib/guides/conductor.ts (version 5). Wording follows the app's
  * screens (tabs instead of the web header, phone settings instead of browser settings, offline marks).
  */
+import { joinWays, normalizeLocks } from "@/lib/boarding-locks";
 import type { Locks } from "@/features/crew/schemas";
 import type { Guide } from "@/features/crew/help/types";
 
-/** How students mark themselves on board without the conductor, one phrase per method that is switched on. */
+/**
+ * How students mark themselves on board without the conductor, one phrase per switchable method that is on
+ * (platform docs/BOARDING_LAYERS.md layers 1, 2 and the ESP32 display, plus RFID).
+ */
 export function selfBoardingWays(locks: Locks): string {
+  const l = normalizeLocks(locks);
   const ways: string[] = [];
-  if (locks.faceId) ways.push("the cabin camera");
-  if (locks.staticQr) ways.push("the bus QR");
-  if (locks.rfid) ways.push("their RFID card");
-  return ways.length <= 1 ? ways[0] || "" : `${ways.slice(0, -1).join(", ")} or ${ways[ways.length - 1]}`;
+  if (l.gps) ways.push("“Mark me on the bus” (phone GPS)");
+  if (l.faceId) ways.push(l.faceIdBusIds.length ? "the cabin camera (Face ID buses only)" : "the cabin camera");
+  if (l.dynamicQr) ways.push("the bus door screen");
+  if (l.rfid) ways.push("their RFID card");
+  return joinWays(ways);
 }
+/** Conductor · Bus QR (spec "Screen copy"). Always on: a backup layer, not a setting. */
+export const LIVE_QR_TITLE = "Live check-in QR";
+export const liveQrDescription = (busNumber: string | number, stepSeconds = 2) =>
+  `Students of Bus ${busNumber} scan this if GPS or Face ID does not work. New code every ${stepSeconds} s.`;
+export const liveQrNote = (busNumber: string | number) => `Only students booked on Bus ${busNumber} today can use it.`;
+/** The server refused the code (403): this user is not crew of the bus today. */
+export const notCrewText = (busNumber: string | number) =>
+  `You are not crew of Bus ${busNumber} today, so its live QR cannot be shown here. Only the conductor or driver of this bus today can show it. Call the transport office if your duty is wrong.`;
+/** Conductor hub card for students without a phone (layer 6, always on). */
+export const BUS_CARD_CHECK_TITLE = "No phone? Check bus cards";
+export const BUS_CARD_CHECK_BODY =
+  "Ask two or more students to show their bus pass together. Same colour at the same second, clock running, photo matches the face, and your bus number.";
 
-/** The QR pass is always a backup (dynamicQr is retired on the server), so the scanner is the backup tool. */
+/** Scanning the bus pass is always on as a backup (never a setting), so the scanner is the backup tool. */
 export const SCAN_BUTTON_LABEL = "Scan a pass (backup)";
 
 export function conductorScanSteps(locks: Locks): string[] {
@@ -137,17 +155,32 @@ export const conductorGuide: Guide = {
       tryLabel: "Open wait requests",
     },
     {
-      id: "conductor-bus-qr",
-      title: "Show the bus door QR",
-      summary: "Students scan this code with their phone to check in.",
-      when: (ctx) => ctx.locks.staticQr,
+      id: "conductor-live-qr",
+      title: "Show the live check-in QR",
+      summary: "A backup for students whose GPS or Face ID check does not work.",
       steps: [
-        "Open Bus QR from the hub.",
-        "Choose “Live screen” to show a changing code at the door. Tap “Full screen”.",
-        "Or choose “Door poster” or “Seat QRs” and tap “Share” to save or print the image.",
+        `Open “${LIVE_QR_TITLE}” from the hub.`,
+        "Tap “Full screen” and hold the phone up for the student to scan with the CampusFleet app.",
+        "The code changes every 2 seconds, so a photo or screenshot of it does not work.",
+        "Only students booked on your bus for this shift can use it. Others are told which bus they are on.",
+        "It says you are not crew of this bus today? Only the conductor or driver of the bus today can show its QR. Call the transport office.",
       ],
       tryHref: "/conductor/bus-qr",
-      tryLabel: "Open Bus QR",
+      tryLabel: "Open the live QR",
+    },
+    {
+      id: "conductor-bus-cards",
+      title: "Check bus cards (no phone)",
+      summary: "Board a student whose phone is dead or who has no phone with them.",
+      steps: [
+        "Ask two or more students to show their bus pass together.",
+        "The colour changes every second and is the same on every card at the same second.",
+        "The clock must be running. A still picture is a screenshot.",
+        "The photo must match the face, and the card must show your bus number.",
+        `Then board the student with “${SCAN_BUTTON_LABEL}” → “Type code”, or in Manifest.`,
+      ],
+      tryHref: "/conductor/manifest",
+      tryLabel: "Open Manifest",
     },
     {
       id: "conductor-audit",

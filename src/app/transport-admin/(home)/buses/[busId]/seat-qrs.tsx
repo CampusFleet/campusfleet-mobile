@@ -1,12 +1,5 @@
-import { Stack, useLocalSearchParams } from "expo-router";
-import { SeatQrsScreen } from "@/features/transport-admin/screens/SeatQrsScreen";
-
+import { Redirect } from "expo-router";
+/** Seat QR stickers are retired (platform docs/BOARDING_LAYERS.md). Old links open the bus list. */
 export default function Route() {
-  const { busId } = useLocalSearchParams<{ busId: string }>();
-  return (
-    <>
-      <Stack.Screen options={{ title: "Seat QR codes" }} />
-      <SeatQrsScreen busId={Number(busId)} />
-    </>
-  );
+  return <Redirect href="/transport-admin/buses" />;
 }

@@ -6,7 +6,7 @@ export default function Route() {
   return (
     <>
       <Stack.Screen options={{ title: "How it works" }} />
-      <GuideScreen guide={superAdminGuide} />
+      <GuideScreen guide={superAdminGuide} role="super_admin" />
     </>
   );
 }

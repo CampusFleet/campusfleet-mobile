@@ -57,6 +57,7 @@ describe("transport manager portal", () => {
     "/transport-manager/trips",
     "/transport-manager/combine-buses",
     "/transport-manager/scan",
+    "/transport-manager/campus-qr",
     "/transport-manager/security",
     "/transport-manager/face-metrics",
     "/transport-manager/help",

@@ -1,4 +1,5 @@
 /** Pure helpers of the engineer screens (no React Native imports, unit-tested). */
+import { activeMethodCount, attendanceModeFor as modeForLocks, normalizeLocks, type AttendanceMode } from "@/lib/boarding-locks";
 import type { Box, CameraFunction, HardwareStatus, ValidationLocks } from "./schemas";
 
 /** "just now", "40 s ago", "5 min ago", "3 h ago", "2 days ago"; "" when no time. */
@@ -33,15 +34,43 @@ export function formatHoursMins(mins: number): string {
   return `${h} h ${m} min`;
 }
 
-/** Boarding checks that are on (the rotating QR pass is a permanent backup and does not count). */
-export const activeLockCount = (l: ValidationLocks) => [l.faceId, l.rfid, l.staticQr].filter(Boolean).length;
-
-/** Same as the server: one check on → that mode, more → ALL. */
-export function attendanceModeFor(l: ValidationLocks): string {
-  if (activeLockCount(l) !== 1) return "ALL";
-  return l.faceId ? "FACE_ID" : l.rfid ? "RFID" : "STATIC_QR";
+/** Boarding checks that are on: GPS check-in, Face ID, RFID, ESP32 door display (always-on backups do not count). */
+export const activeLockCount = (l: Partial<ValidationLocks>) => activeMethodCount(l);
+/**
+ * attendance_mode saved with the locks, like the server: exactly one of Face ID / RFID / ESP32 door display and
+ * nothing else → FACE_ID / RFID / DYNAMIC_QR; every other mix (GPS-only included) → ALL.
+ */
+export const attendanceModeFor = (l: Partial<ValidationLocks>): AttendanceMode => modeForLocks(l);
+export type LockKey = "gps" | "faceId" | "rfid" | "dynamicQr";
+export const KEEP_ONE_ON = "Keep at least one boarding check on: GPS check-in, Face ID, RFID smart card or ESP32 door display.";
+/** Switch one boarding check. Turning off the last one is refused with the message to show. */
+export function toggleLock(l: ValidationLocks, key: LockKey): { locks: ValidationLocks } | { error: string } {
+  const locks = normalizeLocks(l);
+  if (locks[key] && activeMethodCount(locks) <= 1) return { error: KEEP_ONE_ON };
+  return { locks: { ...locks, [key]: !locks[key] } };
 }
-
+/** Face ID runs on every bus ("all") or on the chosen pilot buses ("some"). */
+export type FaceIdScope = "all" | "some";
+export const faceIdScopeOf = (l: Pick<ValidationLocks, "faceIdBusIds">): FaceIdScope => (l.faceIdBusIds.length ? "some" : "all");
+/** "All buses" clears the pilot list; "Only these buses" keeps it (the engineer then picks buses). */
+export function setFaceIdScope(l: ValidationLocks, scope: FaceIdScope): ValidationLocks {
+  return scope === "all" ? { ...l, faceIdBusIds: [] } : l;
+}
+/** Add or remove one pilot bus (ids stay sorted and unique). */
+export function togglePilotBus(l: ValidationLocks, busId: number): ValidationLocks {
+  const ids = l.faceIdBusIds.includes(busId) ? l.faceIdBusIds.filter((id) => id !== busId) : [...l.faceIdBusIds, busId];
+  return normalizeLocks({ ...l, faceIdBusIds: ids });
+}
+/** Why the boarding checks cannot be saved yet, or null. An empty pilot list would mean "every bus". */
+export function faceIdScopeError(l: ValidationLocks, scope: FaceIdScope): string | null {
+  if (l.faceId && scope === "some" && l.faceIdBusIds.length === 0) return "Pick at least one bus for Face ID, or choose “All buses”.";
+  return null;
+}
+/** The `validationLocks` sent to POST /api/fleet/settings: exactly the six fields, normalised. */
+export function locksForSave(l: ValidationLocks): ValidationLocks {
+  const n = normalizeLocks(l);
+  return { gps: n.gps, gpsRadiusM: n.gpsRadiusM, faceId: n.faceId, faceIdBusIds: n.faceIdBusIds, rfid: n.rfid, dynamicQr: n.dynamicQr };
+}
 export const functionLabel = (f: CameraFunction) => {
   const on = [f.face && "face attendance", f.headcount && "head count", f.seats && "seat check"].filter(Boolean) as string[];
   if (!on.length) return "Off";

@@ -1,6 +1,5 @@
 /**
- * Shared types and logic for the manager's FleetMap (MapLibre on iOS/web: FleetMap.tsx; Google Maps on
- * Android: FleetMap.android.tsx), following src/components/TransitMap's approach: road-following route line
+ * Shared types and logic for the manager's FleetMap (MapLibre on every platform: FleetMap.tsx), following src/components/TransitMap's approach: road-following route line
  * from /api/geo/directions with a straight-line fallback, fit-to-content on first data.
  */
 import { useEffect, useMemo, useState } from "react";

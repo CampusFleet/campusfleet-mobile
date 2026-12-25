@@ -4,6 +4,7 @@
  * lib/super-admin/inter-campus-rsvp.ts). No trip ids: the server never sends them to riders.
  */
 import { z } from "zod";
+import { validationLocksSchema } from "@/lib/boarding-locks";
 
 const str = z.string();
 const nstr = z.string().nullish().transform((v) => v ?? null);
@@ -175,12 +176,8 @@ export const ChatSettingsSchema = z.object({
 export type ChatSettings = z.infer<typeof ChatSettingsSchema>;
 export const ChatSettingsResponse = z.object({ settings: ChatSettingsSchema });
 
-export const ValidationLocksSchema = z.object({
-  faceId: z.boolean().default(false),
-  dynamicQr: z.boolean().default(false),
-  rfid: z.boolean().default(false),
-  staticQr: z.boolean().default(false),
-});
+/** validation_locks, normalised like the web (gps missing → on, gpsRadiusM clamped, faceIdBusIds cleaned): lib/boarding-locks.ts. */
+export const ValidationLocksSchema = validationLocksSchema;
 export type Locks = z.infer<typeof ValidationLocksSchema>;
 export const FleetSettingsResponse = z.object({
   settings: z.object({ attendanceMode: z.string().nullish(), validationLocks: ValidationLocksSchema.nullish() }).nullish(),
@@ -193,6 +190,7 @@ export const SessionUserResponse = z.object({
       email: z.string().default(""),
       fullName: z.string().nullish(),
       role: z.string().default("student"),
+      campusId: z.string().nullish(),
       campus: z.string().nullish(),
       photoUrl: z.string().nullish(),
       phone: z.string().nullish(),

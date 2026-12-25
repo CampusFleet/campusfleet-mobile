@@ -105,12 +105,60 @@ export const WalletResponse = z.object({
 });
 export type Wallet = z.infer<typeof WalletResponse>;
 
+/** Bus and seat labels may arrive as numbers or strings; the app shows them as text ("37", "14", "A3"). */
+const nlabel = z
+  .union([z.string(), z.number()])
+  .nullish()
+  .transform((v) => (v == null || String(v).trim() === "" ? null : String(v).trim()));
+
 export const PassTokenResponse = z.object({
   pass: z.object({ type: z.literal("DYNAMIC_PASS"), studentId: z.string(), window: z.number(), sig: z.string(), refreshInMs: z.number() }),
   colours: z.object({ serverNow: z.number(), from: z.number(), colours: z.array(z.string()) }).nullish().transform((v) => v ?? null),
-  bus: z.object({ busNumber: nnum, shiftName: nstr }).nullish().transform((v) => v ?? null),
+  bus: z.object({ busNumber: nnum, shiftName: nstr, seatNumber: nlabel }).nullish().transform((v) => v ?? null),
 });
 export type PassToken = z.infer<typeof PassTokenResponse> & { receivedAt: number; sentAt: number };
+
+/**
+ * GET /api/students/boarding-options (platform docs/BOARDING_LAYERS.md): the boarding methods that work for this
+ * student now. `bus` is the shift happening now, else the next one today (never trip ids).
+ */
+export const BoardingOptionsResponse = z.object({
+  bus: z
+    .object({ busNumber: nlabel, shiftName: nstr, seatNumber: nlabel, departs: nstr })
+    .nullish()
+    .transform((v) => v ?? null),
+  methods: z
+    .object({
+      gps: z.boolean().default(true),
+      gpsRadiusM: z.number().default(100),
+      faceIdOnMyBus: z.boolean().default(false),
+      rfid: z.boolean().default(false),
+      esp32: z.boolean().default(false),
+    })
+    .default({ gps: true, gpsRadiusM: 100, faceIdOnMyBus: false, rfid: false, esp32: false }),
+  // Missing → required (fail safe, like a failed request).
+  faceIdRequiredAtOnboarding: z.boolean().default(true),
+});
+export type BoardingOptions = z.infer<typeof BoardingOptionsResponse>;
+
+/** Success of POST /api/students/gps-check-in and /api/students/board-self-service (the latter adds `method`). */
+export const BoardedResponse = z.object({
+  busNumber: nlabel,
+  seatNumber: nlabel,
+  shiftName: nstr,
+  alreadyBoarded: z.boolean().default(false),
+  distanceM: nnum,
+  method: nstr,
+});
+
+/** `{ success: false, code, message, distanceM? }` from the same two endpoints. Older servers send no `code`. */
+export const BoardingRefusalResponse = z.object({
+  code: z.string().nullish().transform((v) => (v ? v.trim().toUpperCase() : null)),
+  message: nstr,
+  error: nstr,
+  distanceM: nnum,
+  busNumber: nlabel,
+});
 
 export const RollCallResponse = z.object({
   active: z

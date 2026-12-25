@@ -1,3 +1,5 @@
+import { normalizeLocks } from "@/lib/boarding-locks";
+import type { ValidationLocks } from "@/lib/types";
 /**
  * Pure display helpers for the transport manager screens (same wording as the web portal).
  * No React, no network: unit-tested in __tests__/phase-3-manager-format.test.ts.
@@ -116,39 +118,20 @@ export const FEE_STATUS: Record<string, { word: string; tone: Tone }> = {
   REJECTED: { word: "Payment rejected", tone: "red" },
 };
 
-/** Label of the boarding mode chosen by the transport engineer (web lib/attendance/policy.tsx). */
-export function boardingModeLabel(locks: { faceId: boolean; dynamicQr: boolean; rfid: boolean; staticQr: boolean }): string {
-  const active = [locks.faceId, locks.dynamicQr, locks.rfid, locks.staticQr].filter(Boolean).length;
-  if (locks.faceId && locks.rfid && locks.staticQr) return "Universal Parallel Gate (All Checks Active)";
-  if (active === 1) {
-    if (locks.faceId) return "Autonomous Face ID";
-    if (locks.dynamicQr) return "Dynamic Rotating QR";
-    if (locks.rfid) return "RFID Smart Card";
-    if (locks.staticQr) return "Physical Bus & Seat QR";
-  }
-  return "Multi-Modal Parallel Gate";
+/** Label of the boarding checks chosen by the transport engineer (same words as web lib/attendance/policy.tsx). */
+export function boardingModeLabel(input: Partial<ValidationLocks>): string {
+  const locks = normalizeLocks(input);
+  const names = [
+    locks.gps && "GPS check-in",
+    locks.faceId && (locks.faceIdBusIds.length ? "Face ID pilot" : "Face ID"),
+    locks.dynamicQr && "ESP32 door display",
+    locks.rfid && "RFID smart card",
+  ].filter(Boolean) as string[];
+  return names.length === 4 ? "All boarding checks" : names.join(" + ") || "Backups only";
 }
-
 /** Locks from GET /api/fleet/settings (falls back to the attendance mode like the web). */
-export function resolveLocks(
-  mode: string | null | undefined,
-  locks: Partial<{ faceId: boolean; rfid: boolean; staticQr: boolean }> | null | undefined
-): { faceId: boolean; dynamicQr: boolean; rfid: boolean; staticQr: boolean } {
-  if (locks && typeof locks === "object") {
-    return { faceId: Boolean(locks.faceId), dynamicQr: false, rfid: Boolean(locks.rfid), staticQr: Boolean(locks.staticQr) };
-  }
-  switch (mode) {
-    case "DYNAMIC_QR":
-      return { faceId: false, dynamicQr: false, rfid: false, staticQr: false };
-    case "RFID":
-      return { faceId: false, dynamicQr: false, rfid: true, staticQr: false };
-    case "STATIC_QR":
-      return { faceId: false, dynamicQr: false, rfid: false, staticQr: true };
-    case "FACE_ID":
-      return { faceId: true, dynamicQr: false, rfid: false, staticQr: false };
-    default:
-      return { faceId: true, dynamicQr: false, rfid: true, staticQr: true };
-  }
+export function resolveLocks(mode: string | null | undefined, locks: unknown): ValidationLocks {
+  return normalizeLocks(locks, mode);
 }
 
 /** Face-camera features are on when the attendance mode is Face ID or All (web hub and security page). */

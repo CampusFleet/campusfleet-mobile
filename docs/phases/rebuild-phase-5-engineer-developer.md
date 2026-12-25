@@ -28,7 +28,7 @@ Tabs: engineer `Home · Cameras · Devices · Chat · Account` (`(cameras)` anch
 reached from ESP32, Home and help); developer unchanged `Errors · Account` (help is a row on the inbox).
 
 Note: the brief called `/engineer/esp32` "ESP32 rolling QR displays". The web page is ESP32 readers and door cameras; the app follows the web.
-The rolling bus QR is a boarding check in Transit settings.
+The ESP32 door display (rolling QR, lock `dynamicQr`) is a boarding check in Transit settings; the conductor's and transport manager's live QRs are always on.
 
 ## 2. API endpoints per screen
 

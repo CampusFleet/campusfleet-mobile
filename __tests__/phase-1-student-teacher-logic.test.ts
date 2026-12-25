@@ -12,8 +12,8 @@ import { etaToStop } from "@/features/student/radar";
 import { applyPreset, buildScheduleMap, daysMissingBus, keyOf, payloadFor, turnDayOn } from "@/features/teacher/schedule";
 import { faceSteps, pickPictureSize } from "@/features/student/components/FaceCaptureLogic";
 
-const ALL = { faceId: true, rfid: true, staticQr: true, dynamicQr: false };
-const NONE = { faceId: false, rfid: false, staticQr: false, dynamicQr: false };
+const ALL = { faceId: true, rfid: true, dynamicQr: true };
+const NONE = { gps: false, faceId: false, rfid: false, dynamicQr: false };
 
 describe("bus pass", () => {
   it("shows the colour of the current server second and nothing outside the feed", () => {
@@ -40,22 +40,17 @@ describe("bus pass", () => {
 });
 
 describe("bus QR self-scan parser", () => {
-  it("reads the rolling bus screen URI", () => {
-    const r = parseBusQr("cf://b/42?t=123&k=tok");
-    expect(r.ok && r.qr).toMatchObject({ busId: "42", rollingToken: "tok", rolling: true });
+  it("reads the rolling bus screen URI and sends it as scanned", () => {
+    expect(parseBusQr("cf://b/42?t=123&k=tok")).toEqual({ ok: true, code: "cf://b/42?t=123&k=tok", kind: "door" });
   });
-  it("reads JSON, URLs and plain bus numbers", () => {
-    const j = parseBusQr('{"busId":7,"seat":"A3"}');
-    expect(j.ok && j.qr).toMatchObject({ busId: "7", seatId: "A3", rolling: false });
-    const u = parseBusQr("https://x.app/portal?busId=12");
-    expect(u.ok && u.qr.busId).toBe("12");
-    const n = parseBusQr("Bus 37");
-    expect(n.ok && n.qr.busId).toBe("37");
+  it("treats the retired door poster, seat stickers, busId links and plain bus numbers as retired", () => {
+    for (const raw of ['{"busId":7,"seat":"A3"}', '{"type":"BUS_QR","b":7}', '{"type":"SEAT_QR","seat":"A3"}', "https://x.app/portal?busId=12", "Bus 37", "37"]) {
+      expect(parseBusQr(raw)).toEqual({ ok: false, reason: "RETIRED_CODE" });
+    }
   });
-  it("refuses other codes with a plain message", () => {
-    const r = parseBusQr('{"type":"DYNAMIC_PASS","studentId":"s"}');
-    expect(r.ok).toBe(false);
-    expect(parseBusQr("hello").ok).toBe(false);
+  it("refuses other codes as not a check-in QR", () => {
+    expect(parseBusQr('{"type":"DYNAMIC_PASS","studentId":"s"}')).toEqual({ ok: false, reason: "INVALID_CODE" });
+    expect(parseBusQr("hello")).toEqual({ ok: false, reason: "INVALID_CODE" });
   });
 });
 
@@ -183,10 +178,21 @@ describe("ride data", () => {
 
 describe("guides", () => {
   it("builds boarding steps from the campus's methods only", () => {
-    expect(joinWays(boardingWays(ALL))).toBe("look at the door camera, scan the bus QR or tap your RFID card");
+    expect(joinWays(boardingWays(ALL))).toBe("tap “Mark me on the bus” at your bus, look at the bus camera, scan the bus door screen or tap your RFID card");
     const board = studentGuide.tasks.find((t) => t.id === "board")!;
-    expect(stepsFor(board, { locks: NONE }).some((s) => /Face ID|RFID|Bus QR/.test(s))).toBe(false);
-    expect(visible(studentGuide.tasks, { locks: NONE }).some((t) => t.id === "bus-face-scan")).toBe(false);
+    const none = stepsFor(board, { locks: NONE });
+    expect(none.some((s) => /Face ID|RFID|door screen|Mark me on the bus/.test(s))).toBe(false);
+    // The always-on backups are listed whatever the settings.
+    expect(none.some((s) => /conductor's QR/.test(s))).toBe(true);
+    expect(none.some((s) => /Show my bus pass/.test(s))).toBe(true);
+    expect(visible(studentGuide.tasks, { locks: NONE }).some((t) => t.id === "bus-face-scan" || t.id === "gps-check-in")).toBe(false);
+    // GPS check-in is the first task when on (missing gps = on).
+    expect(visible(studentGuide.tasks, { locks: ALL })[0].id).toBe("gps-check-in");
+    expect(stepsFor(board, { locks: ALL })[1]).toMatch(/Mark me on the bus/);
+  });
+  it("never sends students to the retired door poster or seat stickers", () => {
+    const text = JSON.stringify(studentGuide.tasks.map((t) => [t.title, t.summary, stepsFor(t, { locks: ALL })]));
+    expect(text).not.toMatch(/door QR|seat QR|QR on the door|door or your seat|sticker|poster/i);
   });
   it("links only to the role's own portal and never mentions trip ids", () => {
     for (const [guide, prefix] of [[studentGuide, "/portal"], [teacherGuide, "/teacher"]] as const) {

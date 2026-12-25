@@ -16,10 +16,12 @@ const RULES = `${MARKER}
 `;
 
 /**
- * react-native-maps pulls in androidx.work:work-runtime:2.9.1 -> Room 2.5.0,
+ * Added when react-native-maps pulled in androidx.work:work-runtime:2.9.1 -> Room 2.5.0,
  * whose consumer ProGuard rules omit `<init>()`. Under AGP 9 / R8 full mode
  * (Expo SDK 58 release builds), WorkDatabase_Impl's no-arg constructor gets
  * stripped and WorkManagerInitializer crashes immediately at app startup.
+ * react-native-maps is gone (maps are MapLibre on every platform); the rules only
+ * keep classes that exist, so they stay as a guard for any library that brings WorkManager back.
  */
 module.exports = function withRoomProguard(config) {
   return withDangerousMod(config, [

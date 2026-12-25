@@ -4,6 +4,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
+import { normalizeLocks } from "@/lib/boarding-locks";
 import {
   ChatSettingsResponse,
   ConversationsResponse,
@@ -52,6 +53,8 @@ export function useBoardingPolicy() {
       // The web falls back to "all methods on" when nothing is saved (ALL_LOCKS); the server already applies it.
       return ValidationLocksSchema.parse(d.settings?.validationLocks ?? {});
     },
+    // Copies cached by an older app version lack gps / gpsRadiusM / faceIdBusIds: normalise every read.
+    select: normalizeLocks,
     staleTime: 60_000,
   });
 }

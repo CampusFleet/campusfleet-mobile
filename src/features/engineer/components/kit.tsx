@@ -1,7 +1,7 @@
 /**
  * Small building blocks the engineer and developer screens share and `@/components/ui` does not have yet:
  * a bottom sheet (`Sheet`), a labelled switch row, a number stepper (replaces the web's range sliders),
- * a wrapping choice group, a key/value list, a card header and time helpers. Other roles may reuse them.
+ * a wrapping choice group, multi-select chips, a key/value list, a card header and time helpers. Other roles may reuse them.
  */
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
@@ -61,6 +61,7 @@ export function SwitchRow({
   onChange,
   disabled,
   icon,
+  badge,
 }: {
   label: string;
   description?: string;
@@ -68,6 +69,8 @@ export function SwitchRow({
   onChange: (v: boolean) => void;
   disabled?: boolean;
   icon?: ReactNode;
+  /** Shown next to the label, e.g. a "Default" badge. */
+  badge?: ReactNode;
 }) {
   const { colors } = useTheme();
   return (
@@ -85,7 +88,14 @@ export function SwitchRow({
     >
       {icon ? <View style={[styles.switchIcon, { backgroundColor: value ? colors.primary : colors.subtle }]}>{icon}</View> : null}
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{label}</Text>
+        {badge ? (
+          <View style={[kitStyles.wrap, { alignItems: "center" }]}>
+            <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{label}</Text>
+            {badge}
+          </View>
+        ) : (
+          <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{label}</Text>
+        )}
         {description ? <Text style={[TYPE.label, { color: colors.mutedForeground }]}>{description}</Text> : null}
       </View>
       <Text style={[TYPE.labelStrong, { color: value ? colors.primary : colors.mutedForeground }]}>{value ? "On" : "Off"}</Text>
@@ -174,7 +184,7 @@ export function Choices<T extends string | number>({
   disabled,
 }: {
   label: string;
-  options: Array<{ value: T; label: string }>;
+  options: { value: T; label: string }[];
   value: T;
   onChange: (v: T) => void;
   disabled?: boolean;
@@ -207,6 +217,48 @@ export function Choices<T extends string | number>({
   );
 }
 
+/** Wrapping multi-select chips (44 pt), e.g. the Face ID pilot buses. */
+export function ToggleChips<T extends string | number>({
+  label,
+  options,
+  selected,
+  onToggle,
+  disabled,
+}: {
+  label: string;
+  options: Array<{ value: T; label: string }>;
+  selected: readonly T[];
+  onToggle: (v: T) => void;
+  disabled?: boolean;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={[TYPE.labelStrong, { color: colors.foreground }]}>{label}</Text>
+      <View style={styles.choices} accessibilityLabel={label}>
+        {options.map((o) => {
+          const on = selected.includes(o.value);
+          return (
+            <Pressable
+              key={String(o.value)}
+              onPress={() => onToggle(o.value)}
+              disabled={disabled}
+              accessibilityRole="checkbox"
+              accessibilityLabel={o.label}
+              accessibilityState={{ checked: on, disabled }}
+              style={[
+                styles.choice,
+                { backgroundColor: on ? colors.primary : colors.card, borderColor: on ? colors.primary : colors.border, opacity: disabled ? 0.55 : 1 },
+              ]}
+            >
+              <Text style={[TYPE.bodyStrong, { fontSize: 13, color: on ? colors.primaryForeground : colors.foreground }]}>{o.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
 /** Label / value pairs, stacked (reads well at 360 pt). */
 export function KeyValues({ items }: { items: Array<[string, string]> }) {
   const { colors } = useTheme();

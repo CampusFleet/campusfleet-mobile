@@ -2,12 +2,18 @@
  * Student queries and mutations. Everything is the signed-in student's own record (session token); no
  * student id is ever sent. Mutations invalidate what they change.
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import * as Location from "expo-location";
 import { ApiError, api } from "@/api/client";
 import { apiFetch } from "@/lib/auth";
 import { rideKeys } from "@/features/shared/commute/api";
+import { gpsCheckInBody, refused, type BoardingOutcome } from "./boarding";
+import { parseBusQr } from "./pass";
 import {
   AcademicResponse,
+  BoardedResponse,
+  BoardingOptionsResponse,
+  BoardingRefusalResponse,
   CampusesResponse,
   ConsentStatus,
   GeocodeResponse,
@@ -48,6 +54,7 @@ export const studentKeys = {
   campuses: ["students", "onboarding", "campuses"] as const,
   academic: ["academic", "cascade"] as const,
   payments: ["students", "payments", "history"] as const,
+  boardingOptions: ["students", "boarding-options"] as const,
 };
 
 /** Access gate (web: getStudentAccess / studentLandingPath): profile done? may ride (pass or pay per trip)? */
@@ -130,6 +137,127 @@ export function useAnswerRollCall() {
       void qc.invalidateQueries({ queryKey: rideKeys.live("student") });
     },
   });
+}
+
+// ── Boarding (platform docs/BOARDING_LAYERS.md) ─────────────────────────────
+
+/**
+ * Boarding methods that work for this student now (GPS check-in, Face ID on my bus, RFID, ESP32 door screen),
+ * the bus of the shift now (else the next one today) and whether Face ID is required at onboarding.
+ */
+export function useBoardingOptions() {
+  return useQuery({
+    queryKey: studentKeys.boardingOptions,
+    queryFn: () => api.get("/api/students/boarding-options", { schema: BoardingOptionsResponse }),
+    staleTime: 30_000,
+  });
+}
+
+/**
+ * POST for the two boarding endpoints. `api.*` throws on `success: false` and drops the server's `code`, which the
+ * screens need for their messages, so this goes through `apiFetch` (same token and refresh, like `upgradeZone`).
+ * A refusal resolves as `{ ok: false, code }`; only "offline" and an unreadable success throw.
+ */
+async function postBoarding(path: string, body: unknown): Promise<BoardingOutcome> {
+  let res: Response;
+  try {
+    res = await apiFetch(path, { method: "POST", headers: { accept: "application/json" }, body: JSON.stringify(body) });
+  } catch {
+    throw new ApiError("You are offline. Check your connection and try again.", 0, true);
+  }
+  const data: unknown = await res.json().catch(() => null);
+  const obj = data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
+  if (!res.ok || obj.success === false) {
+    const r = BoardingRefusalResponse.safeParse(obj);
+    const v = r.success ? r.data : { code: null, message: null, error: null, distanceM: null, busNumber: null };
+    const message = v.message || v.error || (res.status === 401 ? "Your session ended. Sign in again." : null);
+    return { ok: false, code: v.code, message, distanceM: v.distanceM, busNumber: v.busNumber };
+  }
+  const ok = BoardedResponse.safeParse(obj);
+  if (!ok.success) throw new ApiError("The server sent data this app version does not understand. Update the app.", res.status);
+  return { ok: true, ...ok.data };
+}
+
+/**
+ * "Mark me on the bus": foreground location permission, one High-accuracy fix, POST /api/students/gps-check-in
+ * with { latitude, longitude, accuracyM, mocked, source: "app" } (see `gpsCheckInBody`). No permission, or no fix
+ * (location switched off) → LOCATION_NEEDED without calling the server. The server decides everything else.
+ */
+export async function gpsCheckIn(): Promise<BoardingOutcome> {
+  const perm = await Location.requestForegroundPermissionsAsync().catch(() => null);
+  if (!perm?.granted) return refused("LOCATION_NEEDED", { canAskAgain: perm?.canAskAgain ?? true });
+  let fix: Location.LocationObject;
+  try {
+    fix = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+  } catch {
+    return refused("LOCATION_NEEDED", { canAskAgain: true });
+  }
+  return postBoarding("/api/students/gps-check-in", gpsCheckInBody(fix));
+}
+
+function settleWithin<T>(p: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const t = setTimeout(() => resolve(null), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      () => {
+        clearTimeout(t);
+        resolve(null);
+      }
+    );
+  });
+}
+
+/**
+ * Optional position for a QR check-in: only when location is already allowed, from the last known fix or a quick
+ * one. A permission prompt or a slow fix would let the 2-second code expire before it reaches the server.
+ */
+async function quickPosition(): Promise<{ latitude: number; longitude: number } | null> {
+  try {
+    const perm = await Location.getForegroundPermissionsAsync();
+    if (!perm.granted) return null;
+    const last = await Location.getLastKnownPositionAsync({ maxAge: 120_000 });
+    const fix = last ?? (await settleWithin(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), 1_500));
+    return fix ? { latitude: fix.coords.latitude, longitude: fix.coords.longitude } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Scanned check-in QR → POST /api/students/board-self-service { code, latitude?, longitude? }. Retired static codes
+ * and codes that are not CampusFleet check-in QRs are refused on the phone (RETIRED_CODE / INVALID_CODE).
+ */
+export async function boardWithQr(raw: string): Promise<BoardingOutcome> {
+  const qr = parseBusQr(raw);
+  if (!qr.ok) return refused(qr.reason);
+  const at = await quickPosition();
+  return postBoarding("/api/students/board-self-service", { code: qr.code, ...(at ?? {}) });
+}
+
+/** Refusals that mean the shown boarding options are out of date. */
+const STALE_OPTIONS = new Set(["NO_RIDE", "METHOD_DISABLED", "ESP32_OFF"]);
+
+function afterBoarding(qc: QueryClient, r: BoardingOutcome | undefined) {
+  if (r?.ok) {
+    void qc.invalidateQueries({ queryKey: rideKeys.ride("student") });
+    void qc.invalidateQueries({ queryKey: rideKeys.live("student") });
+    void qc.invalidateQueries({ queryKey: studentKeys.passToken });
+  }
+  if (r?.ok || (r && r.code && STALE_OPTIONS.has(r.code))) void qc.invalidateQueries({ queryKey: studentKeys.boardingOptions });
+}
+
+export function useGpsCheckIn() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: () => gpsCheckIn(), onSettled: (r) => afterBoarding(qc, r) });
+}
+
+export function useBoardWithQr() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (raw: string) => boardWithQr(raw), onSettled: (r) => afterBoarding(qc, r) });
 }
 
 export function useOutgoingSeat(enabled: boolean) {

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { ChevronDown, ChevronUp } from "lucide-react-native";
+import { GuideVideoSection } from "@/components/GuideVideoCard";
 import { Button, Card, Screen } from "@/components/ui";
 import { TYPE } from "@/constants/theme";
 import { usePortalHref } from "@/navigation/hrefs";
@@ -25,6 +26,7 @@ export function HelpScreen() {
         </Text>
         <Text style={[TYPE.body, { color: colors.mutedForeground }]}>{guide.intro}</Text>
       </View>
+      <GuideVideoSection role="transport_admin" />
       <View style={{ gap: 10 }}>
         {guide.welcome.map((w) => (
           <Card key={w.title}>

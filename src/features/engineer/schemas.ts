@@ -4,19 +4,16 @@
  * cameras/seats, telematics/rfid/latest-tap, telematics/devices, gate/devices).
  */
 import { z } from "zod";
+import { validationLocksSchema } from "@/lib/boarding-locks";
+import type { ValidationLocks } from "@/lib/types";
+export type { ValidationLocks };
 
 const str = z.string();
 const nstr = z.string().nullable().optional();
 
 // ─── Transit settings (/api/fleet/settings) ────────────────────────────────
 
-export const validationLocksSchema = z.object({
-  faceId: z.boolean(),
-  dynamicQr: z.boolean().optional().default(false),
-  rfid: z.boolean(),
-  staticQr: z.boolean(),
-});
-export type ValidationLocks = z.infer<typeof validationLocksSchema>;
+// validationLocks: the shared normalising schema (gps missing → on, gpsRadiusM clamped, pilot ids cleaned).
 
 export const transportSettingsSchema = z.object({
   id: z.string().nullable().optional(),
@@ -46,6 +43,11 @@ export const settingsResponseSchema = z.object({
   campusId: z.string().nullable().optional(),
   source: z.enum(["campus", "default"]).catch("default"),
   targets: settingsTargetsSchema.nullable().optional(),
+  /** Buses of the chosen campus (Face ID pilot chips); null for the shared settings. */
+  buses: z
+    .array(z.object({ id: z.number(), busNumber: z.union([str, z.number()]).transform(String) }))
+    .nullish()
+    .transform((v) => v ?? null),
 });
 export type SettingsResponse = z.infer<typeof settingsResponseSchema>;
 

@@ -59,7 +59,6 @@ describe("transport admin web URLs open in the app", () => {
     "/transport-admin/shifts",
     "/transport-admin/trips",
     "/transport-admin/buses",
-    "/transport-admin/buses/7/seat-qrs",
     "/transport-admin/bus-routes",
     "/transport-admin/routes",
     "/transport-admin/routes/corridors/rt_123",
@@ -72,6 +71,7 @@ describe("transport admin web URLs open in the app", () => {
     "/transport-admin/academics/reservations",
     "/transport-admin/billing",
     "/transport-admin/fuel",
+    "/transport-admin/fuel-bill",
     "/transport-admin/salary",
     "/transport-admin/demand",
     "/transport-admin/maintenance",
@@ -96,5 +96,15 @@ describe("fuel-drop push link", () => {
     await renderRouter(routes, { initialUrl: "/transport-admin/fuel?tab=events&event=ev_1" });
     expect(screen).toHavePathname("/transport-admin/fuel");
     expect(screen).toHaveSearchParams({ tab: "events", event: "ev_1" });
+  });
+});
+describe("retired seat QR page", () => {
+  it("/transport-admin/buses/<id>/seat-qrs redirects to the bus list", async () => {
+    const seatQrs = "transport-admin/(home)/buses/[busId]/seat-qrs";
+    await renderRouter({ ...routes, [seatQrs]: require(join(APP, `${seatQrs}.tsx`)) }, { initialUrl: "/transport-admin/buses/7/seat-qrs" });
+    expect(screen).toHavePathname("/transport-admin/buses");
+  });
+  it("has no seat QR screen in the feature folder", () => {
+    expect(existsSync(join(__dirname, "..", "src", "features", "transport-admin", "screens", "SeatQrsScreen.tsx"))).toBe(false);
   });
 });

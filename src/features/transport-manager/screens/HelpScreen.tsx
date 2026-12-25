@@ -6,6 +6,7 @@ import { useState } from "react";
 import { router } from "expo-router";
 import { Pressable, View } from "react-native";
 import { ChevronDown, ChevronRight } from "lucide-react-native";
+import { GuideVideoSection } from "@/components/GuideVideoCard";
 import { Button, Card, ListRow, Screen, SectionTitle } from "@/components/ui";
 import { usePortalHref } from "@/navigation/hrefs";
 import { useTheme } from "@/lib/theme-context";
@@ -24,6 +25,7 @@ export function HelpScreen() {
     <Screen onRefresh={() => settings.refetch()}>
       <SectionTitle>{GUIDE_TITLE}</SectionTitle>
       <Body>{GUIDE_INTRO}</Body>
+      <GuideVideoSection role="transport_manager" />
       <View style={{ gap: 10 }}>
         {GUIDE_WELCOME.filter((w) => !w.when || w.when(ctx)).map((w) => (
           <ListRow key={w.title} label={w.title} hint={w.body} onPress={() => router.push(to(w.screen))} />

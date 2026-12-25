@@ -3,14 +3,16 @@ import type { Guide, GuideContext } from "./types";
 
 /**
  * Student "How it works", copied from the web (platform src/lib/guides/student.ts) with the wording of the app's
- * screens (tabs instead of the web menu). Boarding steps follow transport_settings.validation_locks.
+ * screens (tabs instead of the web menu). Boarding steps follow transport_settings.validation_locks and
+ * platform docs/BOARDING_LAYERS.md: GPS check-in first, then the always-on backups (conductor's QR, bus pass, bus
+ * card check). The door poster and seat stickers are retired, so no step names them.
  */
 
 const ways = (ctx: GuideContext) => joinWays(boardingWays(ctx.locks));
 
 export const studentGuide: Guide = {
   role: "student",
-  version: 7,
+  version: 8,
   title: "How it works",
   intro: "Your bus pass, boarding, the live map and what to do when plans change.",
   helpHref: "/portal/help",
@@ -29,7 +31,10 @@ export const studentGuide: Guide = {
     },
     {
       title: "Getting on the bus",
-      body: (ctx) => (ways(ctx) ? `When you board, ${ways(ctx)}.` : "The conductor checks you in when you board."),
+      body: (ctx) =>
+        ways(ctx)
+          ? `When you board, ${ways(ctx)}. If that does not work, scan the conductor's QR or show your bus pass.`
+          : "Scan the conductor's QR or show your bus pass when you board.",
       href: "/portal/qr",
       icon: "scan",
     },
@@ -48,13 +53,29 @@ export const studentGuide: Guide = {
   ],
   tasks: [
     {
+      id: "gps-check-in",
+      title: "Mark me on the bus",
+      summary: "Check in with your phone's location at your own bus.",
+      when: (c) => c.locks.gps !== false,
+      steps: [
+        "Go to your own bus. Turn on location (precise location on iPhone and Android).",
+        "Open the Boarding tab and tap “Mark me on the bus”.",
+        "Allow location if the phone asks. We check your phone's location against your bus's live GPS.",
+        "You see “You're on Bus … · Seat …” with your shift.",
+        "Too far or not accurate enough? Step closer to the bus or outside, then try again.",
+        "Bus GPS not live? Scan the conductor's QR instead.",
+      ],
+      tryHref: "/portal/qr",
+      tryLabel: "Open Boarding",
+    },
+    {
       id: "bus-face-scan",
       title: "Scan your face on the bus",
       summary: "Check in with the bus camera after you get on.",
       when: (c) => c.locks.faceId,
       steps: [
         "Get on your bus and stand on the marked spot under the camera.",
-        "Open How to board and tap “I'm in front of the camera”.",
+        "Open Boarding and tap “I'm in front of the camera” (shown only on buses with Face ID).",
         "Look up at the camera during the 3-second countdown.",
         "You see “You are on board” with your bus and seat.",
         "If it says try again, follow the hint (move closer, look up) and tap “Try again”.",
@@ -131,10 +152,12 @@ export const studentGuide: Guide = {
       steps: [],
       dynamicSteps: (ctx) => {
         const s = ["Be at your pickup stop before the time under “At your stop”."];
-        if (ctx.locks.faceId) s.push("Face ID: look at the camera above the door as you get on.");
-        if (ctx.locks.staticQr) s.push("Bus QR: open Boarding, tap “Open scanner” and scan the QR on the door or your seat.");
+        if (ctx.locks.gps !== false) s.push("At your bus, open Boarding and tap “Mark me on the bus”.");
+        if (ctx.locks.faceId) s.push("Face ID (buses with a camera): look at the camera as you get on.");
         if (ctx.locks.rfid) s.push("RFID: tap your campus card on the reader at the bus door.");
-        s.push("If that does not work, tap “Show my bus pass” and show it to the conductor or a transport manager.");
+        if (ctx.locks.dynamicQr) s.push("Bus door screen: tap “Open scanner” and scan the live QR on the screen at your bus door.");
+        s.push("If that does not work, tap “Scan the conductor's QR” and scan the live QR on the conductor's phone. It works only for your own bus.");
+        s.push("No phone signal or camera? Tap “Show my bus pass”. The conductor scans it or checks it against other students' cards.");
         s.push("My Commute then shows “On board” and your seat.");
         return s;
       },
@@ -258,7 +281,16 @@ export const studentGuide: Guide = {
     {
       q: "Boarding did not work at the door.",
       a: (ctx) =>
-        `${ways(ctx) ? `You can ${ways(ctx)}. ` : ""}If none of that works, open “Show my bus pass” for the conductor or a transport manager, or the conductor can check you in from the passenger list.`,
+        `${ways(ctx) ? `You can ${ways(ctx)}. ` : ""}If none of that works, scan the conductor's QR, or open “Show my bus pass” for the conductor or a transport manager. The conductor can also check your bus card against other students' cards.`,
+    },
+    {
+      q: "“Mark me on the bus” says I'm too far or my location is not accurate",
+      a: "Stand next to your own bus, step outside if you are under a roof and turn on precise location. If the bus's GPS is not live, scan the conductor's QR instead.",
+      when: (c) => c.locks.gps !== false,
+    },
+    {
+      q: "It says door posters and seat stickers are retired",
+      a: "The printed QR on the door and seats no longer works. Scan the conductor's live QR, or show your bus pass.",
     },
     {
       q: "What is the bus pass?",

@@ -6,7 +6,7 @@ import { dayLabel, formatTime, isDate, isTime, toCsv } from "@/features/transpor
 import { transportAdminGuide } from "@/features/transport-admin/lib/guide";
 import { patchSeatMap, seatsFromMap, templateSeatMap } from "@/features/transport-admin/lib/seat-map";
 import { dayState, groupByRoute, groupByShift, sortByBus } from "@/features/transport-admin/lib/trip-drill";
-import type { Campus, FleetRun, Route, Stop } from "@/features/transport-admin/types";
+import type { Campus, FleetRun, Route, Stop, ValidationLocks } from "@/features/transport-admin/types";
 
 const campus: Campus = { id: "c1", name: "Bhimtal", code: "BHM", latitude: 29.22, longitude: 79.51, geofenceRadiusMeters: 100 };
 const stop = (id: string, lat: number, lng: number, extra: Partial<Stop> = {}): Stop => ({ id, name: `Stop ${id}`, code: id.toUpperCase(), latitude: lat, longitude: lng, landmark: "", geofenceRadiusMeters: 80, campusId: "c1", ...extra });
@@ -153,12 +153,19 @@ describe("formatting", () => {
 });
 
 describe("help guide", () => {
-  const locks = { faceId: true, dynamicQr: false, rfid: false, staticQr: false };
+  const locks: ValidationLocks = { gps: false, gpsRadiusM: 100, faceId: true, faceIdBusIds: [], rfid: false, dynamicQr: false };
   it("builds boarding steps from the live locks", () => {
     const g = transportAdminGuide(locks);
-    expect(g.tasks.find((t) => t.id === "bus-qr")).toBeUndefined();
     expect(g.tasks.find((t) => t.id === "suspend-student")!.steps.join(" ")).toContain("Face ID stops working");
-    expect(transportAdminGuide({ ...locks, staticQr: true }).tasks.some((t) => t.id === "bus-qr")).toBe(true);
+    const all = transportAdminGuide({ ...locks, gps: true, dynamicQr: true });
+    expect(all.tasks.find((t) => t.id === "suspend-student")!.steps.join(" ")).toContain("GPS check-in, Face ID or ESP32 door display stop working");
+    expect(all.welcome.find((w) => w.title === "Boarding checks")!.body).toBe(
+      "Right now students tap “Mark me on the bus” at their bus, look at the bus camera or scan the bus door screen. Your transport engineer sets this."
+    );
+  });
+  it("never shows retired door posters or seat QR stickers", () => {
+    const text = JSON.stringify(transportAdminGuide({ ...locks, dynamicQr: true }));
+    expect(text).not.toMatch(/poster|seat QR|sticker|bus door QR/i);
   });
   it("words the bus board steps for the phone (tap, not drag and drop)", () => {
     const text = JSON.stringify(transportAdminGuide(locks).tasks.filter((t) => t.tryScreen === "bus-routes"));

@@ -1,20 +1,24 @@
 /**
  * Fuel (web /transport-admin/fuel, FuelView): Overview (month cost, forecast, km/L, low km/L days, each bus's
- * level and the cost split), Events (refuels and drops: bill amount, receipt photo, note, reviewed) and Prices.
- * Loads when opened and on pull to refresh only (no polling). A fuel-drop push opens
+ * level and the cost split), Refuels (fuel bills from the pump, `features/fuel/RefuelsList`, read only), Events
+ * (sensor refuels and drops: bill amount, receipt photo, note, reviewed) and Prices. Loads when opened and on pull to refresh only (no polling). A fuel-drop push opens
  * /transport-admin/fuel?tab=events&event=<id>, which opens that event here.
  * APIs: GET /api/transport-admin/fuel/summary|events|prices, PATCH events/:id, POST events/:id/receipt, POST prices.
  * Bus fuel settings (fuel type, tank, expected km/L) are edited on the website.
  */
 import { useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Image, Linking, Pressable, Text, View } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Camera, ChevronLeft, ChevronRight, Fuel } from "lucide-react-native";
 import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, QueryState, Screen, Segmented, Stat } from "@/components/ui";
 import { TYPE } from "@/constants/theme";
 import { loadStoredSession } from "@/lib/auth";
 import { API_BASE_URL } from "@/lib/config";
 import { useTheme } from "@/lib/theme-context";
+import { usePortalHref } from "@/navigation/hrefs";
+import { fuelBillKeys } from "@/features/fuel/api";
+import { RefuelsList } from "@/features/fuel/RefuelsList";
 import { useFuelEvents, useFuelPrices, useFuelReceipt, useFuelSummary, useSetFuelPrice, useUpdateFuelEvent } from "../api";
 import { CameraCapture, type CapturedPhoto } from "../components/CameraCapture";
 import { Chips, errorText, KeyValue, OptionPicker, SectionHead, ToggleRow, useFlash } from "../components/controls";
@@ -39,9 +43,10 @@ import {
 } from "../lib/fuel";
 import type { FuelEvent, FuelSummary } from "../schemas";
 
-type Tab = "overview" | "events" | "prices";
+type Tab = "overview" | "refuels" | "events" | "prices";
 const TABS: { value: Tab; label: string }[] = [
   { value: "overview", label: "Overview" },
+  { value: "refuels", label: "Refuels" },
   { value: "events", label: "Events" },
   { value: "prices", label: "Prices" },
 ];
@@ -59,6 +64,7 @@ export function FuelScreen() {
   return (
     <>
       {tab === "overview" ? <OverviewTab tab={tab} setTab={setTab} /> : null}
+      {tab === "refuels" ? <RefuelsTab tab={tab} setTab={setTab} /> : null}
       {tab === "events" ? <EventsTab tab={tab} setTab={setTab} focusEvent={focusEvent} /> : null}
       {tab === "prices" ? <PricesTab tab={tab} setTab={setTab} /> : null}
     </>
@@ -169,6 +175,18 @@ function Overview({ s, onEvents }: { s: FuelSummary; onEvents: () => void }) {
         </Card>
       ) : null}
     </>
+  );
+}
+
+/** Fuel bills captured at the pump (platform docs/FUEL_BILLS.md "Refuels"), read only here. */
+function RefuelsTab({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
+  const to = usePortalHref();
+  const qc = useQueryClient();
+  return (
+    <Screen onRefresh={() => qc.invalidateQueries({ queryKey: [...fuelBillKeys.all, "bills"] })}>
+      <Tabs tab={tab} setTab={setTab} />
+      <RefuelsList onAdd={() => router.push(to("fuel-bill"))} />
+    </Screen>
   );
 }
 

@@ -39,7 +39,6 @@ env:
   EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
   GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
   GOOGLE_SERVICES_JSON_STAFF: ${{ secrets.GOOGLE_SERVICES_JSON_STAFF }}
-  GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
 
 jobs:
   # Unit tests, next to plan: nothing ships (no APK, no OTA update) unless they pass.

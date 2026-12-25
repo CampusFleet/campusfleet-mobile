@@ -3,10 +3,12 @@
  * run. Tasks and FAQs for switched-off boarding methods are hidden (guide `when`).
  * Self-contained for Phase 2; can be swapped for Phase 1's shared Help component at merge.
  */
+import { NO_LOCKS } from "@/lib/boarding-locks";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { ChevronDown, ChevronRight, CircleHelp } from "lucide-react-native";
+import { GuideVideoSection } from "@/components/GuideVideoCard";
 import { Button, Card, Screen, SectionTitle } from "@/components/ui";
 import { RADII, SPACING, TYPE } from "@/constants/theme";
 import { appHref } from "@/navigation/hrefs";
@@ -15,7 +17,6 @@ import { useBoardingLocks } from "../api";
 import type { Locks } from "../schemas";
 import { resolveText, stepsFor, visible, type Guide, type GuideContext } from "./types";
 
-const NO_LOCKS: Locks = { faceId: false, dynamicQr: false, rfid: false, staticQr: false };
 const ROLE_OF = { conductor: "conductor", driver: "driver" } as const;
 
 export function HelpScreen({ guide }: { guide: Guide }) {
@@ -33,6 +34,7 @@ export function HelpScreen({ guide }: { guide: Guide }) {
         <Text accessibilityRole="header" style={[TYPE.pageTitle, { color: colors.foreground }]}>{guide.title}</Text>
         <Text style={[TYPE.body, { color: colors.mutedForeground }]}>{guide.intro}</Text>
       </View>
+      <GuideVideoSection role={ROLE_OF[guide.role]} />
 
       <SectionTitle>The basics</SectionTitle>
       {visible(guide.welcome, ctx).map((w, i) => (

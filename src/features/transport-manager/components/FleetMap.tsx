@@ -1,12 +1,13 @@
 /**
- * Manager map on iOS (and web): MapLibre, same tiles and approach as src/components/TransitMap.tsx.
+ * Manager map on every platform: MapLibre, same tiles and approach as src/components/TransitMap.tsx (offline it
+ * draws from the saved campus map, useMapStyleUrl).
  * Many buses (coloured by GPS freshness, label says the bus), optional route with stops and wait pins.
  */
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Camera, GeoJSONSource, Layer, Map, Marker, type CameraRef } from "@maplibre/maplibre-react-native";
 import { BusFront } from "lucide-react-native";
-import { MAP_STYLES } from "@/constants/theme";
+import { useMapStyleUrl } from "@/lib/offline-map";
 import { useTheme } from "@/lib/theme-context";
 import {
   DEFAULT_CENTER,
@@ -24,6 +25,7 @@ export const FleetMap = forwardRef<FleetMapHandle, FleetMapProps>(function Fleet
   ref
 ) {
   const { isDark, colors } = useTheme();
+  const mapStyle = useMapStyleUrl();
   const cam = useRef<CameraRef | null>(null);
   const fitted = useRef(false);
   const line = useRouteLine(stops);
@@ -62,7 +64,7 @@ export const FleetMap = forwardRef<FleetMapHandle, FleetMapProps>(function Fleet
 
   return (
     <View style={[styles.wrap, { backgroundColor: colors.subtle }]} accessible={false} accessibilityLabel={accessibilityLabel}>
-      <Map style={styles.map} mapStyle={isDark ? MAP_STYLES.dark : MAP_STYLES.light} attribution attributionPosition={{ bottom: 8, left: 8 }} logo={false} compass compassPosition={{ top: 12, left: 12 }}>
+      <Map style={styles.map} mapStyle={mapStyle} attribution attributionPosition={{ bottom: 8, left: 8 }} logo={false} compass compassPosition={{ top: 12, left: 12 }}>
         <Camera ref={cam} initialViewState={{ center: center as [number, number], zoom: 12.5 }} minZoom={4} maxZoom={18.5} />
         {routeGeo.features.length > 0 ? (
           <GeoJSONSource id="tm-route-source" data={routeGeo}>

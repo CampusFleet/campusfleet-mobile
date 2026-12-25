@@ -1,12 +1,16 @@
 /**
- * Boarding (web /portal/qr, /portal/qr/show, /portal/qr/scan).
+ * Boarding (web /portal/qr, /portal/qr/show, /portal/qr/scan). Rules and copy: platform docs/BOARDING_LAYERS.md.
  *
- * - PassHubScreen: one card per boarding method the transport office has switched on (validation_locks);
- *   nothing for a method that is off. The bus pass is always offered as the fallback.
+ * - PassHubScreen "How to board": the methods that work for this student now, from GET /api/students/boarding-options:
+ *   "Mark me on the bus" (GPS check-in) first, Face ID only when it runs on the student's bus, RFID, the ESP32 bus
+ *   door screen. Then "If that does not work": the conductor's live QR (scanner) and the bus pass, always shown
+ *   (also offline or when the options do not load).
  * - PassShowScreen: the rotating, server-signed bus pass. Always available (not a switchable method). The colour
- *   changes every second and matches the conductor's Scan button; the clock shows it is live. The pass (photo,
- *   name, bus, last code) is in the persisted cache, so it opens offline with an honest "offline" notice.
- * - PassScanScreen: the student scans the bus door/seat QR, only when the policy allows it (staticQr).
+ *   changes every second, is the same on every student's card and matches the conductor's Scan button; the clock
+ *   shows it is live. Shows bus and seat. The pass (photo, name, bus, last code) is in the persisted cache, so it
+ *   opens offline with an honest "offline" notice.
+ * - PassScanScreen: scanner for live check-in QRs (conductor's phone, transport manager's campus QR, bus door
+ *   screen). Always available; retired door posters and seat stickers are refused on the phone.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
@@ -15,62 +19,93 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Haptics from "expo-haptics";
 import * as Location from "expo-location";
 import QRCode from "react-native-qrcode-svg";
-import { CheckCircle2, CloudOff, CreditCard, QrCode, RefreshCw, ScanFace, ScanLine, UserCheck } from "lucide-react-native";
-import { useMutation } from "@tanstack/react-query";
+import { CheckCircle2, CloudOff, CreditCard, LocateFixed, QrCode, RefreshCw, ScanFace, ScanLine, ScanQrCode, UserCheck } from "lucide-react-native";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, isApiError } from "@/api/client";
-import { Alert, Badge, Button, Card, EmptyState, QueryState, Screen, Skeleton } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, QueryState, Screen, SectionTitle, Skeleton } from "@/components/ui";
 import { RADII, SPACING, TYPE } from "@/constants/theme";
 import { useAuth } from "@/lib/auth-context";
 import { useTheme } from "@/lib/theme-context";
 import { usePortalHref } from "@/navigation/hrefs";
 import { InterCampusInvites } from "@/features/shared/InterCampusInvites";
-import { useBoardingPolicy } from "@/features/shared/api";
 import { rideKeys } from "@/features/shared/commute/api";
 import { Avatar, CardHeader, useNow } from "@/features/shared/ui";
-import { usePassToken, useStudentMe } from "./api";
-import { PASS_TEXT, clockOffsetMs, colourAt, parseBusQr, passQrValue, passStillValid } from "./pass";
-import { useQueryClient } from "@tanstack/react-query";
+import { useBoardWithQr, useBoardingOptions, useGpsCheckIn, usePassToken, useStudentMe } from "./api";
+import { BOARDING_COPY as COPY, boardedTitle, passBusLine, refusalText, type Boarded } from "./boarding";
+import { PASS_TEXT, clockOffsetMs, colourAt, passQrValue, passStillValid } from "./pass";
+
+const successHaptic = () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+const errorHaptic = () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
 
 export function PassHubScreen() {
   const { colors } = useTheme();
   const to = usePortalHref();
-  const policy = useBoardingPolicy();
+  const options = useBoardingOptions();
+  const o = options.data;
+  const shown = o ? [o.methods.gps, o.methods.faceIdOnMyBus, o.methods.rfid, o.methods.esp32].filter(Boolean).length : null;
   return (
-    <Screen onRefresh={() => policy.refetch()}>
+    <Screen onRefresh={() => options.refetch()}>
       <InterCampusInvites />
-      <QueryState query={policy} skeleton={<Skeleton lines={3} height={110} />}>
-        {(locks) => {
-          const count = [locks.faceId, locks.staticQr, locks.rfid].filter(Boolean).length;
-          return (
-            <>
-              <Text style={[TYPE.body, { color: colors.mutedForeground }]}>
-                {count > 1 ? "Any of these works. Use the one that is easiest at your bus." : "This is how your bus checks you in."}
-              </Text>
-              {locks.faceId ? (
-                <>
-                  <Method icon={<ScanFace size={22} color={colors.primary} />} title="Face ID at the door" text="Look at the camera above the door as you get on. Nothing to show or scan." />
-                  <BusFaceScanCard />
-                </>
-              ) : null}
-              {locks.staticQr ? (
-                <Method
-                  icon={<ScanLine size={22} color={colors.primary} />}
-                  title="Scan the bus QR"
-                  text="Scan the QR on the bus door or your seat with your phone."
-                  action={<Button label="Open scanner" onPress={() => router.push(to("qr/scan"))} />}
-                />
-              ) : null}
-              {locks.rfid ? <Method icon={<CreditCard size={22} color={colors.primary} />} title="Tap your RFID card" text="Tap your campus card on the reader at the bus door." /> : null}
+      <QueryState query={options} skeleton={<Skeleton lines={2} height={110} />}>
+        {(d) => (
+          <>
+            {d.methods.gps ? (
+              // A new shift (or bus) starts with a fresh card, not yesterday's result.
+              <GpsCheckInCard key={`${d.bus?.busNumber ?? ""}|${d.bus?.shiftName ?? ""}|${d.bus?.departs ?? ""}`} myBus={d.bus?.busNumber ?? null} />
+            ) : null}
+            {d.methods.faceIdOnMyBus ? (
+              <>
+                <Method icon={<ScanFace size={22} color={colors.primary} />} title={COPY.faceIdTitle} text={COPY.faceIdBody} />
+                <BusFaceScanCard />
+              </>
+            ) : null}
+            {d.methods.rfid ? <Method icon={<CreditCard size={22} color={colors.primary} />} title={COPY.rfidTitle} text={COPY.rfidBody} /> : null}
+            {d.methods.esp32 ? (
               <Method
-                icon={<UserCheck size={22} color={colors.mutedForeground} />}
-                title={count ? "If that does not work" : "Conductor check-in"}
-                text="The conductor can check you in from the passenger list using your pass photo. Or show your bus pass to the conductor or a transport manager."
-                action={<Button variant={count ? "secondary" : "primary"} label="Show my bus pass" icon={<QrCode size={16} color={count ? colors.foreground : colors.primaryForeground} />} onPress={() => router.push(to("qr/show"))} />}
+                icon={<ScanLine size={22} color={colors.primary} />}
+                title={COPY.esp32Title}
+                text={COPY.esp32Body}
+                action={
+                  <Button
+                    variant={d.methods.gps ? "secondary" : "primary"}
+                    label={COPY.openScanner}
+                    icon={<ScanQrCode size={16} color={d.methods.gps ? colors.foreground : colors.primaryForeground} />}
+                    onPress={() => router.push(to("qr/scan"))}
+                  />
+                }
               />
-            </>
-          );
-        }}
+            ) : null}
+          </>
+        )}
       </QueryState>
+      {shown === 0 ? null : <SectionTitle>{COPY.fallbackTitle}</SectionTitle>}
+      <Method
+        icon={<ScanQrCode size={22} color={colors.mutedForeground} />}
+        title={COPY.crewQrTitle}
+        text={COPY.crewQrBody}
+        action={
+          <Button
+            variant="secondary"
+            label={COPY.openScanner}
+            icon={<ScanQrCode size={16} color={colors.foreground} />}
+            onPress={() => router.push(to("qr/scan"))}
+            accessibilityHint="Opens the scanner for the conductor's live QR"
+          />
+        }
+      />
+      <Method
+        icon={<UserCheck size={22} color={colors.mutedForeground} />}
+        title={COPY.passTitle}
+        text={COPY.passBody}
+        action={
+          <Button
+            variant={shown === 0 ? "primary" : "secondary"}
+            label={COPY.passTitle}
+            icon={<QrCode size={16} color={shown === 0 ? colors.primaryForeground : colors.foreground} />}
+            onPress={() => router.push(to("qr/show"))}
+          />
+        }
+      />
     </Screen>
   );
 }
@@ -82,6 +117,42 @@ function Method({ icon, title, text, action }: { icon: React.ReactNode; title: s
       <CardHeader icon={icon} title={title} />
       <Text style={[TYPE.body, { color: colors.mutedForeground }]}>{text}</Text>
       {action}
+    </Card>
+  );
+}
+
+/** Success line used by the GPS card and the scanner: "You're on Bus 37 · Seat 14", shift name under it. */
+function BoardedHeader({ result }: { result: Boarded }) {
+  const { colors } = useTheme();
+  return <CardHeader icon={<CheckCircle2 size={22} color={colors.success} />} title={boardedTitle(result)} subtitle={result.shiftName} />;
+}
+
+/** Layer 1, the default: "Mark me on the bus" checks the phone's location against the bus's live GPS. */
+function GpsCheckInCard({ myBus }: { myBus: string | null }) {
+  const { colors } = useTheme();
+  const gps = useGpsCheckIn();
+  const r = gps.data;
+  if (r?.ok) {
+    return (
+      <Card>
+        <BoardedHeader result={r} />
+      </Card>
+    );
+  }
+  const problem = r ? refusalText(r, myBus) : gps.error ? gps.error.message : null;
+  const settingsOnly = Boolean(r && r.code === "LOCATION_NEEDED" && r.canAskAgain === false);
+  return (
+    <Card>
+      <CardHeader icon={<LocateFixed size={22} color={colors.primary} />} title={COPY.gpsTitle} />
+      <Text style={[TYPE.body, { color: colors.mutedForeground }]}>{COPY.gpsBody}</Text>
+      {problem && !gps.isPending ? <Alert tone="warning">{problem}</Alert> : null}
+      <Button
+        size="lg"
+        label={gps.isPending ? COPY.gpsChecking : COPY.gpsButton}
+        loading={gps.isPending}
+        onPress={() => gps.mutate(undefined, { onSuccess: (res) => (res.ok ? successHaptic() : undefined) })}
+      />
+      {settingsOnly ? <Button variant="secondary" label="Open settings" onPress={() => void Linking.openSettings()} /> : null}
     </Card>
   );
 }
@@ -106,7 +177,7 @@ function BusFaceScanCard() {
       return api.post<{ busNumber?: number | null; seatNumber?: string | null; alreadyBoarded?: boolean }>("/api/students/bus-face-scan", coords ?? {});
     },
     onSuccess: () => {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      successHaptic();
       void qc.invalidateQueries({ queryKey: rideKeys.live("student") });
     },
     onError: () => setFails((n) => n + 1),
@@ -161,6 +232,7 @@ export function PassShowScreen() {
   const name = me.data?.fullName || user?.fullName || null;
   const fg = live ? PASS_TEXT : colors.foreground;
   const sub = live ? PASS_TEXT : colors.mutedForeground;
+  const busLine = passBusLine(d?.bus);
 
   return (
     <Screen onRefresh={() => Promise.all([token.refetch(), me.refetch()])}>
@@ -217,11 +289,11 @@ export function PassShowScreen() {
         </View>
         {d ? (
           <View style={[styles.busBox, { backgroundColor: live ? "rgba(255,255,255,0.7)" : colors.subtle }]}>
-            {d.bus?.busNumber != null ? (
+            {busLine ? (
               <>
                 <Text style={[TYPE.label, { color: fg }]}>Assigned bus</Text>
-                <Text style={[styles.busNo, { color: fg }]}>Bus {d.bus.busNumber}</Text>
-                {d.bus.shiftName ? <Text style={[TYPE.body, { color: fg }]}>{d.bus.shiftName}</Text> : null}
+                <Text style={[styles.busNo, { color: fg }]}>{busLine}</Text>
+                {d.bus?.shiftName ? <Text style={[TYPE.body, { color: fg }]}>{d.bus.shiftName}</Text> : null}
               </>
             ) : (
               <Text style={[TYPE.bodyStrong, { color: fg }]}>No bus booked today</Text>
@@ -229,9 +301,10 @@ export function PassShowScreen() {
           </View>
         ) : null}
         <Text style={[TYPE.body, { color: sub, textAlign: "center" }]}>
-          Show this to the conductor. The colour changes every second and matches the conductor's Scan button; a screenshot does not.
+          {"Show this to the conductor. The colour changes every second and matches the conductor's Scan button; a screenshot does not."}
         </Text>
       </Card>
+      <Text style={[TYPE.label, styles.staffCheck, { color: colors.mutedForeground }]}>{COPY.passStaffCheck}</Text>
     </Screen>
   );
 }
@@ -239,67 +312,16 @@ export function PassShowScreen() {
 export function PassScanScreen() {
   const { colors } = useTheme();
   const to = usePortalHref();
-  const qc = useQueryClient();
-  const policy = useBoardingPolicy();
+  const options = useBoardingOptions();
   const [perm, requestPerm] = useCameraPermissions();
-  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const board = useBoardWithQr();
   const busy = useRef(false);
-
-  const board = useMutation({
-    mutationFn: async (raw: string) => {
-      const parsed = parseBusQr(raw);
-      if (!parsed.ok) throw new Error(parsed.error);
-      let coords: { latitude: number; longitude: number } | null = null;
-      try {
-        const lp = await Location.requestForegroundPermissionsAsync();
-        if (lp.granted) {
-          const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-          coords = { latitude: p.coords.latitude, longitude: p.coords.longitude };
-        }
-      } catch {
-        /* GPS is optional; the server decides */
-      }
-      const { busId, seatId, rollingPayload, rollingToken } = parsed.qr;
-      return api.post<{ message?: string; seatId?: string }>("/api/students/board-self-service", {
-        busId,
-        seatId,
-        rollingPayload,
-        rollingToken,
-        ...(coords ? coords : {}),
-      });
-    },
-    onSuccess: (d) => {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      setResult({ ok: true, text: d.seatId ? `You are on board. Your seat is ${d.seatId}.` : d.message || "You are checked in. Welcome on board!" });
-      void qc.invalidateQueries({ queryKey: rideKeys.live("student") });
-    },
-    onError: (e) => {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
-      setResult({ ok: false, text: e instanceof Error ? e.message : "Could not check you in. Try again." });
-    },
-    onSettled: () => {
-      setTimeout(() => (busy.current = false), 2500);
-    },
-  });
+  const r = board.data;
 
   useEffect(() => {
     if (perm && !perm.granted && perm.canAskAgain) void requestPerm();
   }, [perm, requestPerm]);
 
-  if (policy.data && !policy.data.staticQr) {
-    return (
-      <Screen>
-        <Card>
-          <EmptyState
-            icon={<ScanLine size={24} color={colors.mutedForeground} />}
-            title="Bus QR scanning is off"
-            description="Your transport office has not switched on scanning the bus door QR with your phone. Use one of the other boarding methods."
-            action={<Button label="See how to board" onPress={() => router.replace(to("qr"))} />}
-          />
-        </Card>
-      </Screen>
-    );
-  }
   if (!perm) return <Screen><Skeleton lines={1} height={320} /></Screen>;
   if (!perm.granted) {
     return (
@@ -308,7 +330,7 @@ export function PassScanScreen() {
           <EmptyState
             icon={<ScanLine size={24} color={colors.mutedForeground} />}
             title="Camera permission needed"
-            description="Allow the camera to scan the QR code on the bus door or your seat."
+            description={`Allow the camera to scan a check-in QR. ${COPY.scanHint}`}
             action={
               <Button
                 label={perm.canAskAgain ? "Allow camera" : "Open settings"}
@@ -322,7 +344,7 @@ export function PassScanScreen() {
   }
   return (
     <View style={[styles.fill, { backgroundColor: "#000" }]}>
-      {!result?.ok ? (
+      {!r?.ok ? (
         <CameraView
           style={styles.fill}
           facing="back"
@@ -330,20 +352,29 @@ export function PassScanScreen() {
           onBarcodeScanned={({ data }) => {
             if (busy.current || board.isPending) return;
             busy.current = true;
-            setResult(null);
-            board.mutate(data);
+            board.mutate(data, {
+              onSuccess: (res) => (res.ok ? successHaptic() : errorHaptic()),
+              onError: errorHaptic,
+              onSettled: () => {
+                setTimeout(() => (busy.current = false), 2500);
+              },
+            });
           }}
         />
       ) : null}
       <View style={[styles.scanPanel, { backgroundColor: colors.card, borderColor: colors.border }]}>
         {board.isPending ? (
           <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>Checking you in…</Text>
-        ) : result ? (
-          <Alert tone={result.ok ? "success" : "danger"}>{result.text}</Alert>
+        ) : r?.ok ? (
+          <BoardedHeader result={r} />
+        ) : r ? (
+          <Alert tone="danger">{refusalText(r, options.data?.bus?.busNumber ?? null)}</Alert>
+        ) : board.error ? (
+          <Alert tone="danger">{board.error.message}</Alert>
         ) : (
-          <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>Point the camera at the QR on the bus door or your seat.</Text>
+          <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{COPY.scanHint}</Text>
         )}
-        {result?.ok ? (
+        {r?.ok ? (
           <Button label="Go to My Commute" onPress={() => router.replace(to(""))} />
         ) : (
           <Button variant="secondary" label="Show my bus pass instead" onPress={() => router.push(to("qr/show"))} />
@@ -364,6 +395,7 @@ const styles = StyleSheet.create({
   bar: { height: 4, borderRadius: 2, overflow: "hidden", width: "100%" },
   barFill: { height: 4, backgroundColor: "rgba(0,0,0,0.6)" },
   busBox: { width: "100%", borderRadius: RADII.control, paddingHorizontal: 12, paddingVertical: 8 },
-  busNo: { fontSize: 30, fontWeight: "800", lineHeight: 36, fontVariant: ["tabular-nums"] },
+  busNo: { fontSize: 26, fontWeight: "800", lineHeight: 32, fontVariant: ["tabular-nums"] },
+  staffCheck: { textAlign: "center", maxWidth: 420, alignSelf: "center" },
   scanPanel: { position: "absolute", left: SPACING.lg, right: SPACING.lg, bottom: SPACING.xxl, padding: SPACING.lg, borderRadius: RADII.card, borderWidth: 1, gap: SPACING.md, maxWidth: 680, alignSelf: "center" },
 });

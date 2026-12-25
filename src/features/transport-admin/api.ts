@@ -10,8 +10,10 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { apiFetch } from "@/lib/auth";
+import { normalizeLocks } from "@/lib/boarding-locks";
 import {
   clientStateSchema,
+  cutoffAdviceSchema,
   fleetPlanSchema,
   fuelEventSchema,
   fuelEventsResponseSchema,
@@ -34,12 +36,14 @@ import type {
   TripDay,
   ValidationLocks,
 } from "./types";
+import type { CutoffAdvice } from "./lib/cutoff";
 
 export const taKeys = {
   all: ["ta"] as const,
   clientState: ["ta", "client-state"] as const,
   settings: ["ta", "fleet-settings"] as const,
   shifts: ["ta", "shifts"] as const,
+  cutoffAdvice: (campusId: string) => ["ta", "cutoff-advice", campusId] as const,
   tripDays: (before: string | null) => ["ta", "trip-days", before ?? "latest"] as const,
   tripDay: (date: string) => ["ta", "trip-day", date] as const,
   fleetDay: (date: string) => ["ta", "fleet-day", date] as const,
@@ -142,8 +146,9 @@ export function useFleetSettings() {
   return useQuery({
     queryKey: taKeys.settings,
     queryFn: async () => {
-      const d = await api.get<{ settings: { validationLocks: ValidationLocks; updatedAt: string | null } }>("/api/fleet/settings");
-      return d.settings;
+      const d = await api.get<{ settings: { validationLocks?: unknown; attendanceMode?: string | null; updatedAt: string | null } }>("/api/fleet/settings");
+      const validationLocks: ValidationLocks = normalizeLocks(d.settings?.validationLocks, d.settings?.attendanceMode);
+      return { validationLocks, updatedAt: d.settings?.updatedAt ?? null };
     },
   });
 }
@@ -178,6 +183,22 @@ export function useShifts() {
   });
 }
 
+/** Recommended final boarding chart for a campus. Any failure resolves to null, so the form shows nothing. */
+export function useCutoffAdvice(campusId: string | null | undefined, enabled = true) {
+  return useQuery({
+    queryKey: taKeys.cutoffAdvice(campusId || ""),
+    enabled: enabled && Boolean(campusId),
+    retry: false,
+    queryFn: async (): Promise<CutoffAdvice | null> => {
+      try {
+        const d = await api.get("/api/transport-admin/shifts/cutoff-advice", { query: { campusId }, schema: cutoffAdviceSchema as any });
+        return d as CutoffAdvice;
+      } catch {
+        return null;
+      }
+    },
+  });
+}
 // ── Trips drill-down ────────────────────────────────────────────────────────
 
 export function useTripDays(before: string | null) {

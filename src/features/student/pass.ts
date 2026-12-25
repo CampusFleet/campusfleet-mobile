@@ -1,11 +1,12 @@
 /**
- * Bus pass helpers (pure; tests in __tests__/phase-1-student-teacher-pass.test.ts).
+ * Bus pass helpers (pure; tests in __tests__/phase-1-student-teacher-logic.test.ts and student-boarding.test.tsx).
  *
  * - Colour check (web: lib/boarding/pass-colour-shared.ts): every second the pass takes one shade from the
  *   server's feed; every student and the conductor's Scan button show the same shade in the same second.
  *   The phone's clock offset is estimated from the request time. No feed for this second → null (neutral card).
  * - QR payload: exactly what the conductor's scanner verifies ({ type, studentId, window, sig }).
- * - Self-scan parser (web: StudentSelfScanner): rolling bus URI, JSON, URL with busId, or a plain bus number.
+ * - Self-scan parser (web: StudentSelfScanner): live rolling codes only (bus door screen, conductor, campus).
+ *   The static door poster and seat stickers are retired.
  */
 
 export const PASS_TEXT = "#111827";
@@ -35,51 +36,63 @@ export function passStillValid(window: number, nowMs: number, offsetMs = 0): boo
   return Math.abs(Math.floor((nowMs - offsetMs) / 60_000) - window) <= 1;
 }
 
-export interface BusQr {
-  busId: string;
-  seatId?: string;
-  rollingPayload?: string;
-  rollingToken?: string;
-  rolling: boolean;
-}
+/**
+ * A scanned check-in QR. `kind` is only a hint read from the shape (the server decides the kind by which key
+ * verifies the token, never by `s`); `code` is sent to the server exactly as scanned.
+ */
+export type CheckInQr = { ok: true; code: string; kind: "door" | "crew" | "campus" } | { ok: false; reason: "RETIRED_CODE" | "INVALID_CODE" };
 
-export function parseBusQr(raw: string): { ok: true; qr: BusQr } | { ok: false; error: string } {
-  const trimmed = (raw || "").trim();
-  if (!trimmed) return { ok: false, error: "This QR code is empty. Try again." };
-  if (trimmed.toLowerCase().startsWith("cf://b/")) {
-    const rest = trimmed.slice(trimmed.toLowerCase().indexOf("b/") + 2);
-    const [path, query = ""] = rest.split("?");
-    const busId = path.split("/").filter(Boolean)[0] || "";
-    const k = new URLSearchParams(query).get("k") || "";
-    if (!busId) return { ok: false, error: "This QR code could not be read. Scan the code on the bus screen." };
-    return { ok: true, qr: { busId, rollingToken: k, rollingPayload: trimmed, rolling: true } };
-  }
-  if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+/** `t=1&k=AB` → { t: "1", k: "AB" }. Hand-rolled so it does not depend on the runtime's URLSearchParams. */
+function queryParams(query: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const part of query.split("&")) {
+    if (!part) continue;
+    const i = part.indexOf("=");
+    const key = i < 0 ? part : part.slice(0, i);
+    const value = i < 0 ? "" : part.slice(i + 1);
     try {
-      const json = JSON.parse(trimmed) as Record<string, unknown>;
-      const busId = String(json.busId ?? json.b ?? json.bus_id ?? json.bus ?? "");
-      if (!busId) return { ok: false, error: "Could not find the bus in this QR code. Try again." };
-      const seat = json.seatId ?? json.seat;
-      const rolling = json.type === "ROLLING_BUS_QR" || Boolean(json.token || json.k);
-      return {
-        ok: true,
-        qr: {
-          busId,
-          seatId: typeof seat === "string" ? seat : undefined,
-          rolling,
-          ...(rolling ? { rollingToken: String(json.token ?? json.k ?? ""), rollingPayload: trimmed } : {}),
-        },
-      };
+      out[decodeURIComponent(key).toLowerCase()] = decodeURIComponent(value.replace(/\+/g, " "));
     } catch {
-      return { ok: false, error: "This QR code could not be read. Point the camera at the bus screen." };
+      out[key.toLowerCase()] = value;
     }
   }
-  if (/busId=|bus_id=/i.test(trimmed)) {
-    const m = trimmed.match(/(?:busId|bus_id)=([A-Za-z0-9]+)/i);
-    return m ? { ok: true, qr: { busId: m[1], rolling: false } } : { ok: false, error: "Could not find the bus in this QR code. Try again." };
+  return out;
+}
+
+const ROLLING = /^cf:\/\/([bc])\/([^/?#\s]+)\/?\?([^#\s]*)$/i;
+
+/**
+ * Self-scan parser (web: StudentSelfScanner; rules in platform docs/BOARDING_LAYERS.md "Rolling codes"):
+ * - `cf://b/<busId>?t=<block>&k=<token>`: bus door screen (ESP32); with `&s=c`: the conductor's (or driver's) phone.
+ * - `cf://c/<campusId>?t=<block>&k=<token>`: the transport manager's campus QR.
+ * - Retired static codes (door poster / seat sticker JSON `BUS_QR` / `SEAT_QR`, links with a busId, plain bus
+ *   numbers) → RETIRED_CODE without calling the server. Anything else (also the student's own pass) → INVALID_CODE.
+ */
+export function parseBusQr(raw: string): CheckInQr {
+  const code = (raw || "").trim();
+  if (!code) return { ok: false, reason: "INVALID_CODE" };
+  const rolling = ROLLING.exec(code);
+  if (rolling) {
+    const q = queryParams(rolling[3]);
+    if (!/^\d+$/.test(q.t || "") || !q.k) return { ok: false, reason: "INVALID_CODE" };
+    const kind = rolling[1].toLowerCase() === "c" ? "campus" : (q.s || "").toLowerCase() === "c" ? "crew" : "door";
+    return { ok: true, code, kind };
   }
-  if (/^(bus[\s\-_]*)?\d+$/i.test(trimmed)) {
-    return { ok: true, qr: { busId: trimmed.match(/\d+/)![0], rolling: false } };
+  if (/^cf:\/\//i.test(code)) return { ok: false, reason: "INVALID_CODE" };
+  if (code.startsWith("{") && code.endsWith("}")) {
+    let json: unknown = null;
+    try {
+      json = JSON.parse(code);
+    } catch {
+      return { ok: false, reason: "INVALID_CODE" };
+    }
+    if (!json || typeof json !== "object" || Array.isArray(json)) return { ok: false, reason: "INVALID_CODE" };
+    const j = json as Record<string, unknown>;
+    const type = String(j.type ?? "").toUpperCase();
+    const namesBus = ["busId", "bus_id", "b", "bus", "seatId", "seat"].some((k) => j[k] != null && j[k] !== "");
+    return type === "BUS_QR" || type === "SEAT_QR" || namesBus ? { ok: false, reason: "RETIRED_CODE" } : { ok: false, reason: "INVALID_CODE" };
   }
-  return { ok: false, error: "This is not a bus QR code. Scan the code on the bus screen or door." };
+  if (/[?&#](busId|bus_id)=/i.test(code)) return { ok: false, reason: "RETIRED_CODE" };
+  if (/^(bus[\s\-_]*)?\d+$/i.test(code)) return { ok: false, reason: "RETIRED_CODE" };
+  return { ok: false, reason: "INVALID_CODE" };
 }

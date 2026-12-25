@@ -3,7 +3,7 @@
  * driver / conductor today, its chart, attendance, wait requests and bus GPS). Crew never pick a bus or a run.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/api/client";
+import { api, isApiError } from "@/api/client";
 import { crewKeys } from "./keys";
 import {
   CrewDutySchema,
@@ -84,17 +84,20 @@ export function usePassColourFeed(enabled: boolean) {
   });
 }
 
+const isForbidden = (e: unknown) => isApiError(e) && e.status === 403;
+
 export function useRollingToken(busId: number | null | undefined, enabled: boolean) {
   return useQuery({
     queryKey: crewKeys.rollingToken(busId ?? 0),
     queryFn: () => api.get("/api/boarding/rolling-token", { query: { busId: busId! }, schema: RollingTokenSchema }),
     enabled: Boolean(busId) && enabled,
-    // Refetch right after the code changes (server says how long the current step has left).
-    refetchInterval: (q) => Math.max(1000, ((q.state.data?.remainingInStepSec ?? 5) * 1000) + 100),
+    // Refetch right after the code changes (server says how long the current step has left). A 403 (not crew of
+    // this bus today) stops polling and is not retried: the screen explains it instead.
+    refetchInterval: (q) => (isForbidden(q.state.error) ? false : Math.max(1000, ((q.state.data?.remainingInStepSec ?? 5) * 1000) + 100)),
     staleTime: 0,
     gcTime: 0,
     meta: { persist: false },
-    retry: 1,
+    retry: (n, e) => !isForbidden(e) && n < 1,
   });
 }
 

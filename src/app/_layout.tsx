@@ -19,6 +19,7 @@ import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { AppThemeProvider, useTheme } from "@/lib/theme-context";
 import { UpdateProvider } from "@/lib/update-context";
 import { useNotificationLinks } from "@/lib/notification-links";
+import { useOfflineMapAutoRefresh } from "@/lib/offline-map";
 import { appVariant, roleFitsThisApp } from "@/lib/app-variant";
 
 export { ErrorBoundary } from "expo-router";
@@ -62,6 +63,8 @@ function RootNavigator() {
   const role: AppRole | null = user ? (isAppRole(user.role) ? user.role : "student") : null;
   const fits = roleFitsThisApp(role);
   useNotificationLinks(loading || !fits ? null : role);
+  // Saved campus map (Account → Offline map): re-downloaded on Wi-Fi once it is 30 days old.
+  useOfflineMapAutoRefresh(!loading && Boolean(user) && fits);
 
   // Keep the splash screen up while the stored session loads, so the user never sees a login flash.
   useEffect(() => {

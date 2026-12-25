@@ -19,6 +19,7 @@ import { usePortalHref } from "@/navigation/hrefs";
 import { useTheme } from "@/lib/theme-context";
 import { useFleetSettings, useIncidents } from "../api";
 import { Body, Muted } from "../components/kit";
+import { CAMPUS_QR_HINT, CAMPUS_QR_TITLE } from "../logic";
 
 export function HubScreen() {
   const { colors } = useTheme();
@@ -60,6 +61,7 @@ export function HubScreen() {
       <SectionTitle>Today</SectionTitle>
       <View style={{ gap: 10 }}>
         <ListRow icon={icon(QrCode)} label="Scan a pass" hint="Scan a student's bus pass and board them on their own bus today." onPress={() => router.push(to("scan"))} />
+        <ListRow icon={icon(QrCode)} label={CAMPUS_QR_TITLE} hint={CAMPUS_QR_HINT} onPress={() => router.push(to("campus-qr"))} />
         <ListRow icon={icon(Radio)} label="Live fleet" hint="Every running bus: position, speed, delay and the conductor's view." onPress={() => router.push(to("live"))} />
         <ListRow
           icon={icon(Video)}

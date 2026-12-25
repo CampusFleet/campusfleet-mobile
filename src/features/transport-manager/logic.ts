@@ -114,3 +114,23 @@ export function resultFromFailure(data: any, fallback: string, at = new Date().t
   }
   return { status: "REJECTED", message: data?.message || data?.error || fallback, at };
 }
+
+// ── Campus check-in QR ──────────────────────────────────────────────────────────
+/** "07:41" (24-hour, IST) for a check-in time; "" when the time is not valid. */
+export function checkInClock(iso: string): string {
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return "";
+  return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" });
+}
+/** Spec row: "<name> · <student ID> · Bus 37 · Seat 14 · 07:41" (missing parts are left out). */
+export function campusCheckInRow(c: { name: string; studentIdCode: string | null; busNumber: string | null; seatNumber: string | null; at: string }): string {
+  return [c.name, c.studentIdCode, c.busNumber ? `Bus ${c.busNumber}` : null, c.seatNumber ? `Seat ${c.seatNumber}` : null, checkInClock(c.at)]
+    .filter(Boolean)
+    .join(" · ");
+}
+export const campusQrSubtitle = (campusName: string | null | undefined, stepSeconds = 2) =>
+  `${campusName || "Your campus"} · New code every ${stepSeconds} s`;
+export const campusCheckInsHeading = (n: number) => `Checked in with this QR today (${n})`;
+export const CAMPUS_QR_TITLE = "Campus check-in QR";
+export const CAMPUS_QR_HINT = "Any student of your campus scans it to mark their own bus. Use it when a bus's GPS or camera is down.";
+export const CAMPUS_CHECK_INS_EMPTY = "Nobody has checked in with this QR today.";

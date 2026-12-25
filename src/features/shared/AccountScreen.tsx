@@ -2,7 +2,7 @@
  * Account / Settings for any role (web: components/common/SettingsView + settings/* sections).
  *
  * Order follows the web page: who you are → role sections (`children`: profile form, commute settings) →
- * appearance → notifications (push on this phone, call-style alert permissions, email categories) → help and
+ * appearance → offline map (campus area download) → notifications (push on this phone, call-style alert permissions, email categories) → help and
  * alerts → about (version, update check) → data export → sign out → delete account (typed DELETE).
  */
 import { useState, type ReactNode } from "react";
@@ -23,6 +23,7 @@ import { runningUpdateLabel } from "@/components/OtaUpdateBanner";
 import { usePortalHref } from "@/navigation/hrefs";
 import { useDeleteAccount, useNotifPrefs, useSaveNotifPrefs, useSessionUser } from "./api";
 import type { NotifPrefs } from "./schemas";
+import { OfflineMapCard } from "./OfflineMapCard";
 import { Avatar, CardHeader, Sheet, Toggle } from "./ui";
 
 export function AccountScreen({
@@ -72,6 +73,7 @@ export function AccountScreen({
       {children}
 
       <AppearanceCard />
+      <OfflineMapCard />
       <NotificationsCard email={email} />
       <HelpCard />
       <AboutCard />

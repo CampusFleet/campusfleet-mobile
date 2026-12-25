@@ -4,18 +4,18 @@
  */
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { AlertTriangle, BellRing, CircleHelp, FileText, LayoutGrid, Lock, Map as MapIcon, QrCode, ShieldCheck } from "lucide-react-native";
+import { AlertTriangle, BellRing, CircleHelp, CreditCard, FileText, LayoutGrid, Lock, Map as MapIcon, QrCode, ShieldCheck } from "lucide-react-native";
 import { CallAlertPermissionCard } from "@/components/CallAlertPermissionCard";
-import { Badge, Button, ListRow, QueryState, Screen } from "@/components/ui";
+import { Badge, Button, Card, ListRow, QueryState, Screen } from "@/components/ui";
 import { SPACING, TYPE } from "@/constants/theme";
 import { usePortalHref } from "@/navigation/hrefs";
 import { useTheme } from "@/lib/theme-context";
-import { useBoardingLocks } from "@/features/crew/api";
 import { NoTrip, PastStopAlerts, StatGrid, TodayRuns } from "@/features/crew/components/CrewCards";
 import { RollCallCard } from "@/features/crew/components/RollCallCard";
+import { OfflineMapPrompt } from "@/features/shared/OfflineMapCard";
 import { busLabel, tripPhase, tripSubtitle } from "@/features/crew/derive";
 import { OutboxBanner } from "./components/OutboxBanner";
-import { SCAN_BUTTON_LABEL } from "./guide";
+import { BUS_CARD_CHECK_BODY, BUS_CARD_CHECK_TITLE, LIVE_QR_TITLE, SCAN_BUTTON_LABEL } from "./guide";
 import { PASS_TEXT, usePassColour } from "./usePassColour";
 import { useConductor } from "./useConductor";
 
@@ -26,6 +26,7 @@ export function HubScreen() {
   const to = usePortalHref();
   return (
     <Screen onRefresh={() => duty.refetch()}>
+      <OfflineMapPrompt />
       <QueryState query={duty}>
         {(d) =>
           d.trip ? (
@@ -47,7 +48,6 @@ function Hub() {
   const { colors } = useTheme();
   const router = useRouter();
   const to = usePortalHref();
-  const locks = useBoardingLocks();
   const passColour = usePassColour();
   const d = duty.data!;
   const trip = d.trip!;
@@ -103,7 +103,7 @@ function Hub() {
           onPress={() => router.push(to("late-requests"))}
         />
         <ListRow label="Attendance audit" hint="Every boarding record for this trip." icon={icon(ShieldCheck)} onPress={() => router.push(to("audit"))} />
-        {locks.data?.staticQr ? <ListRow label="Bus QR" hint="Door code students scan to check in." icon={icon(QrCode)} onPress={() => router.push(to("bus-qr"))} /> : null}
+        <ListRow label={LIVE_QR_TITLE} hint="Students of your bus scan it if GPS or Face ID does not work." icon={icon(QrCode)} onPress={() => router.push(to("bus-qr"))} />
         <ListRow label="Live map" hint="The bus, the route and riders per stop." icon={icon(MapIcon)} onPress={() => router.push(to("map"))} />
         <ListRow label="How it works" icon={icon(CircleHelp)} onPress={() => router.push(to("help"))} />
       </View>
@@ -122,10 +122,24 @@ function Hub() {
         </Button>
         <ColourCheckNote colour={passColour} />
       </View>
+      <BusCardCheck />
     </>
   );
 }
 
+/** Layer 6 (no phone): compare students' bus pass cards side by side. Always on. */
+function BusCardCheck() {
+  const { colors } = useTheme();
+  return (
+    <Card>
+      <View style={styles.titleRow}>
+        <CreditCard size={18} color={colors.primary} />
+        <Text accessibilityRole="header" style={[TYPE.bodyStrong, { color: colors.foreground, flex: 1 }]}>{BUS_CARD_CHECK_TITLE}</Text>
+      </View>
+      <Text style={[TYPE.body, { color: colors.mutedForeground }]}>{BUS_CARD_CHECK_BODY}</Text>
+    </Card>
+  );
+}
 export function ColourCheckNote({ colour }: { colour: string | null }) {
   const { colors } = useTheme();
   return (

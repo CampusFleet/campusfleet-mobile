@@ -10,6 +10,8 @@ import { boardingModeLabel, faceCameraOn, resolveLocks } from "./format";
 import {
   BusDetailResponseSchema,
   BusDirectorySchema,
+  CampusCheckInsSchema,
+  CampusTokenSchema,
   ClientRoutesSchema,
   CrewDutySchema,
   DispatchBoardSchema,
@@ -56,6 +58,8 @@ export const tmKeys = {
   halts: (tripId: string) => ["tm", "halts", tripId] as const,
   passColours: () => ["tm", "pass-colours"] as const,
   evidence: (path: string) => ["tm", "evidence", path] as const,
+  campusToken: () => ["tm", "campus-token"] as const,
+  campusCheckIns: () => ["tm", "campus-check-ins"] as const,
 };
 
 /** Poll every `ms` while the screen is focused (the web polls while the tab is visible). */
@@ -70,7 +74,7 @@ export function useFleetSettings() {
     queryFn: async () => {
       const d = await api.get("/api/fleet/settings", { schema: FleetSettingsSchema });
       const mode = d.settings?.attendanceMode || "ALL";
-      const locks = resolveLocks(mode, d.settings?.validationLocks as any);
+      const locks = resolveLocks(mode, d.settings?.validationLocks);
       return { mode, locks, modeLabel: boardingModeLabel(locks), faceCamera: faceCameraOn(mode) };
     },
     staleTime: 5 * 60_000,
@@ -506,5 +510,32 @@ export function useAuthedImage(path: string | null) {
     staleTime: 5 * 60_000,
     gcTime: 5 * 60_000,
     meta: { persist: false },
+  });
+}
+
+// ── Campus check-in QR (GET /api/boarding/campus-token, /api/transport-manager/campus-check-ins) ─────────────
+/** Rolling campus code, refetched right after each step ends while the screen is focused. Never cached. */
+export function useCampusToken() {
+  const focused = useIsFocused();
+  return useQuery({
+    queryKey: tmKeys.campusToken(),
+    queryFn: () => api.get("/api/boarding/campus-token", { schema: CampusTokenSchema }),
+    refetchInterval: (q) =>
+      focused && !(q.state.error instanceof ApiError && q.state.error.status === 403)
+        ? Math.max(1000, (q.state.data?.remainingInStepSec ?? 2) * 1000 + 100)
+        : false,
+    staleTime: 0,
+    gcTime: 0,
+    retry: (n, e) => !(e instanceof ApiError && e.status === 403) && n < 1,
+    meta: { persist: false },
+  });
+}
+/** Today's campus-QR check-ins, polled every 5 s while the screen is focused. */
+export function useCampusCheckIns() {
+  const interval = useFocusedInterval(5_000);
+  return useQuery({
+    queryKey: tmKeys.campusCheckIns(),
+    queryFn: async () => (await api.get("/api/transport-manager/campus-check-ins", { schema: CampusCheckInsSchema })).items,
+    refetchInterval: interval,
   });
 }

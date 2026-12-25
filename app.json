@@ -83,6 +83,7 @@
       "@maplibre/maplibre-react-native",
       "./plugins/withRoomProguard",
       "expo-sqlite",
+      "expo-video",
       "./plugins/withReleaseSigning"
     ],
     "experiments": {

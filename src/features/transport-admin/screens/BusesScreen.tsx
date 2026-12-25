@@ -1,16 +1,14 @@
 /**
  * Bus fleet (web /transport-admin/buses, TransportAdminBusesView): search buses; add, edit (with seat map),
- * delete or retire; put a bus on a route; show the door QR and the seat QR codes; set what each camera does.
+ * delete or retire; put a bus on a route; set what each camera does. Bus cards have no QR (door and seat codes are
+ * retired, platform docs/BOARDING_LAYERS.md).
  */
 import { useMemo, useState } from "react";
-import { router } from "expo-router";
 import { Alert as RNAlert, Text, View } from "react-native";
-import QRCode from "react-native-qrcode-svg";
-import { BusFront, MapPin, Pencil, Plus, QrCode, Trash2, Video } from "lucide-react-native";
+import { BusFront, MapPin, Pencil, Plus, Trash2, Video } from "lucide-react-native";
 import { api } from "@/api/client";
 import { Alert, Badge, Button, Card, EmptyState, IconButton, QueryState, Screen } from "@/components/ui";
 import { TYPE } from "@/constants/theme";
-import { usePortalHref } from "@/navigation/hrefs";
 import { useTheme } from "@/lib/theme-context";
 import { taKeys, useAction, useClientState } from "../api";
 import { BusCamerasSheet } from "../components/BusCamerasSheet";
@@ -24,7 +22,6 @@ const statusLabel = (s: string) => (s === "ACTIVE" ? "Active" : s === "MAINTENAN
 
 export function BusesScreen() {
   const { colors } = useTheme();
-  const to = usePortalHref();
   const cs = useClientState();
   const [flash, show] = useFlash();
   const [q, setQ] = useState("");
@@ -32,7 +29,6 @@ export function BusesScreen() {
   const [editing, setEditing] = useState<Bus | null>(null);
   const [allocating, setAllocating] = useState<Bus | null>(null);
   const [routeId, setRouteId] = useState("");
-  const [qrBus, setQrBus] = useState<Bus | null>(null);
   const [camBus, setCamBus] = useState<Bus | null>(null);
   const writes = { invalidate: [taKeys.fleetPlan, taKeys.demand], clientState: true };
   const remove = useAction((b: Bus) => api.delete<{ retired?: boolean; deleted?: boolean }>("/api/transport-admin/buses", { query: { id: b.id } }), writes);
@@ -101,7 +97,6 @@ export function BusesScreen() {
                     ]}
                   />
                   <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-                    <Button style={{ flexGrow: 1 }} variant="secondary" label="QR" icon={<QrCode size={16} color={colors.foreground} />} onPress={() => setQrBus(b)} />
                     <Button
                       style={{ flexGrow: 1 }}
                       variant="secondary"
@@ -156,26 +151,6 @@ export function BusesScreen() {
           searchable
           options={(cs.data?.routes || []).filter((r) => r.routeKind !== "INTER_CAMPUS").map((r) => ({ value: r.id, label: r.name, hint: r.code || undefined }))}
         />
-      </FormSheet>
-
-      <FormSheet open={qrBus != null} title={qrBus ? `Bus ${qrBus.busNumber} boarding QR` : "Bus QR"} onClose={() => setQrBus(null)}>
-        {qrBus ? (
-          <>
-            <View style={{ alignItems: "center", padding: 16, backgroundColor: "#ffffff", borderRadius: 16 }} accessibilityLabel={`Bus ${qrBus.busNumber} boarding QR code`}>
-              <QRCode value={JSON.stringify({ type: "BUS_QR", busId: qrBus.id })} size={240} ecl="H" />
-            </View>
-            <Alert tone="info">Students scan this code on the bus door with the CampusFleet app to mark attendance. Print posters from the website, or show this screen.</Alert>
-            <Button
-              variant="secondary"
-              label={`Seat QR codes (${qrBus.capacity} seats)`}
-              onPress={() => {
-                const id = qrBus.id;
-                setQrBus(null);
-                router.push(to(`buses/${id}/seat-qrs`));
-              }}
-            />
-          </>
-        ) : null}
       </FormSheet>
 
       <BusCamerasSheet busId={camBus?.id ?? null} busLabel={camBus ? `Bus ${camBus.busNumber}` : ""} onClose={() => setCamBus(null)} onSaved={(m) => show(m)} />

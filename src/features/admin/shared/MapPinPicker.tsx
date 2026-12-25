@@ -1,7 +1,7 @@
 /**
  * Tap the map to drop a pin (campus gate, new stop). Also "Use my location" and exact latitude / longitude
- * fields, so the pin can be set precisely on a small screen. Uses the app's TransitMap (MapLibre on iOS,
- * Google Maps on Android).
+ * fields, so the pin can be set precisely on a small screen. Uses the app's TransitMap (MapLibre on every
+ * platform).
  */
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";

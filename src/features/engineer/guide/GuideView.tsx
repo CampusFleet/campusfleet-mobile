@@ -10,6 +10,7 @@ import { Pressable, Text, View } from "react-native";
 import { ChevronDown, ChevronUp, Search, ThumbsDown, ThumbsUp } from "lucide-react-native";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "@/api/client";
+import { GuideVideoSection } from "@/components/GuideVideoCard";
 import { Alert, Button, Card, IconButton, Input, Screen } from "@/components/ui";
 import { RADII, SPACING, TYPE } from "@/constants/theme";
 import { useTheme } from "@/lib/theme-context";
@@ -26,8 +27,8 @@ export interface AppGuideTask {
 }
 
 export interface AppGuide {
-  /** Role name as the server knows it (feedback goes to /api/guides). */
-  role: string;
+  /** Role name as the server knows it (feedback goes to /api/guides; also picks the video). */
+  role: "transport_engineer" | "developer";
   title: string;
   intro: string;
   tasks: AppGuideTask[];
@@ -64,6 +65,7 @@ export function GuideView({ guide }: { guide: AppGuide }) {
         </Text>
         <Text style={[TYPE.body, { color: colors.mutedForeground }]}>{guide.intro}</Text>
       </View>
+      <GuideVideoSection role={guide.role} />
       <View style={{ gap: 6 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <Search size={16} color={colors.mutedForeground} />

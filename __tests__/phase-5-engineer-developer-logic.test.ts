@@ -48,9 +48,10 @@ describe("engineer helpers", () => {
     expect(isReaderActive(null, now)).toBe(false);
   });
   it("derives the attendance mode from the boarding checks like the server", () => {
-    expect(attendanceModeFor({ faceId: true, dynamicQr: false, rfid: true, staticQr: false })).toBe("ALL");
-    expect(attendanceModeFor({ faceId: false, dynamicQr: false, rfid: true, staticQr: false })).toBe("RFID");
-    expect(attendanceModeFor({ faceId: false, dynamicQr: false, rfid: false, staticQr: true })).toBe("STATIC_QR");
+    const off = { gps: false, gpsRadiusM: 100, faceId: false, faceIdBusIds: [], rfid: false, dynamicQr: false };
+    expect(attendanceModeFor({ ...off, faceId: true, rfid: true })).toBe("ALL");
+    expect(attendanceModeFor({ ...off, rfid: true })).toBe("RFID");
+    expect(attendanceModeFor({ ...off, dynamicQr: true })).toBe("DYNAMIC_QR");
   });
   it("writes relative times", () => {
     const now = Date.parse("2026-12-23T10:00:00Z");
@@ -70,7 +71,7 @@ describe("engineer schemas accept the platform's responses", () => {
         autoAssignmentEnabled: true,
         seatSelectionMode: "AT_ATTENDANCE",
         attendanceMode: "ALL",
-        validationLocks: { faceId: true, dynamicQr: false, rfid: true, staticQr: false },
+        validationLocks: { gps: true, gpsRadiusM: 500, faceId: true, faceIdBusIds: [7, "3", 7], rfid: true, dynamicQr: false },
         minFillPercent: 60,
         maxRideTimeMins: 90,
         capacityBufferPercent: 10,
@@ -84,7 +85,8 @@ describe("engineer schemas accept the platform's responses", () => {
       targets: { campuses: [{ id: "c1", name: "Main", hasOwn: true }], canEditDefault: false },
     });
     expect(r.targets?.campuses[0].name).toBe("Main");
-    expect(r.settings.validationLocks.staticQr).toBe(false);
+    expect(r.settings.validationLocks).toEqual({ gps: true, gpsRadiusM: 300, faceId: true, faceIdBusIds: [3, 7], rfid: true, dynamicQr: false });
+    expect(r.buses).toBeNull();
   });
   it("bus data sources", () => {
     const r = dataSourcesResponseSchema.parse({

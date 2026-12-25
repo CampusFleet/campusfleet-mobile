@@ -4,6 +4,7 @@
  * lenient (`nullish`) so a new server field never breaks the app, but a missing core field does.
  */
 import { z } from "zod";
+import { validationLocksSchema } from "@/lib/boarding-locks";
 
 const num = z.coerce.number();
 const str = z.string();
@@ -544,7 +545,8 @@ export const FleetSettingsSchema = z.object({
   settings: z
     .looseObject({
       attendanceMode: nstr,
-      validationLocks: z.looseObject({ faceId: z.boolean().nullish(), rfid: z.boolean().nullish(), staticQr: z.boolean().nullish() }).nullish(),
+      // Normalised (lib/boarding-locks.ts); missing → resolveLocks falls back to the attendance mode.
+      validationLocks: validationLocksSchema.nullish(),
     })
     .nullish()
     .transform((v) => v ?? null),
@@ -552,3 +554,30 @@ export const FleetSettingsSchema = z.object({
 
 export const PassColourFeedSchema = z.object({ serverNow: num, from: num, colours: z.array(str) });
 export type PassColourFeed = z.infer<typeof PassColourFeedSchema>;
+
+// ── Campus check-in QR (platform docs/BOARDING_LAYERS.md layer 4) ───────────────
+/** GET /api/boarding/campus-token: rolling campus code (same shape as the bus rolling token, plus the campus). */
+export const CampusTokenSchema = z.object({
+  payload: z.object({
+    qrPayloadString: str,
+    token: str,
+    stepSeconds: num,
+    timeBlock: z.number().optional(),
+    campusId: z.union([z.string(), z.number()]).nullish(),
+    campusName: z.string().nullish(),
+  }),
+  campusId: z.union([z.string(), z.number()]).nullish(),
+  campusName: z.string().nullish(),
+  remainingInStepSec: z.number().optional(),
+});
+export type CampusToken = z.infer<typeof CampusTokenSchema>;
+/** GET /api/transport-manager/campus-check-ins: today's campus-QR check-ins on the manager's campus. */
+export const CampusCheckInSchema = z.object({
+  name: str,
+  studentIdCode: nstr,
+  busNumber: z.union([z.string(), z.number()]).nullish().transform((v) => (v == null ? null : String(v))),
+  seatNumber: z.union([z.string(), z.number()]).nullish().transform((v) => (v == null ? null : String(v))),
+  at: str,
+});
+export type CampusCheckIn = z.infer<typeof CampusCheckInSchema>;
+export const CampusCheckInsSchema = z.object({ items: z.array(CampusCheckInSchema).catch([]) });

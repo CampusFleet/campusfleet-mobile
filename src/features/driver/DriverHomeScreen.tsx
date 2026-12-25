@@ -8,7 +8,7 @@ import { useState } from "react";
 import { Alert as NativeAlert, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
-import { AlertTriangle, CheckCircle2, CircleHelp, Hand, LocateFixed, MapPin, Navigation, Play, ShieldAlert, Square } from "lucide-react-native";
+import { AlertTriangle, CheckCircle2, CircleHelp, Fuel, Hand, LocateFixed, MapPin, Navigation, Play, ShieldAlert, Square } from "lucide-react-native";
 import { Alert, Badge, Button, Card, ListRow, QueryState, Screen, SectionTitle, Stat } from "@/components/ui";
 import { RADII, SPACING, TYPE } from "@/constants/theme";
 import { usePortalHref } from "@/navigation/hrefs";
@@ -16,6 +16,7 @@ import { useTheme } from "@/lib/theme-context";
 import { useBoardingLocks, useDuty, useOccupancy, useTripAction } from "@/features/crew/api";
 import { NoTrip, PastStopAlerts, TodayRuns } from "@/features/crew/components/CrewCards";
 import { SosSheet } from "@/features/crew/components/SosSheet";
+import { OfflineMapPrompt } from "@/features/shared/OfflineMapCard";
 import { toast } from "@/features/crew/components/Toast";
 import { clock, distanceMeters, formatDistance, hhmm, tripPhase } from "@/features/crew/derive";
 import type { CrewDuty } from "@/features/crew/schemas";
@@ -26,6 +27,7 @@ export function DriverHomeScreen() {
   return (
     <Screen onRefresh={() => duty.refetch()}>
       <CallAlertPermissionCard />
+      <OfflineMapPrompt />
       <QueryState query={duty}>{(d) => (d.trip ? <Console duty={d} /> : <NoTripView duty={d} />)}</QueryState>
     </Screen>
   );
@@ -38,6 +40,9 @@ function NoTripView({ duty }: { duty: CrewDuty }) {
   return (
     <>
       <NoTrip duty={duty} role="driver" />
+      {duty.trips.length > 0 ? (
+        <ListRow label="Add fuel bill" hint="Photo of the pump bill, next to the bus" icon={<Fuel size={18} color={colors.primary} />} onPress={() => router.push(to("fuel-bill"))} />
+      ) : null}
       <ListRow label="How it works" hint="Read this before your first run" icon={<CircleHelp size={18} color={colors.primary} />} onPress={() => router.push(to("help"))} />
     </>
   );
@@ -225,6 +230,7 @@ function Console({ duty }: { duty: CrewDuty }) {
         right={duty.pendingHaltRequests > 0 ? <Badge tone="amber" dot>{`${duty.pendingHaltRequests}`}</Badge> : undefined}
         onPress={() => router.push(to("late-requests"))}
       />
+      <ListRow label="Add fuel bill" hint="Photo of the pump bill, next to the bus" icon={<Fuel size={18} color={colors.primary} />} onPress={() => router.push(to("fuel-bill"))} />
       <ListRow label="How it works" icon={<CircleHelp size={18} color={colors.primary} />} onPress={() => router.push(to("help"))} />
 
       <SosSheet open={sosOpen} onClose={() => setSosOpen(false)} tripId={trip.id} fix={fix} />

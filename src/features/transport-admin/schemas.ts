@@ -38,6 +38,11 @@ export const shiftsResponseSchema = z.looseObject({
   ),
 });
 
+/** GET /api/transport-admin/shifts/cutoff-advice?campusId= (rule in lib/cutoff.ts). */
+export const cutoffAdviceSchema = z.looseObject({
+  recommendedMinutes: z.number(),
+  longestDriveMin: z.number(),
+});
 export const fleetPlanSchema = z.looseObject({
   ready: z.boolean(),
   buses: z.array(z.looseObject({ id: z.number(), number: z.number() })),

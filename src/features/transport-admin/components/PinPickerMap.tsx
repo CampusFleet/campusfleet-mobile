@@ -1,20 +1,21 @@
 /**
  * Simple map for placing one point (stop, depot, parking area): tap the map or drag the pin. Optional
  * circle shows an area radius; optional reference pin (campus gate) and context pins (other stops).
- * iOS / web use MapLibre like src/components/TransitMap.tsx; Android uses Google Maps (PinPickerMap.android.tsx).
+ * MapLibre on every platform, like src/components/TransitMap.tsx.
  */
 import { useEffect, useMemo, useRef } from "react";
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { Camera, GeoJSONSource, Layer, Map, Marker, ViewAnnotation, type CameraRef } from "@maplibre/maplibre-react-native";
 import { MapPin } from "lucide-react-native";
-import { MAP_STYLES } from "@/constants/theme";
+import { useMapStyleUrl } from "@/lib/offline-map";
 import { useTheme } from "@/lib/theme-context";
 import { circlePolygon, type LatLng, type PinPickerProps } from "./pin-picker-shared";
 
 export type { PinPickerProps } from "./pin-picker-shared";
 
 export function PinPickerMap({ value, onChange, radiusM, reference, others = [], style, height = 280 }: PinPickerProps) {
-  const { isDark, colors } = useTheme();
+  const { colors } = useTheme();
+  const mapStyle = useMapStyleUrl();
   const cameraRef = useRef<CameraRef | null>(null);
   const center: [number, number] = value
     ? [value.longitude, value.latitude]
@@ -49,7 +50,7 @@ export function PinPickerMap({ value, onChange, radiusM, reference, others = [],
     >
       <Map
         style={StyleSheet.absoluteFill}
-        mapStyle={isDark ? MAP_STYLES.dark : MAP_STYLES.light}
+        mapStyle={mapStyle}
         attribution
         attributionPosition={{ bottom: 8, left: 8 }}
         logo={false}

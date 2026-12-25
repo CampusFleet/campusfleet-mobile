@@ -1,6 +1,8 @@
 /**
  * Onboarding, details only (web /portal/onboarding): 1. details and class → 2. home and pickup stop →
- * 3. live pass photo and Face ID (required while camera boarding is on in validation_locks).
+ * 3. live pass photo and Face ID. Face ID blocks saving only when GET /api/students/boarding-options says
+ *    `faceIdRequiredAtOnboarding` (Face ID on every bus). During a pilot (some buses) it is optional; while the
+ *    request loads or when it fails, it stays required (`faceIdRequiredFrom`).
  * "Save and continue" goes to Plan, where the student picks the semester pass or pay per trip. No payment here.
  *
  * - Everything shown comes from the server: campuses, classes, stops/zone/fee. No placeholder values.
@@ -22,8 +24,10 @@ import { useAuth } from "@/lib/auth-context";
 import { useTheme } from "@/lib/theme-context";
 import { usePortalHref } from "@/navigation/hrefs";
 import { useBoardingPolicy } from "@/features/shared/api";
+import { faceIdIsPilot } from "@/lib/boarding-locks";
 import { Avatar, CardHeader, PickerField } from "@/features/shared/ui";
-import { studentKeys, useAcademic, useCampuses, useConsent, usePickupOptions, usePlan, useStudentMe } from "./api";
+import { studentKeys, useAcademic, useBoardingOptions, useCampuses, useConsent, usePickupOptions, usePlan, useStudentMe } from "./api";
+import { BOARDING_COPY, faceIdRequiredFrom } from "./boarding";
 import { CONSENT_POINTS, CONSENT_SUMMARY } from "./consent";
 import { FACE_PRIVACY_URL, TERMS_URL, useCurrentTermsVersion } from "@/features/shared/terms";
 import { AcademicFields, type AcademicValue } from "./components/AcademicFields";
@@ -91,9 +95,11 @@ function OnboardingForm({ userId, email, sessionName }: { userId: string; email:
   const me = useStudentMe();
   const campuses = useCampuses().data!;
   const academic = useAcademic().data!;
+  const options = useBoardingOptions();
   const policy = useBoardingPolicy();
   const consentStatus = useConsent();
-  const faceIdRequired = Boolean(policy.data?.faceId);
+  const faceIdRequired = faceIdRequiredFrom(options);
+  const faceIdPilot = !faceIdRequired && Boolean(policy.data && faceIdIsPilot(policy.data));
 
   const [form, setForm] = useState<OnboardingForm>(EMPTY_FORM);
   const [ready, setReady] = useState(false);
@@ -259,7 +265,7 @@ function OnboardingForm({ userId, email, sessionName }: { userId: string; email:
     : !photo
       ? "Take your pass photo first."
       : faceIdMissing
-        ? "Set up Face ID first (step 2). The bus door cameras use it to check you in."
+        ? "Set up Face ID first (step 2). The bus cameras use it to check you in."
         : !termsAccepted
           ? TERMS_MISSING
           : null;
@@ -414,9 +420,10 @@ function OnboardingForm({ userId, email, sessionName }: { userId: string; email:
           ) : null}
           <Text style={[TYPE.label, { color: colors.mutedForeground }]}>
             {faceIdRequired
-              ? "Required: the bus door cameras check you in by face. Tick the consent box, then follow the head-turn prompts."
-              : "You can skip this. Boarding with your pass or the conductor still works."}
+              ? "Required: the bus cameras check you in by face. Tick the consent box, then follow the head-turn prompts."
+              : "You can skip this. “Mark me on the bus”, the conductor's QR and your bus pass still work."}
           </Text>
+          {faceIdPilot ? <Text style={[TYPE.label, { color: colors.mutedForeground }]}>{BOARDING_COPY.faceIdPilotHint}</Text> : null}
         </Card>
 
         <View style={{ gap: SPACING.sm }}>
@@ -451,7 +458,9 @@ function OnboardingForm({ userId, email, sessionName }: { userId: string; email:
               <Text accessibilityRole="link" style={[styles.link, { color: colors.primary }]} onPress={() => void WebBrowser.openBrowserAsync(FACE_PRIVACY_URL)}>
                 Face ID privacy notice
               </Text>
-              , including that Face ID is required and is deleted only when I delete my account.
+              {faceIdRequired
+                ? ", including that Face ID is required and is deleted only when I delete my account."
+                : ", including that my Face ID, if I set it up, is deleted only when I delete my account."}
             </Text>
           </View>
           <Button size="lg" label="Save and continue" loading={busy === "save"} disabled={busy !== null} onPress={() => void saveAndContinue()} style={blockedReason ? { opacity: 0.7 } : undefined} />

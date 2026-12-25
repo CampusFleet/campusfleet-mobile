@@ -2,6 +2,8 @@
  * Shifts (web /transport-admin/shifts, TransportAdminShiftsView): regular campus shifts with their departure
  * window and booking cutoff. Create, edit, switch off / delete, turn back on, drop a time change waiting for
  * tomorrow. The list always comes from GET /api/shifts after a write (no local copy can go stale).
+ * Under the cutoff field: the recommended cutoff from GET /api/transport-admin/shifts/cutoff-advice (rule in
+ * lib/cutoff.ts) and a non-blocking warning when the value is lower; a save response `warning` is shown too.
  */
 import { useMemo, useState } from "react";
 import { router } from "expo-router";
@@ -11,9 +13,11 @@ import { api } from "@/api/client";
 import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, QueryState, Screen, Segmented, Stat } from "@/components/ui";
 import { TYPE } from "@/constants/theme";
 import { usePortalHref } from "@/navigation/hrefs";
+import { useAuth } from "@/lib/auth-context";
 import { useTheme } from "@/lib/theme-context";
-import { taKeys, useAction, useClientState, useShifts } from "../api";
+import { taKeys, useAction, useClientState, useCutoffAdvice, useShifts } from "../api";
 import { Chips, errorText, SearchField, useFlash } from "../components/controls";
+import { CutoffAdvice } from "../components/CutoffAdvice";
 import { FormSheet } from "../components/FormSheet";
 import { DIRECTION_LABEL, formatDate, formatTime, isTime, sentence } from "../lib/format";
 import type { Shift } from "../types";
@@ -32,6 +36,7 @@ interface ShiftForm {
   startTime: string;
   endTime: string;
   cutoff: string;
+  campusId?: string | null;
 }
 
 const NEW_SHIFT: ShiftForm = { name: "", shiftType: "MORNING", direction: "HOME_TO_CAMPUS", startTime: "07:30", endTime: "08:45", cutoff: "30" };
@@ -49,6 +54,9 @@ export function ShiftsScreen() {
   const [showRetired, setShowRetired] = useState(false);
   const [form, setForm] = useState<ShiftForm | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const { user } = useAuth();
+  const adviceCampusId = form?.campusId || user?.campusId || cs.data?.campuses?.[0]?.id || null;
+  const advice = useCutoffAdvice(adviceCampusId, form != null);
 
   const tripCount = useMemo(() => {
     const m = new Map<string, number>();
@@ -82,13 +90,14 @@ export function ShiftsScreen() {
     save.mutate(form, {
       onSuccess: (d) => {
         setForm(null);
-        show(
+        const done =
           form.id && d?.scheduledFrom
             ? `Today's runs of "${form.name}" have already started, so the new time applies from ${formatDate(d.scheduledFrom)}.`
             : form.id
               ? `Shift "${form.name}" updated.`
-              : `Shift "${form.name}" created.`
-        );
+              : `Shift "${form.name}" created.`;
+        const warning = typeof d?.warning === "string" && d.warning.trim() ? d.warning.trim() : null;
+        show(warning ? `${done} ${warning}` : done, warning ? "warning" : "success");
       },
       onError: (e) => setFormError(errorText(e)),
     });
@@ -229,6 +238,7 @@ export function ShiftsScreen() {
                               startTime: s.startTime,
                               endTime: s.endTime,
                               cutoff: String(s.bookingCutoffMins || 30),
+                              campusId: s.campusId ?? null,
                             });
                           }}
                         />
@@ -298,6 +308,7 @@ export function ShiftsScreen() {
             >
               <Input value={form.cutoff} onChangeText={(cutoff) => setForm({ ...form, cutoff: cutoff.replace(/[^0-9]/g, "") })} keyboardType="number-pad" maxLength={3} />
             </Field>
+            <CutoffAdvice advice={advice.data} value={form.cutoff} />
           </>
         ) : null}
       </FormSheet>

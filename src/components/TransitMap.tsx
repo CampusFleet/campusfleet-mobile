@@ -1,9 +1,14 @@
+/**
+ * Rider / crew / admin map on every platform (iOS, Android): MapLibre with OpenFreeMap (light) or Carto (dark)
+ * tiles; no Google Maps SDK. Offline it draws from the saved campus map (src/lib/offline-map.ts, useMapStyleUrl).
+ * Road lines come from the platform /api/geo/directions (src/lib/directions.ts).
+ */
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { Camera, GeoJSONSource, Layer, Map, Marker, type CameraRef, type LngLatBounds } from "@maplibre/maplibre-react-native";
 import { BusFront, Home, MapPin, Navigation } from "lucide-react-native";
-import { MAP_STYLES } from "@/constants/theme";
 import { fetchRoadPath, type LngLat } from "@/lib/directions";
+import { useMapStyleUrl } from "@/lib/offline-map";
 import { useTheme } from "@/lib/theme-context";
 
 export interface TransitMapStop {
@@ -98,10 +103,16 @@ export const TransitMap = forwardRef<
   ref
 ) {
   const { isDark, colors } = useTheme();
+  const mapStyle = useMapStyleUrl();
   const cameraRef = useRef<CameraRef | null>(null);
   const [roadCoords, setRoadCoords] = useState<LngLat[] | null>(null);
   const [walkCoords, setWalkCoords] = useState<LngLat[] | null>(null);
   const hasAutoFittedRef = useRef(false);
+  // Android (maplibre-react-native #1618): a Marker tap also reaches Map onPress; ignore the map tap right after.
+  const markerPressAt = useRef(0);
+  const markerPressed = () => {
+    markerPressAt.current = Date.now();
+  };
 
   const validStops = useMemo(
     () => stops.filter((s) => isValidCoord(s.latitude, s.longitude)),
@@ -274,7 +285,7 @@ export const TransitMap = forwardRef<
     <View style={[styles.wrap, { backgroundColor: colors.subtle }, style]}>
       <Map
         style={styles.map}
-        mapStyle={isDark ? MAP_STYLES.dark : MAP_STYLES.light}
+        mapStyle={mapStyle}
         attribution
         attributionPosition={{ bottom: 8, left: 8 }}
         logo={false}
@@ -283,6 +294,7 @@ export const TransitMap = forwardRef<
         onPress={
           onMapPress
             ? (e) => {
+                if (Date.now() - markerPressAt.current < 400) return;
                 const lngLat = e.nativeEvent?.lngLat;
                 if (Array.isArray(lngLat) && lngLat.length === 2) {
                   onMapPress({ latitude: lngLat[1], longitude: lngLat[0] });
@@ -347,7 +359,10 @@ export const TransitMap = forwardRef<
               id={`stop-${stop.id}`}
               lngLat={[stop.longitude, stop.latitude]}
               anchor="center"
-              onPress={() => onStopPress?.(stop)}
+              onPress={() => {
+                markerPressed();
+                onStopPress?.(stop);
+              }}
             >
               <View style={styles.stopMarkerWrap}>
                 {isSpecial ? (
@@ -419,7 +434,10 @@ export const TransitMap = forwardRef<
               id={`bus-${bus.id}`}
               lngLat={[bus.longitude, bus.latitude]}
               anchor="center"
-              onPress={() => onBusPress?.(bus)}
+              onPress={() => {
+                markerPressed();
+                onBusPress?.(bus);
+              }}
             >
               <View
                 style={[

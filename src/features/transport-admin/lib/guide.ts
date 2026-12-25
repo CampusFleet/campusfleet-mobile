@@ -4,7 +4,7 @@
  * steps that depend on boarding checks are built from the live validation locks, never hard-coded.
  */
 import type { ValidationLocks } from "../types";
-import { boardingWays, joinWays } from "./locks";
+import { boardingCheckNames, boardingWays, joinWays } from "./locks";
 
 export interface GuideTask {
   id: string;
@@ -31,7 +31,7 @@ export interface Guide {
 
 export function transportAdminGuide(locks: ValidationLocks | null): Guide {
   const ways = locks ? boardingWays(locks) : [];
-  const staffNames = locks ? ([locks.faceId && "Face ID", locks.staticQr && "bus QR", locks.rfid && "RFID card"].filter(Boolean) as string[]) : [];
+  const staffNames = boardingCheckNames(locks);
   const tasks: GuideTask[] = [
     {
       id: "assign-crew",
@@ -101,6 +101,32 @@ export function transportAdminGuide(locks: ValidationLocks | null): Guide {
       ],
       tryScreen: "billing",
       tryLabel: "Open Fees and payments",
+    },
+    {
+      id: "fuel-bill",
+      title: "Add a fuel bill",
+      summary: "Record a refuel with a live photo of the pump bill, taken next to the bus.",
+      steps: [
+        "On Home tap “Add fuel bill” (or Fuel → Refuels → “Add fuel bill”).",
+        "Choose the bus. Stand next to it and tap “Take a photo of the fuel bill”. Only a live photo works; there is no gallery.",
+        "Type “Litres”, “Amount (₹)” and “Odometer (km)”. The odometer is filled in when the bus recorder knows it.",
+        "Tap “Save bill” within 2 minutes of the photo. The app shows the ₹/L and where the bill was taken.",
+        "Drivers add bills for their own bus of the day the same way.",
+      ],
+      tryScreen: "fuel-bill",
+      tryLabel: "Add fuel bill",
+    },
+    {
+      id: "fuel-refuels",
+      title: "Check refuels and their warnings",
+      summary: "Every fuel bill with its place, litres, ₹/L, km since the last bill and warnings.",
+      steps: [
+        "Open Fuel and tap “Refuels”. Turn on “Flagged only” to see bills with warnings.",
+        "Warnings: Bill and sensor differ · More than the tank holds · Away from approved pumps · Bus GPS was offline · Price above the list · Refuelled too soon · Late-night refuel · Photo used before · Odometer went back · Low km/L since last refuel.",
+        "Open the bill photo, mark bills reviewed, set the approved pumps and see the monthly expenses on the website.",
+      ],
+      tryScreen: "fuel",
+      tryLabel: "Open fuel",
     },
     {
       id: "add-bus",
@@ -204,20 +230,6 @@ export function transportAdminGuide(locks: ValidationLocks | null): Guide {
       tryLabel: "Open user accounts",
     },
   ];
-  if (locks?.staticQr) {
-    tasks.push({
-      id: "bus-qr",
-      title: "Show the bus door QR",
-      summary: "Students scan this poster or seat sticker to check in.",
-      steps: [
-        "Open Bus fleet and tap the bus.",
-        "Tap “Bus QR” to show the door QR, or “Seat QR codes” for every seat.",
-        "Printing posters is done from the website; on the phone you can show or screenshot the codes.",
-      ],
-      tryScreen: "buses",
-      tryLabel: "Open Bus fleet",
-    });
-  }
   return {
     title: "Welcome to the transport admin desk",
     intro: "Set up buses and routes, see bus fees, manage student access and accounts, and see how students board.",

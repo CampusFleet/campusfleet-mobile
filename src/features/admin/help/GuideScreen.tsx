@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { router } from "expo-router";
 import { ChevronDown, ChevronUp, CircleHelp } from "lucide-react-native";
+import { GuideVideoSection } from "@/components/GuideVideoCard";
 import { Button, Card, Screen } from "@/components/ui";
 import { SPACING, TYPE } from "@/constants/theme";
 import { usePortalHref } from "@/navigation/hrefs";
@@ -31,7 +32,8 @@ export interface Guide {
   faqs: Array<{ q: string; a: string }>;
 }
 
-export function GuideScreen({ guide }: { guide: Guide }) {
+/** `role` picks the video: admin and super admin share this screen. */
+export function GuideScreen({ guide, role }: { guide: Guide; role: "admin" | "super_admin" }) {
   const { colors } = useTheme();
   const to = usePortalHref();
   const [open, setOpen] = useState<string | null>(guide.tasks[0]?.id ?? null);
@@ -41,6 +43,7 @@ export function GuideScreen({ guide }: { guide: Guide }) {
         <Text style={[TYPE.pageTitle, { color: colors.foreground }]}>{guide.title}</Text>
         <Text style={[TYPE.body, { color: colors.mutedForeground }]}>{guide.intro}</Text>
       </View>
+      <GuideVideoSection role={role} />
 
       <View style={{ gap: SPACING.sm }}>
         {guide.welcome.map((w) => (

@@ -13,11 +13,13 @@ export const engineerGuide: AppGuide = {
     {
       id: "boarding-methods",
       title: "Change how students board",
-      summary: "Turn boarding checks on or off for all buses.",
+      summary: "Turn boarding checks on or off for your campus.",
       steps: [
-        "Open Transit settings.",
-        "Under “Boarding checks”, switch Face ID, RFID smart card or Bus QR (ESP32 display or poster) on or off.",
-        "At least one check must stay on. Students can always show their bus pass to the conductor.",
+        "Open Transit settings and pick the campus under “Settings for”.",
+        "Under “Boarding checks”, switch GPS check-in, Face ID, RFID smart card or ESP32 door display on or off. GPS check-in is the default.",
+        "For GPS check-in, set the “Check-in distance (metres)”: how close the student's phone must be to their bus (30–300 m).",
+        "For Face ID, choose “All buses” or “Only these buses” and tap the pilot buses. Face ID is optional at onboarding while it runs on some buses.",
+        "At least one check must stay on. Always on as backup: conductor's QR, transport manager's QR, bus pass scan, bus card check.",
         "Tap “Save settings”. Every bus and student app uses the new checks.",
       ],
       tryScreen: "transit",

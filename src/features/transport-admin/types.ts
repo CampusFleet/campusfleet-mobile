@@ -212,12 +212,8 @@ export interface ClientState {
   bookings: Booking[];
 }
 
-export interface ValidationLocks {
-  faceId: boolean;
-  dynamicQr: boolean;
-  rfid: boolean;
-  staticQr: boolean;
-}
+/** Boarding checks (transport_settings.validation_locks): the shared type, read through `normalizeLocks`. */
+export type { ValidationLocks } from "@/lib/types";
 
 /** GET /api/transport-manager/fleet-live and /api/transport-admin/trips?date= (FleetRun). */
 export interface FleetRun {

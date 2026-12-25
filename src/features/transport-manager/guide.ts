@@ -131,6 +131,20 @@ export const GUIDE_TASKS: ManagerGuideTask[] = [
     tryLabel: "Open Scan a pass",
   },
   {
+    id: "campus-qr",
+    title: "Show the campus check-in QR",
+    summary: "Any student of your campus scans it to mark their own bus. Use it when a bus's GPS or camera is down.",
+    steps: [
+      "Open “Campus check-in QR” from Home. Tap “Full screen” to make it bigger.",
+      "The code changes every 2 seconds, so a photo or screenshot of it does not work.",
+      "Students scan it in the CampusFleet app. Each one is marked on their own bus and seat for the shift now.",
+      "A student with no bus booked right now is not marked. Give the student a bus first.",
+      "The list under the code shows who checked in with it today. It updates every 5 seconds.",
+    ],
+    screen: "campus-qr",
+    tryLabel: "Open Campus check-in QR",
+  },
+  {
     id: "dispatch",
     title: "Change today's runs",
     summary: "Swap the bus or crew of a single run, add a run or cancel one.",

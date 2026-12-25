@@ -3,10 +3,12 @@
  * intro, the welcome cards ("Show me"), one card per task with numbered steps and a "Try it" link to the real
  * screen, and the FAQ. Steps that depend on the campus's boarding methods follow `locks` (live policy, cached).
  */
+import { NO_LOCKS } from "@/lib/boarding-locks";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { ArrowRight, ChevronDown, ChevronUp, HelpCircle } from "lucide-react-native";
+import { GuideVideoSection } from "@/components/GuideVideoCard";
 import { Button, Card, Screen, SectionTitle } from "@/components/ui";
 import { SPACING, TYPE } from "@/constants/theme";
 import { useAuth } from "@/lib/auth-context";
@@ -17,7 +19,6 @@ import { resolveText, stepsFor, visible, type Guide, type GuideContext } from ".
 import { CardHeader } from "./ui";
 
 /** All methods off until the campus policy loads: steps for a method only show once it is known to be on. */
-const NO_LOCKS = { faceId: false, rfid: false, staticQr: false, dynamicQr: false };
 
 export function HelpScreen({ guide, ctx: ctxOverride }: { guide: Guide; ctx?: GuideContext }) {
   const { colors } = useTheme();
@@ -37,6 +38,7 @@ export function HelpScreen({ guide, ctx: ctxOverride }: { guide: Guide; ctx?: Gu
         </Text>
         <Text style={[TYPE.body, { color: colors.mutedForeground }]}>{guide.intro}</Text>
       </View>
+      <GuideVideoSection role={guide.role} />
 
       <View style={{ gap: SPACING.sm }}>
         {welcome.map((w) => (

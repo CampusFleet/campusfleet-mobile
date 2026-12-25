@@ -89,6 +89,21 @@ export const driverGuide: Guide = {
       ],
     },
     {
+      id: "driver-fuel-bill",
+      title: "Add a fuel bill",
+      summary: "Every refuel needs the pump bill, photographed live next to the bus.",
+      steps: [
+        "Open Duty and tap “Add fuel bill”. The bus is today's bus; you cannot pick another.",
+        "Stand next to the bus and tap “Take a photo of the fuel bill”. Allow the camera and location the first time.",
+        "Take the photo. Only a live photo works; there is no gallery.",
+        "Type “Litres”, “Amount (₹)” and “Odometer (km)”. The odometer is filled in when the bus recorder knows it. The price per litre shows as you type.",
+        "Tap “Save bill” within 2 minutes of the photo. You see “Bill saved” with the litres, the amount and the ₹/L.",
+        "Yellow chips such as “Away from approved pumps” are warnings for the office. The bill is still saved.",
+      ],
+      tryHref: "/driver/fuel-bill",
+      tryLabel: "Add fuel bill",
+    },
+    {
       id: "driver-end",
       title: "End the trip",
       summary: "End the trip at the last stop so location sharing stops.",
@@ -110,6 +125,8 @@ export const driverGuide: Guide = {
     { q: "Can I choose a different bus or run?", a: "No. The transport manager assigns your bus and runs. The current run is picked for you and moves on when you end a trip." },
     { q: "It says “End the current run before starting the next one”.", a: "Another of your trips is still running. End it first, then start the next one." },
     { q: "The stop list moved on before I reached the stop.", a: "The app moves on when the bus is within 150 m of the next stop. Keep driving the route; the list now shows the stop after it." },
+    { q: "The fuel bill says I am too far from the bus.", a: "The photo must be taken within 300 m of the bus. Walk to the bus and tap “Retake photo”." },
+    { q: "The fuel bill says the photo is too old.", a: "Save the bill within 2 minutes of the photo. Tap “Retake photo” and save right away." },
     { q: "Does locking the phone stop sharing the bus?", a: "No. With “Allow all the time” / “Always” the app keeps sharing until you end the trip. If you only allowed location while using the app, keep Duty open." },
   ],
 };

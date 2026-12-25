@@ -58,11 +58,22 @@ export interface PublicRide {
   interCampusNotice?: PublicInterCampusNotice | null;
 }
 
+/**
+ * Boarding methods a campus switched on (transport_settings.validation_locks, platform docs/BOARDING_LAYERS.md).
+ * Read server or cached values through `normalizeLocks` (src/lib/boarding-locks.ts), never the JSON directly.
+ * Always-on backups are not locks: conductor's QR, transport manager's QR, bus pass scan, bus card check.
+ */
 export interface ValidationLocks {
+  /** GPS check-in: the student's phone near their own bus (the default way to board). Missing in stored settings = on. */
+  gps: boolean;
+  /** Max phone-to-bus distance for GPS check-in, in metres (30–300, default 100). */
+  gpsRadiusM: number;
   faceId: boolean;
-  dynamicQr: boolean;
+  /** Face ID pilot: the buses Face ID runs on. Empty = every bus (Face ID is then required at onboarding). */
+  faceIdBusIds: number[];
   rfid: boolean;
-  staticQr: boolean;
+  /** ESP32 door display: rolling QR on a screen at the bus door (there is no static QR). */
+  dynamicQr: boolean;
 }
 
 export interface BoardingSettings {

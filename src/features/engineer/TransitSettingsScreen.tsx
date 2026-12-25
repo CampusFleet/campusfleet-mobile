@@ -1,25 +1,39 @@
 /**
  * /engineer/transit: boarding checks (validation locks), walking distance, ride time, roll call timing and bus
- * switch auto-approval, per campus or shared. Same rules as the web (StaffTransportSettingsView): at least one
- * boarding check stays on; the rotating QR pass is always a staff-scanned backup and is not a switch.
+ * switch auto-approval, per campus or shared. Same rules as the web (StaffTransportSettingsView) and spec
+ * platform docs/BOARDING_LAYERS.md: GPS check-in (default, with its check-in distance), Face ID (all buses or a
+ * pilot on chosen buses of the campus), RFID smart card and ESP32 door display; at least one stays on. Conductor's
+ * QR, transport manager's QR, bus pass scan and bus card check are always-on backups, not switches.
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Alert as RNAlert, Text, View } from "react-native";
-import { ArrowRightLeft, BellRing, CheckCircle2, CreditCard, MapPin, QrCode, Route, Save, ScanFace, ScanLine, Shield, TriangleAlert } from "lucide-react-native";
+import { ArrowRightLeft, BellRing, CheckCircle2, CreditCard, Info, LocateFixed, MapPin, MonitorSmartphone, Route, Save, ScanFace, Shield, TriangleAlert } from "lucide-react-native";
 import { Alert, Badge, Button, Card, QueryState, Screen, Skeleton } from "@/components/ui";
 import { SPACING, TYPE } from "@/constants/theme";
 import { useTheme } from "@/lib/theme-context";
 import { useResetCampusSettings, useSaveTransitSettings, useTransitSettings } from "./api";
-import { CardHeader, Choices, Lead, Stepper, SwitchRow, kitStyles } from "./components/kit";
-import { activeLockCount as activeCount, attendanceModeFor as modeFor, formatHoursMins } from "./logic";
+import { ALWAYS_ON_BACKUPS, DEFAULT_LOCKS, GPS_RADIUS_MAX_M, GPS_RADIUS_MIN_M } from "@/lib/boarding-locks";
+import { CardHeader, Choices, Lead, Stepper, SwitchRow, ToggleChips, kitStyles } from "./components/kit";
+import {
+  activeLockCount as activeCount,
+  attendanceModeFor as modeFor,
+  faceIdScopeError,
+  faceIdScopeOf,
+  formatHoursMins,
+  locksForSave,
+  setFaceIdScope,
+  toggleLock as toggleLockIn,
+  togglePilotBus,
+  type FaceIdScope,
+  type LockKey,
+} from "./logic";
 import type { TransportSettings, ValidationLocks } from "./schemas";
 
-type LockKey = "faceId" | "rfid" | "staticQr";
-
-const LOCKS: { key: LockKey; title: string; tag: string; recommended?: boolean; description: string; Icon: typeof ScanFace }[] = [
-  { key: "faceId", title: "Face ID", tag: "MobileFaceNet ONNX", recommended: true, description: "Door cameras identify students by face. No phone or card needed.", Icon: ScanFace },
-  { key: "rfid", title: "RFID smart card", tag: "MIFARE Classic 1K / NFC", description: "Students tap a card on the door reader (ESP32/RC522). Works offline and syncs later.", Icon: CreditCard },
-  { key: "staticQr", title: "Bus QR (ESP32 display or poster)", tag: "GPS geofence checked", description: "Students scan the rolling QR on the bus display, or the door poster, with their phone while near the bus.", Icon: ScanLine },
+const LOCK_ROWS: { key: LockKey; title: string; description: string; Icon: typeof ScanFace }[] = [
+  { key: "gps", title: "GPS check-in", description: "Students tap “Mark me on the bus” near their own bus.", Icon: LocateFixed },
+  { key: "faceId", title: "Face ID", description: "The bus camera checks the student's face.", Icon: ScanFace },
+  { key: "rfid", title: "RFID smart card", description: "Students tap a card on the door reader (ESP32/RC522). Works offline and syncs later.", Icon: CreditCard },
+  { key: "dynamicQr", title: "ESP32 door display", description: "Rolling QR on a screen at the bus door.", Icon: MonitorSmartphone },
 ];
 
 const DEFAULTS: TransportSettings = {
@@ -28,7 +42,7 @@ const DEFAULTS: TransportSettings = {
   autoAssignmentEnabled: true,
   seatSelectionMode: "AT_ATTENDANCE",
   attendanceMode: "ALL",
-  validationLocks: { faceId: true, dynamicQr: false, rfid: true, staticQr: true },
+  validationLocks: DEFAULT_LOCKS,
   minFillPercent: 60,
   maxRideTimeMins: 90,
   capacityBufferPercent: 10,
@@ -47,6 +61,8 @@ export function TransitSettingsScreen() {
   const reset = useResetCampusSettings();
   const [draft, setDraft] = useState<TransportSettings | null>(null);
   const [message, setMessage] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
+  // "Only these buses" with no bus picked yet is a draft state: an empty pilot list would mean every bus.
+  const [faceScope, setFaceScope] = useState<FaceIdScope>("all");
 
   // First load: global roles start on the shared settings, engineers on their first campus (as on the web).
   useEffect(() => {
@@ -58,7 +74,9 @@ export function TransitSettingsScreen() {
   const loaded = query.data?.settings ?? null;
   const original = useMemo(() => (loaded ? JSON.stringify(loaded) : ""), [loaded]);
   useEffect(() => {
-    if (loaded) setDraft(loaded);
+    if (!loaded) return;
+    setDraft(loaded);
+    setFaceScope(faceIdScopeOf(loaded.validationLocks));
   }, [original]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const settings = draft ?? loaded;
@@ -75,17 +93,24 @@ export function TransitSettingsScreen() {
     return base ? { ...base, [key]: value } : base;
   });
 
-  const toggleLock = (key: LockKey) => {
+  const buses = query.data?.buses ?? [];
+  const setLocks = (next: ValidationLocks) => {
     if (!settings) return;
-    const locks = settings.validationLocks;
-    if (locks[key] && activeCount(locks) <= 1) {
-      setMessage({ tone: "danger", text: "At least one boarding check must stay on so students can board." });
-      return;
-    }
-    const next: ValidationLocks = { ...locks, [key]: !locks[key], dynamicQr: false };
     setMessage(null);
     setDraft({ ...settings, validationLocks: next, attendanceMode: modeFor(next) });
   };
+  const toggleLock = (key: LockKey) => {
+    if (!settings) return;
+    const r = toggleLockIn(settings.validationLocks, key);
+    if ("error" in r) return setMessage({ tone: "danger", text: r.error });
+    setLocks(r.locks);
+  };
+  const pickFaceScope = (scope: FaceIdScope) => {
+    if (!settings) return;
+    setFaceScope(scope);
+    setLocks(setFaceIdScope(settings.validationLocks, scope));
+  };
+  const scopeError = settings ? faceIdScopeError(settings.validationLocks, faceScope) : null;
 
   const pick = (which: string) => {
     if (which === target) return;
@@ -103,12 +128,15 @@ export function TransitSettingsScreen() {
 
   const onSave = () => {
     if (!settings) return;
+    if (scopeError) return setMessage({ tone: "danger", text: scopeError });
     setMessage(null);
+    const locks = locksForSave(settings.validationLocks);
     save.mutate(
-      { ...settings, campusId: target ?? "default" },
+      { ...settings, attendanceMode: modeFor(locks), validationLocks: locks, campusId: target ?? "default" },
       {
         onSuccess: (d) => {
           setDraft(d.settings);
+          setFaceScope(faceIdScopeOf(d.settings.validationLocks));
           setMessage({ tone: "success", text: editingCampus ? `Saved for ${campusName ?? "this campus"}.` : "Shared settings saved for every campus without its own." });
         },
         onError: (e) => setMessage({ tone: "danger", text: e.message }),
@@ -138,7 +166,13 @@ export function TransitSettingsScreen() {
   const onDefaults = () =>
     RNAlert.alert("Reset to defaults?", "This fills in the default values. Nothing changes until you save.", [
       { text: "Cancel", style: "cancel" },
-      { text: "Reset", onPress: () => setDraft((d) => ({ ...DEFAULTS, id: d?.id ?? null })) },
+      {
+        text: "Reset",
+        onPress: () => {
+          setFaceScope("all");
+          setDraft((d) => ({ ...DEFAULTS, id: d?.id ?? null }));
+        },
+      },
     ]);
 
   const showPicker = Boolean(targets && (targets.campuses.length > 1 || (targets.canEditDefault && targets.campuses.length > 0)));
@@ -190,34 +224,57 @@ export function TransitSettingsScreen() {
                 <CardHeader
                   icon={<ScanFace size={18} color={colors.primary} />}
                   title="Boarding checks"
-                  subtitle="Turn on the ways students can check in at the bus door. All active checks work at the same time; a student is only counted once."
+                  subtitle="Turn on the ways students can check in at the bus. All checks that are on work at the same time; a student is only counted once."
                 />
                 <View style={[kitStyles.between, { alignItems: "center" }]}>
-                  <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{activeCount(settings.validationLocks)} of 3 checks on</Text>
+                  <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{activeCount(settings.validationLocks)} of 4 checks on</Text>
                   <Badge tone={activeCount(settings.validationLocks) > 1 ? "green" : "blue"}>{activeCount(settings.validationLocks) > 1 ? "Any check works" : "Single check"}</Badge>
                 </View>
-                <Text style={[TYPE.label, { color: colors.mutedForeground }]}>
-                  {activeCount(settings.validationLocks) > 1 ? "Students can use any active check." : "Only this check is accepted at the bus door."}
-                </Text>
-                {LOCKS.map((l) => {
-                  const on = Boolean(settings.validationLocks[l.key]);
+                {LOCK_ROWS.map((l) => {
+                  const locks = settings.validationLocks;
+                  const on = locks[l.key];
                   return (
-                    <View key={l.key} style={{ gap: 4 }}>
+                    <View key={l.key} style={{ gap: SPACING.sm }}>
                       <SwitchRow
                         label={l.title}
-                        description={`${l.description}${l.recommended ? " Recommended." : ""}`}
+                        badge={l.key === "gps" ? <Badge tone="brand">Default</Badge> : undefined}
+                        description={l.description}
                         value={on}
                         disabled={readOnly}
                         onChange={() => toggleLock(l.key)}
                         icon={<l.Icon size={18} color={on ? colors.primaryForeground : colors.mutedForeground} />}
                       />
-                      <Text style={[TYPE.label, { color: colors.mutedForeground, paddingLeft: SPACING.sm }]}>{l.tag}</Text>
+                      {l.key === "gps" && on ? (
+                        <Stepper
+                          label="Check-in distance (metres)"
+                          min={GPS_RADIUS_MIN_M}
+                          max={GPS_RADIUS_MAX_M}
+                          step={10}
+                          unit="m"
+                          value={locks.gpsRadiusM}
+                          disabled={readOnly}
+                          onChange={(v) => setLocks({ ...locks, gpsRadiusM: v })}
+                          hint={`The phone must be within ${locks.gpsRadiusM} m of the bus's live GPS position (${GPS_RADIUS_MIN_M}–${GPS_RADIUS_MAX_M} m).`}
+                        />
+                      ) : null}
+                      {l.key === "faceId" && on ? (
+                        <FaceIdScopePicker
+                          locks={locks}
+                          scope={faceScope}
+                          editingCampus={editingCampus}
+                          buses={buses}
+                          disabled={readOnly}
+                          error={scopeError}
+                          onScope={pickFaceScope}
+                          onToggleBus={(id) => setLocks(togglePilotBus(locks, id))}
+                        />
+                      ) : null}
                     </View>
                   );
                 })}
                 <View style={kitStyles.row}>
-                  <QrCode size={16} color={colors.mutedForeground} />
-                  <Text style={[TYPE.label, { color: colors.mutedForeground, flex: 1 }]}>Students can always show their QR pass to the conductor or a manager as a backup.</Text>
+                  <Info size={16} color={colors.mutedForeground} />
+                  <Text style={[TYPE.label, { color: colors.mutedForeground, flex: 1 }]}>{ALWAYS_ON_BACKUPS}</Text>
                 </View>
               </Card>
 
@@ -304,7 +361,7 @@ export function TransitSettingsScreen() {
                   label={save.isPending ? "Saving…" : "Save settings"}
                   icon={save.isPending ? undefined : <Save size={18} color={colors.primaryForeground} />}
                   loading={save.isPending}
-                  disabled={!hasChanges || readOnly}
+                  disabled={!hasChanges || readOnly || Boolean(scopeError)}
                   onPress={onSave}
                 />
                 <Button variant="secondary" label="Reset to defaults" disabled={readOnly} onPress={onDefaults} />
@@ -326,6 +383,63 @@ function Decision({ icon, title, text }: { icon: ReactNode; title: string; text:
         <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>{title}</Text>
       </View>
       <Text style={[TYPE.label, { color: colors.mutedForeground }]}>{text}</Text>
+    </View>
+  );
+}
+
+/** Face ID on every bus, or a pilot on chosen buses of the campus (the shared settings cannot have a pilot). */
+function FaceIdScopePicker({
+  locks,
+  scope,
+  editingCampus,
+  buses,
+  disabled,
+  error,
+  onScope,
+  onToggleBus,
+}: {
+  locks: ValidationLocks;
+  scope: FaceIdScope;
+  editingCampus: boolean;
+  buses: { id: number; busNumber: string }[];
+  disabled: boolean;
+  error: string | null;
+  onScope: (s: FaceIdScope) => void;
+  onToggleBus: (busId: number) => void;
+}) {
+  const { colors } = useTheme();
+  if (!editingCampus) {
+    return <Text style={[TYPE.label, { color: colors.mutedForeground }]}>The shared settings cannot have a Face ID pilot. Pick a campus to choose its buses.</Text>;
+  }
+  return (
+    <View style={{ gap: SPACING.sm }}>
+      <Choices<FaceIdScope>
+        label="Face ID runs on"
+        value={scope}
+        onChange={onScope}
+        disabled={disabled}
+        options={[
+          { value: "all", label: "All buses" },
+          { value: "some", label: "Only these buses" },
+        ]}
+      />
+      {scope === "some" ? (
+        <>
+          {buses.length ? (
+            <ToggleChips
+              label="Pilot buses"
+              options={buses.map((b) => ({ value: b.id, label: `Bus ${b.busNumber}` }))}
+              selected={locks.faceIdBusIds}
+              onToggle={onToggleBus}
+              disabled={disabled}
+            />
+          ) : (
+            <Text style={[TYPE.label, { color: colors.mutedForeground }]}>This campus has no buses yet.</Text>
+          )}
+          {error ? <Text style={[TYPE.label, { color: colors.danger }]}>{error}</Text> : null}
+          <Alert tone="info">Face ID is optional at onboarding while it runs on some buses.</Alert>
+        </>
+      ) : null}
     </View>
   );
 }

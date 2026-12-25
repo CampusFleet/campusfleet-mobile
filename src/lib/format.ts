@@ -1,4 +1,5 @@
-import type { PublicRide, RideLive, RideStop, ValidationLocks } from "./types";
+import { boardingWays, type LocksInput } from "./boarding-locks";
+import type { PublicRide, RideLive, RideStop } from "./types";
 
 export function formatSavedAgo(iso: string | null, nowMs = Date.now()): string | null {
   if (!iso) return null;
@@ -126,14 +127,13 @@ export function resolveRideStatus(
   return rawStatus;
 }
 
-/** Human-readable boarding options strictly derived from transport_settings.validation_locks. */
-export function describeBoardingMethods(locks: ValidationLocks | null | undefined): string[] {
+/**
+ * The ways a student can board, as list items ("Tap “Mark me on the bus” at your bus"): the shared `boardingWays`
+ * phrases (same words as the web) with a capital first letter. Empty without locks.
+ */
+export function describeBoardingMethods(locks: LocksInput | null | undefined): string[] {
   if (!locks) return [];
-  const methods: string[] = [];
-  if (locks.faceId) methods.push("Face check-in at the bus camera");
-  if (locks.rfid) methods.push("Tap your RFID card");
-  if (locks.staticQr) methods.push("Scan the bus QR code");
-  return methods;
+  return boardingWays(locks).map((w) => w.charAt(0).toUpperCase() + w.slice(1));
 }
 
 export function isCrewOrManageRole(role?: string | null): boolean {

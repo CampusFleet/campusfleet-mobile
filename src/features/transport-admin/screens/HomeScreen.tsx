@@ -8,6 +8,7 @@ import {
   BookOpen,
   BusFront,
   CalendarCheck,
+  Camera,
   CircleHelp,
   Clock,
   Compass,
@@ -82,13 +83,14 @@ export function HomeScreen() {
         <SectionHead title="Daily operations" />
         <ListRow label="Shifts" hint="Departure windows and booking cutoffs" icon={icon(Clock)} onPress={() => router.push(to("shifts"))} />
         <ListRow label="Trips" hint="Runs by date, shift, route and bus, with riders" icon={icon(Navigation)} onPress={() => router.push(to("trips"))} />
-        <ListRow label="Bus fleet" hint="Buses, seat layouts, QR codes and cameras" icon={icon(BusFront)} onPress={() => router.push(to("buses"))} />
+        <ListRow label="Bus fleet" hint="Buses, seat layouts and cameras" icon={icon(BusFront)} onPress={() => router.push(to("buses"))} />
         <ListRow label="Bus crew" hint="Regular driver and conductor of each bus" icon={icon(Users)} onPress={() => router.push(to("crew"))} />
         <ListRow label="Teachers on the bus" hint="Each teacher's route, stop and shifts" icon={icon(BookOpen)} onPress={() => router.push(to("teachers"))} />
         <ListRow label="Daily bookings" hint="Seat reservations and cancellations" icon={icon(CalendarCheck)} onPress={() => router.push(to("academics/reservations"))} />
         <ListRow label="Students and passes" hint="Search students, suspend or restore transport" icon={icon(GraduationCap)} onPress={() => router.push(to("academics/students"))} />
         <ListRow label="Fees and payments" hint="Payments, zone fees, fares and refunds" icon={icon(CreditCard)} onPress={() => router.push(to("billing"))} />
         <ListRow label="Fuel" hint="Refuels, fuel drops, km/L, prices and cost" icon={icon(Fuel)} onPress={() => router.push(to("fuel"))} />
+        <ListRow label="Add fuel bill" hint="Photo of the pump bill, taken next to the bus" icon={icon(Camera)} onPress={() => router.push(to("fuel-bill"))} />
       </View>
 
       <View style={{ gap: 10 }}>

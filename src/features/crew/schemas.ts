@@ -4,6 +4,7 @@
  * Optional fields default to safe empty values; nothing here invents data.
  */
 import { z } from "zod";
+import { validationLocksSchema } from "@/lib/boarding-locks";
 
 const str = z.string();
 const nstr = z.string().nullable().optional();
@@ -198,12 +199,8 @@ export const RollCallResponseSchema = z.object({
 });
 
 // ── Transit settings (GET /api/fleet/settings: the caller's campus) ──
-export const LocksSchema = z.object({
-  faceId: z.boolean().default(false),
-  dynamicQr: z.boolean().default(false),
-  rfid: z.boolean().default(false),
-  staticQr: z.boolean().default(false),
-});
+/** Normalised like the web: gps missing → on, gpsRadiusM clamped, faceIdBusIds cleaned (lib/boarding-locks.ts). */
+export const LocksSchema = validationLocksSchema;
 export type Locks = z.infer<typeof LocksSchema>;
 export const FleetSettingsSchema = z.object({
   settings: z.object({ attendanceMode: z.string().nullable().optional(), validationLocks: LocksSchema }),
@@ -249,9 +246,16 @@ export const ScanResponseSchema = z.object({
 });
 export type ScanResponse = z.infer<typeof ScanResponseSchema>;
 
-// ── Rolling bus QR (GET /api/boarding/rolling-token?busId=) ──
+// ── Conductor live check-in QR (GET /api/boarding/rolling-token?busId=) ──
 export const RollingTokenSchema = z.object({
-  payload: z.object({ qrPayloadString: str, timestampSec: num, stepSeconds: num, token: str }),
+  payload: z.object({
+    qrPayloadString: str,
+    token: str,
+    stepSeconds: num,
+    timeBlock: z.number().optional(),
+    timestampSec: z.number().optional(),
+    busNumber: z.union([z.string(), z.number()]).nullish(),
+  }),
   remainingInStepSec: z.number().optional(),
 });
 export type RollingToken = z.infer<typeof RollingTokenSchema>;
