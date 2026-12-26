@@ -1,6 +1,7 @@
 /**
  * /engineer/rfid: RFID cards. New taps from the bus reader appear first; assign a card to a student, unlink it,
- * enter a UID by hand, pair the reader to a bus, and check the last tap (web: RfidCardIssuanceView).
+ * enter a UID by hand, pair the reader to a bus, and check the last tap (web: RfidCardIssuanceView). Cards a student
+ * linked on the bus reader show "Linked by student". Readers on/off per bus: RfidReadersScreen.
  *
  * The student list (who holds which card) is read on the website's server with no API. The app asks for
  * GET /api/telematics/rfid/students; until the server has it, the screen says that assigning needs it and keeps
@@ -9,7 +10,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { router } from "expo-router";
 import { Alert as RNAlert, Pressable, Text, View } from "react-native";
-import { Check, Cpu, CreditCard, Plus, Radio, Settings, Trash2, UserRound } from "lucide-react-native";
+import { Check, Cpu, CreditCard, Plus, Power, Radio, Settings, Trash2, UserRound } from "lucide-react-native";
 import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, QueryState, Screen, Segmented, Skeleton } from "@/components/ui";
 import { RADII, SPACING, TYPE } from "@/constants/theme";
 import { useTheme } from "@/lib/theme-context";
@@ -22,6 +23,8 @@ import { isReaderActive } from "./logic";
 import type { DeskBus, LatestTap, RfidStudent } from "./schemas";
 
 const UID_RE = /^[0-9A-F]{4,32}$/;
+/** The student linked this card themselves on the bus reader (selfLinkedAt from /api/telematics/rfid/students). */
+export const SELF_LINKED_TEXT = "Linked by student";
 
 export function RfidScreen() {
   const settings = useTransitSettings(null);
@@ -34,7 +37,8 @@ export function RfidScreen() {
 
   return (
     <Screen onRefresh={() => Promise.all([settings.refetch(), tap.refetch(), students.refetch()])}>
-      <View style={kitStyles.row}>
+      <View style={kitStyles.wrap}>
+        <Button variant="secondary" label="Readers on or off" icon={<Power size={16} color={colors.foreground} />} onPress={() => router.push(to("rfid-readers"))} />
         <Button variant="secondary" label="ESP32 readers" icon={<Cpu size={16} color={colors.foreground} />} onPress={() => router.push(to("esp32"))} />
       </View>
       {rfidOn === false ? (
@@ -207,7 +211,10 @@ function Desk({ data, students }: { data: LatestTap; students: ReturnType<typeof
                     {[s.studentIdCode, s.className || s.department].filter(Boolean).join(" · ") || "Student ID not set"}
                   </Text>
                 </View>
-                <Badge tone={s.transportAccessSuspended ? "red" : "green"}>{s.transportAccessSuspended ? "Suspended" : "Active"}</Badge>
+                <View style={{ alignItems: "flex-end", gap: 4 }}>
+                  <Badge tone={s.transportAccessSuspended ? "red" : "green"}>{s.transportAccessSuspended ? "Suspended" : "Active"}</Badge>
+                  {s.selfLinkedAt ? <Badge tone="blue">{SELF_LINKED_TEXT}</Badge> : null}
+                </View>
               </View>
               <View style={kitStyles.row}>
                 <Button style={{ flex: 1 }} variant="secondary" label="Reassign" onPress={() => setAssignCard({ uid: s.rfidCardId!, studentId: s.id })} />

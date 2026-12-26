@@ -6,8 +6,8 @@
  * against a server with the platform's crypto. No firmware install here (the board already runs the release).
  */
 import { checkDisplayOverUsb, runDisplaySetup } from "@/core/bus-display/setup-flow";
-import { UNPLUGGED_TEXT, setupFailureText } from "@/features/engineer/bus-display/logic";
-import { createUsbSerialPort } from "@/features/engineer/bus-display/usb-port";
+import { UNPLUGGED_TEXT, setupFailureText } from "@/features/developer/bus-display/logic";
+import { createUsbSerialPort } from "@/features/developer/bus-display/usb-port";
 import { fakeSetupServer, sealKeyPair } from "./helpers/bus-display-server";
 import { createFakeDisplayBoard } from "./helpers/fake-display-board";
 import { ESP_DEVICE, createFakeUsbSerial } from "./helpers/fake-usb-serial";

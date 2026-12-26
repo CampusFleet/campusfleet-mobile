@@ -1,18 +1,10 @@
 /**
  * Response shapes of the platform APIs the transport engineer portal reads (validated at the trust boundary).
  * Shapes follow platform/src/app/api/** (fleet/settings, transport-admin/data-sources, transport-admin/buses/:id/cameras,
- * cameras/seats, telematics/rfid/latest-tap, telematics/devices, gate/devices, engineer/bus-displays).
+ * cameras/seats, telematics/rfid/latest-tap, telematics/devices, gate/devices, engineer/bus-displays, engineer/rfid-readers, engineer/devices/switch).
  */
 import { z } from "zod";
-import type {
-  BusDisplayInfo,
-  BusDisplayRow,
-  BusDisplaysResponse,
-  CheckResponse,
-  ConfirmResponse,
-  FirmwareRelease,
-  ProvisionResponse,
-} from "@/core/bus-display/api-types";
+import type { BusDisplayInfo, BusDisplayRow, FirmwareRelease } from "@/core/bus-display/api-types";
 import { validationLocksSchema } from "@/lib/boarding-locks";
 import type { ValidationLocks } from "@/lib/types";
 export type { ValidationLocks };
@@ -247,7 +239,8 @@ export const pairResultSchema = z.object({
 export type PairResult = z.infer<typeof pairResultSchema>;
 
 // ─── Bus door displays (/api/engineer/bus-displays, contract src/core/bus-display/api-types.ts) ───
-// Typed against the shared contract, so a change there that these schemas miss fails `tsc`.
+// Typed against the shared contract, so a change there that these schemas miss fails `tsc`. Setup responses
+// (provision, confirm, check) are the developer's: src/features/developer/schemas.ts.
 
 export const busDisplayInfoSchema: z.ZodType<BusDisplayInfo> = z.object({
   id: str,
@@ -276,43 +269,101 @@ export const firmwareReleaseSchema: z.ZodType<FirmwareRelease> = z.object({
   notesUrl: str,
 });
 
-export const busDisplaysResponseSchema: z.ZodType<BusDisplaysResponse> = z.object({
+/**
+ * Engineer list row: the display plus `installed` (an ACTIVE display) and `on` (the engineer's switch, platform
+ * docs/DEVICE_SETUP_SPLIT.md). Live = installed && on. Servers from before the switch: installed from the display,
+ * on = false.
+ */
+export type SwitchableDisplayRow = BusDisplayRow & { installed: boolean; on: boolean };
+
+const switchableDisplayRowSchema = z
+  .object({
+    busId: z.number(),
+    busNumber: z.number(),
+    registrationNo: z.string().nullable(),
+    display: busDisplayInfoSchema.nullable(),
+    installed: z.boolean().optional(),
+    on: z.boolean().optional(),
+  })
+  .transform((r): SwitchableDisplayRow => ({
+    busId: r.busId,
+    busNumber: r.busNumber,
+    registrationNo: r.registrationNo,
+    display: r.display,
+    installed: r.installed ?? r.display?.status === "ACTIVE",
+    on: r.on ?? false,
+  }));
+
+export const busDisplaysResponseSchema = z.object({
   success: z.literal(true),
-  // Missing on servers from before the flag: treat as ready (the setup itself still reports NOT_CONFIGURED).
+  // Missing on servers from before the flag: treat as ready.
   configured: z.boolean().optional().default(true),
-  buses: z.array(busDisplayRowSchema),
-  firmware: firmwareReleaseSchema.nullable(),
-  video: z.object({ url: str, posterUrl: z.string().nullable(), durationSec: z.number() }).nullable(),
-  checkAfterDays: z.number(),
+  buses: z.array(switchableDisplayRowSchema),
+  firmware: firmwareReleaseSchema.nullable().optional().default(null),
+  video: z.object({ url: str, posterUrl: z.string().nullable(), durationSec: z.number() }).nullable().optional().default(null),
+  checkAfterDays: z.number().optional().default(30),
 });
+export type EngineerBusDisplays = z.infer<typeof busDisplaysResponseSchema>;
 
-export const provisionResponseSchema: z.ZodType<ProvisionResponse> = z.object({
-  success: z.literal(true),
-  provisionId: str,
-  envelope: str,
-  busNumber: z.number(),
-  keyVersion: z.number(),
-  serverTimeMs: z.number(),
+// ─── RFID readers (/api/engineer/rfid-readers, web src/lib/rfid-reader/shared/api-types.ts) ───
+
+export const readerInfoSchema = z.object({
+  id: str,
+  deviceId: str,
+  keyVersion: z.number().optional(),
+  firmwareVersion: z.string().nullable().optional(),
+  setUpAt: z.string().nullable().optional(),
+  setUpBy: z.string().nullable().optional(),
+  lastSeenAt: z.string().nullable().optional(),
+  online: z.boolean().optional().default(false),
+  health: z
+    .object({
+      rssi: z.number().nullable().optional(),
+      queueDepth: z.number().nullable().optional(),
+      readerOk: z.boolean().nullable().optional(),
+      uptimeS: z.number().nullable().optional(),
+      reportedAt: z.string().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
 });
+export type ReaderInfo = z.infer<typeof readerInfoSchema>;
 
-export const confirmResponseSchema: z.ZodType<ConfirmResponse> = z.object({
-  success: z.literal(true),
-  display: busDisplayInfoSchema,
-  busNumber: z.number(),
-  replacedOldDisplay: z.boolean(),
+const readerRowSchema = z
+  .object({
+    busId: z.number(),
+    busNumber: z.number(),
+    registrationNo: z.string().nullable(),
+    rfidOn: z.boolean().optional(),
+    reader: readerInfoSchema.nullable(),
+    installed: z.boolean().optional(),
+    on: z.boolean().optional(),
+  })
+  .transform((r) => ({
+    busId: r.busId,
+    busNumber: r.busNumber,
+    registrationNo: r.registrationNo,
+    reader: r.reader,
+    installed: r.installed ?? r.reader !== null,
+    on: r.on ?? r.rfidOn ?? false,
+  }));
+export type ReaderRow = z.infer<typeof readerRowSchema>;
+
+export const readersResponseSchema = z.object({
+  success: z.literal(true).optional(),
+  rfid: z.object({ on: z.boolean(), allBuses: z.boolean() }).optional(),
+  buses: z.array(readerRowSchema),
+  ready: z.boolean().optional().default(true),
 });
+export type ReadersResponse = z.infer<typeof readersResponseSchema>;
 
-/** A code that does not check out is HTTP 200 with `success: false` and the message to show. */
-export const checkResponseSchema: z.ZodType<CheckResponse> = z.union([
-  z.object({ success: z.literal(true), busNumber: z.number(), clockOffsetMs: z.number(), display: busDisplayInfoSchema }),
-  z.object({
-    success: z.literal(false),
-    code: z.enum(["INVALID_CODE", "NO_DISPLAY", "WRONG_KEY", "CLOCK_OFF"]),
-    message: str,
-    busNumber: z.number().optional(),
-    clockOffsetMs: z.number().optional(),
-  }),
-]);
+/** PATCH /api/engineer/devices/switch */
+export const deviceSwitchResponseSchema = z.object({
+  rfid: z.object({ on: z.boolean(), busIds: z.array(z.number()) }),
+  door: z.object({ on: z.boolean(), busIds: z.array(z.number()) }),
+});
+export type DeviceSwitchKind = "rfid" | "door";
+export type DeviceSwitchBody = { kind: DeviceSwitchKind; on: boolean } & ({ busId: number; all?: never } | { all: true; busId?: never });
 
 // ─── RFID student list (needs a server endpoint, see docs/phases notes) ────
 
@@ -325,6 +376,8 @@ export const rfidStudentSchema = z.object({
   email: z.string().nullable().optional(),
   rfidCardId: z.string().nullable().optional(),
   transportAccessSuspended: z.boolean().optional(),
+  /** Set when the student linked this card themselves on the bus reader (platform docs/DEVICE_SETUP_SPLIT.md). */
+  selfLinkedAt: z.string().nullable().optional(),
 });
 export type RfidStudent = z.infer<typeof rfidStudentSchema>;
 

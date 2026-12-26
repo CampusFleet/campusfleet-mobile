@@ -32,6 +32,7 @@ import { rideKeys } from "@/features/shared/commute/api";
 import { Avatar, CardHeader, useNow } from "@/features/shared/ui";
 import { useBoardWithQr, useBoardingOptions, useGpsCheckIn, usePassToken, useStudentMe } from "./api";
 import { BOARDING_COPY as COPY, boardedTitle, passBusLine, refusalText, type Boarded } from "./boarding";
+import { RfidLinkCard } from "./components/RfidLinkCard";
 import { PASS_TEXT, clockOffsetMs, colourAt, passQrValue, passStillValid } from "./pass";
 
 const successHaptic = () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -46,6 +47,7 @@ export function PassHubScreen() {
   return (
     <Screen onRefresh={() => options.refetch()}>
       <InterCampusInvites />
+      <RfidLinkCard />
       <QueryState query={options} skeleton={<Skeleton lines={2} height={110} />}>
         {(d) => (
           <>
@@ -305,6 +307,7 @@ export function PassShowScreen() {
         </Text>
       </Card>
       <Text style={[TYPE.label, styles.staffCheck, { color: colors.mutedForeground }]}>{COPY.passStaffCheck}</Text>
+      <RfidLinkCard />
     </Screen>
   );
 }

@@ -65,8 +65,8 @@ describe("web URLs open in the app", () => {
     "/engineer/data-sources",
     "/engineer/esp32",
     "/engineer/bus-displays",
-    "/engineer/bus-display-setup",
     "/engineer/rfid",
+    "/engineer/rfid-readers",
     "/engineer/transit",
     "/engineer/settings",
     "/engineer/help",
@@ -76,10 +76,24 @@ describe("web URLs open in the app", () => {
     expect(screen).toHavePathname(url);
   });
 
-  it.each(["/developer", "/developer/errors/server-1a2b3c4d", "/developer/settings", "/developer/help"])("developer opens %s", async (url) => {
+  it.each([
+    "/developer",
+    "/developer/errors/server-1a2b3c4d",
+    "/developer/devices",
+    "/developer/bus-display-setup",
+    "/developer/display-check",
+    "/developer/settings",
+    "/developer/help",
+  ])("developer opens %s", async (url) => {
     mockUser = { id: "u1", role: "developer" };
     await renderRouter(routes, { initialUrl: url });
     expect(screen).toHavePathname(url);
+  });
+
+  it("door display setup moved from the engineer to the developer", () => {
+    expect(routes["engineer/(devices)/bus-display-setup"]).toBeUndefined();
+    expect(routes["developer/(devices)/bus-display-setup"]).toBeDefined();
+    expect(PORTAL_TABS.developer.map((t) => t.group)).toEqual(["(home)", "(devices)", "(account)"]);
   });
 
   it("an engineer cannot open the developer inbox", async () => {

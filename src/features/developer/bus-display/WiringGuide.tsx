@@ -14,7 +14,7 @@ import { SPACING, TYPE } from "@/constants/theme";
 import type { WiringVideo } from "@/core/bus-display/api-types";
 import { BEFORE_POWER_CHECKS, IN_THE_BUS, PARTS_LIST, WIRING, type WiringPart } from "@/core/bus-display/wiring";
 import { useTheme } from "@/lib/theme-context";
-import { CardHeader, kitStyles } from "../components/kit";
+import { CardHeader, kitStyles } from "@/features/engineer/components/kit";
 import { DIAGRAM, UNPLUG_TEXT, WIRE_HEX, wireLabel, wiringLayout } from "./logic";
 import { WiringVideoCard } from "./WiringVideo";
 

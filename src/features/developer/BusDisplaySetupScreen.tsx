@@ -1,5 +1,6 @@
 /**
- * /engineer/bus-display-setup?busId=: door display setup for one bus over USB OTG (Android, cf-usb-serial).
+ * /developer/bus-display-setup?busId=&campusId=: door display setup for one bus over USB OTG (Android, cf-usb-serial).
+ * Developers only (platform docs/DEVICE_SETUP_SPLIT.md); calls /api/developer/devices/bus-displays/*.
  * 1 Wire the board (WiringGuide), 2 Connect (list → choose → permission), 3 Install and send the key
  * (runDisplaySetup: firmware when needed with esptool-js, sealed key, proof, code check), 4 Check the screen (camera).
  * The bus key travels sealed from the server to the board; this app never sees it. iPhones (no USB serial) get a
@@ -12,16 +13,17 @@ import { requireOptionalNativeModule } from "expo";
 import { BusFront, CheckCircle2, ScanLine } from "lucide-react-native";
 import { Alert, Button, Card, EmptyState, QueryState, Screen, Skeleton } from "@/components/ui";
 import { RADII, SPACING, TYPE } from "@/constants/theme";
-import type { BusDisplayRow, FirmwareRelease, WiringVideo } from "@/core/bus-display/api-types";
+import type { FirmwareRelease, WiringVideo } from "@/core/bus-display/api-types";
+import { NOT_CONFIGURED_TEXT } from "@/core/bus-display/api-types";
 import { usbChipName } from "@/core/bus-display/serial";
 import { runDisplaySetup, type SetupResult, type SetupStep } from "@/core/bus-display/setup-flow";
 import { useTheme } from "@/lib/theme-context";
 import { usePortalHref } from "@/navigation/hrefs";
 import { usbSerialAvailable } from "../../../modules/cf-usb-serial";
-import { createSetupApi, useBusDisplays, useCheckDisplayCode, useRefreshBusDisplays } from "./api";
+import { createSetupApi, useCheckDisplayCode, useDevices, useRefreshDevices } from "./api";
 import { BoardLog, useBoardLog } from "./bus-display/BoardLog";
 import { BoardConnectPanel, useBoardConnection } from "./bus-display/BoardConnect";
-import { OutcomeAlert } from "./bus-display/DisplayCheckSheet";
+import { OutcomeAlert } from "./bus-display/DisplayCheck";
 import {
   CHECKING_TEXT,
   CONNECT_TEXT,
@@ -43,6 +45,7 @@ import {
 } from "./bus-display/logic";
 import { ScreenScanner } from "./bus-display/ScreenScanner";
 import type { UsbSerialPortLike } from "./bus-display/usb-port";
+import type { DeviceBusRow } from "./schemas";
 import { WiringGuide } from "./bus-display/WiringGuide";
 
 type WizardStep = 1 | 2 | 3 | 4;
@@ -65,8 +68,8 @@ function loadKeepAwake(): KeepAwake | null {
   }
 }
 
-export function BusDisplaySetupScreen({ busId }: { busId: number }) {
-  const query = useBusDisplays();
+export function BusDisplaySetupScreen({ busId, campusId = null }: { busId: number; campusId?: string | null }) {
+  const query = useDevices(campusId);
   const validBus = Number.isInteger(busId) && busId > 0;
   return (
     <Screen>
@@ -74,8 +77,9 @@ export function BusDisplaySetupScreen({ busId }: { busId: number }) {
         {(data) => {
           const row = validBus ? data.buses.find((b) => b.busId === busId) : undefined;
           if (!row) return <NotOnCampus />;
-          if (!usbSerialAvailable()) return <NoUsb video={data.video} />;
-          return <SetupWizard row={row} firmware={data.firmware} video={data.video} />;
+          if (!data.ready.displays) return <Alert tone="warning" title="Not ready yet">{NOT_CONFIGURED_TEXT}</Alert>;
+          if (!usbSerialAvailable()) return <NoUsb video={data.displayVideo} />;
+          return <SetupWizard row={row} firmware={data.displayFirmware} video={data.displayVideo} />;
         }}
       </QueryState>
     </Screen>
@@ -89,9 +93,9 @@ function NotOnCampus() {
     <Card>
       <EmptyState
         icon={<BusFront size={22} color={colors.mutedForeground} />}
-        title="This bus is not on your campus"
-        description="Open the setup from Bus door displays."
-        action={<Button variant="secondary" label="Bus door displays" onPress={() => router.replace(to("bus-displays"))} />}
+        title="This bus is not in the list"
+        description="Open the setup from Devices."
+        action={<Button variant="secondary" label="Devices" onPress={() => router.replace(to("devices"))} />}
       />
     </Card>
   );
@@ -107,10 +111,10 @@ function NoUsb({ video }: { video: WiringVideo | null }) {
   );
 }
 
-function SetupWizard({ row, firmware, video }: { row: BusDisplayRow; firmware: FirmwareRelease | null; video: WiringVideo | null }) {
+function SetupWizard({ row, firmware, video }: { row: DeviceBusRow; firmware: FirmwareRelease | null; video: WiringVideo | null }) {
   const to = usePortalHref();
   const api = useMemo(() => createSetupApi(), []);
-  const refresh = useRefreshBusDisplays();
+  const refresh = useRefreshDevices();
   const { lines: logLines, add: addLog } = useBoardLog();
   const [step, setStep] = useState<WizardStep>(1);
   const [port, setPort] = useState<UsbSerialPortLike | null>(null);
@@ -167,7 +171,7 @@ function SetupWizard({ row, firmware, video }: { row: BusDisplayRow; firmware: F
 
   const done = () => {
     if (router.canGoBack()) router.back();
-    else router.replace(to("bus-displays"));
+    else router.replace(to("devices"));
   };
 
   return (

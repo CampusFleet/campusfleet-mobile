@@ -1,8 +1,9 @@
 /// <reference types="jest" />
 /// <reference types="node" />
 /**
- * Door display screens: the wiring guide (react-native-svg + reanimated), Bus door displays (rows, badges, remove,
- * check sheet) and the setup wizard, on a phone without USB serial and on Android with a simulated board.
+ * Developer door display screens: the wiring guide (react-native-svg + reanimated), Devices (campus picker, reader and
+ * display status, remove), the display check and the setup wizard, on a phone without USB serial and on Android with a
+ * simulated board. All setup calls go to /api/developer/devices/* (mocked here).
  */
 import { Alert as RNAlert, Platform } from "react-native";
 import type { ReactElement } from "react";
@@ -10,7 +11,6 @@ import { act, fireEvent, render as rtlRender, screen } from "@testing-library/re
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { BEFORE_POWER_CHECKS, IN_THE_BUS, PARTS_LIST } from "@/core/bus-display/wiring";
 import { displayCodeText } from "@/core/bus-display/protocol";
-import type { BusDisplaysResponse } from "@/core/bus-display/api-types";
 
 jest.mock("lucide-react-native", () => new Proxy({}, { get: (_t, name) => (name === "__esModule" ? true : () => null) }));
 // Reanimated's native part does not run in Jest (its own mock needs a global Jest resolver): the few APIs the wiring
@@ -39,7 +39,7 @@ jest.mock("@/lib/theme-context", () => {
   const { LIGHT_COLORS } = jest.requireActual("@/constants/theme");
   return { useTheme: () => ({ colors: LIGHT_COLORS, isDark: false }) };
 });
-jest.mock("@/lib/auth-context", () => ({ useAuth: () => ({ user: { id: "u1", role: "transport_engineer" } }) }));
+jest.mock("@/lib/auth-context", () => ({ useAuth: () => ({ user: { id: "u1", role: "developer" } }) }));
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 jest.mock("expo-router", () => ({
@@ -68,22 +68,28 @@ jest.mock("../modules/cf-usb-serial", () => ({
   onAttached: () => null,
   onDetached: () => null,
 }));
-let mockData: BusDisplaysResponse;
+let mockData: DevicesResponse;
 let mockSetupApi: unknown = null;
 const mockRemove = jest.fn();
 const mockCheck = jest.fn();
-jest.mock("@/features/engineer/api", () => ({
-  useBusDisplays: () => ({ data: mockData, isError: false, isPending: false, refetch: jest.fn(), dataUpdatedAt: 0, fetchStatus: "idle", isStale: false }),
+const mockDevicesCampus = jest.fn();
+jest.mock("@/features/developer/api", () => ({
+  useDevices: (campusId: string | null) => {
+    mockDevicesCampus(campusId);
+    return { data: mockData, isError: false, isPending: false, refetch: jest.fn(), dataUpdatedAt: 0, fetchStatus: "idle", isStale: false };
+  },
   useRemoveBusDisplay: () => ({ mutate: mockRemove, isPending: false, variables: undefined }),
-  useRefreshBusDisplays: () => jest.fn(),
+  useRefreshDevices: () => jest.fn(),
   useCheckDisplayCode: () => ({ mutate: mockCheck, isPending: false }),
   createSetupApi: () => mockSetupApi,
 }));
 
-import { WiringGuide } from "@/features/engineer/bus-display/WiringGuide";
-import { BusDisplaysScreen } from "@/features/engineer/BusDisplaysScreen";
-import { BusDisplaySetupScreen } from "@/features/engineer/BusDisplaySetupScreen";
-import { IPHONE_TEXT, NO_USB_MODULE_TEXT, checkScreenText, readyText, setupDoneTitle } from "@/features/engineer/bus-display/logic";
+import { WiringGuide } from "@/features/developer/bus-display/WiringGuide";
+import { DevicesScreen } from "@/features/developer/DevicesScreen";
+import { DisplayCheckScreen } from "@/features/developer/DisplayCheckScreen";
+import { BusDisplaySetupScreen } from "@/features/developer/BusDisplaySetupScreen";
+import type { DevicesResponse } from "@/features/developer/schemas";
+import { IPHONE_TEXT, NO_USB_MODULE_TEXT, checkScreenText, readyText, setupDoneTitle } from "@/features/developer/bus-display/logic";
 import { displayToken, fakeSetupServer, sealKeyPair } from "./helpers/bus-display-server";
 import { createFakeDisplayBoard } from "./helpers/fake-display-board";
 import { ESP_DEVICE, createFakeUsbSerial } from "./helpers/fake-usb-serial";
@@ -106,17 +112,32 @@ const info = (over: Record<string, unknown> = {}) => ({
   clockOffsetMs: 400,
   ...over,
 });
-const listData = (): BusDisplaysResponse => ({
-  success: true,
-  configured: true,
+const reader = (over: Record<string, unknown> = {}) => ({
+  id: "r1",
+  deviceId: "AA:BB:CC:DD:EE:01",
+  keyVersion: 1,
+  firmwareVersion: "1.2.0",
+  setUpAt: null,
+  setUpBy: null,
+  lastSeenAt: new Date().toISOString(),
+  online: true,
+  health: { rssi: -60, queueDepth: 0, readerOk: true, uptimeS: 100, reportedAt: null },
+  ...over,
+});
+const listData = (): DevicesResponse => ({
+  campuses: [{ id: "c1", name: "North" }],
+  campusId: "c1",
   buses: [
-    { busId: 44, busNumber: 44, registrationNo: "UP 32 AB 1234", display: info() },
-    { busId: 37, busNumber: 37, registrationNo: null, display: null },
-    { busId: 12, busNumber: 12, registrationNo: "UP 32 CD 9", display: info({ id: "d12", status: "PENDING" }) },
-    { busId: 9, busNumber: 9, registrationNo: "UP 32 EF 7", display: info({ id: "d9", lastCheckedAt: new Date(Date.now() - 40 * DAY).toISOString() }) },
+    { busId: 44, busNumber: 44, registrationNo: "UP 32 AB 1234", reader: reader(), display: info() },
+    { busId: 37, busNumber: 37, registrationNo: null, reader: null, display: null },
+    { busId: 12, busNumber: 12, registrationNo: "UP 32 CD 9", reader: reader({ id: "r12", deviceId: "AA:BB:CC:DD:EE:12", online: false }), display: info({ id: "d12", status: "PENDING" }) },
+    { busId: 9, busNumber: 9, registrationNo: "UP 32 EF 7", reader: null, display: info({ id: "d9", lastCheckedAt: new Date(Date.now() - 40 * DAY).toISOString() }) },
   ],
-  firmware: null,
-  video: null,
+  readerFirmware: null,
+  displayFirmware: null,
+  readerVideo: null,
+  displayVideo: null,
+  ready: { readers: true, displays: true },
   checkAfterDays: 30,
 });
 
@@ -130,6 +151,7 @@ beforeEach(() => {
   mockCheck.mockClear();
   mockNative = null;
   mockCameraProps = null;
+  mockDevicesCampus.mockClear();
   mockData = listData();
 });
 
@@ -164,31 +186,51 @@ describe("wiring guide", () => {
   }, SLOW);
 });
 
-describe("Bus door displays", () => {
-  it("shows each bus with its badge, meta lines and actions", async () => {
-    await render(<BusDisplaysScreen />);
+describe("developer Devices", () => {
+  it("shows each bus with its reader and display status, and the display actions", async () => {
+    await render(<DevicesScreen />);
     expect(screen.getByText("The display firmware is not published yet. Boards that already run it can still be set up.")).toBeTruthy();
+    expect(screen.getByText("Set up RFID readers on the website (Chrome on a computer)")).toBeTruthy();
     expect(screen.getByText("Bus 44")).toBeTruthy();
     expect(screen.getByText("UP 32 AB 1234")).toBeTruthy();
     expect(screen.getByText("Registration not set")).toBeTruthy();
-    expect(screen.getByText("Ready")).toBeTruthy();
-    expect(screen.getByText("Not set up")).toBeTruthy();
-    expect(screen.getByText("Finishing setup")).toBeTruthy();
-    expect(screen.getByText("Check the clock")).toBeTruthy();
+    // Reader status.
+    expect(screen.getByLabelText("Bus 44 RFID reader: Online")).toBeTruthy();
+    expect(screen.getByLabelText("Bus 37 RFID reader: Not installed")).toBeTruthy();
+    expect(screen.getByLabelText("Bus 12 RFID reader: Offline")).toBeTruthy();
+    expect(screen.getByText(/^AA:BB:CC:DD:EE:01 · firmware 1\.2\.0 · online now$/)).toBeTruthy();
+    // Display status.
+    expect(screen.getByLabelText("Bus 44 door display: Ready")).toBeTruthy();
+    expect(screen.getByLabelText("Bus 37 door display: Not set up")).toBeTruthy();
+    expect(screen.getByLabelText("Bus 12 door display: Finishing setup")).toBeTruthy();
+    expect(screen.getByLabelText("Bus 9 door display: Check the clock")).toBeTruthy();
     expect(screen.getAllByText(/^Set up .* by Ravi Kumar · key v2$/).length).toBe(2);
     expect(screen.getByText("Setup started by Ravi Kumar · key v2")).toBeTruthy();
     expect(screen.getAllByText("Last checked 2 days ago · clock 0.4 s off")).toHaveLength(1);
-    expect(screen.getByLabelText("Set up display, Bus 37")).toBeTruthy();
     expect(screen.getByLabelText("Set up again, Bus 44")).toBeTruthy();
-    expect(screen.queryByLabelText("Remove, Bus 12")).toBeNull(); // not finished yet
+    expect(screen.queryByLabelText("Remove display, Bus 12")).toBeNull(); // not finished yet
     await fireEvent.press(screen.getByLabelText("Set up display, Bus 37"));
-    expect(mockPush).toHaveBeenCalledWith("/engineer/bus-display-setup?busId=37");
+    expect(mockPush).toHaveBeenCalledWith("/developer/bus-display-setup?busId=37&campusId=c1");
+    await fireEvent.press(screen.getByLabelText("Check display, Bus 44"));
+    expect(mockPush).toHaveBeenLastCalledWith("/developer/display-check?busId=44&campusId=c1");
+    // One campus: no picker.
+    expect(screen.queryByLabelText(/^Campus:/)).toBeNull();
+  }, SLOW);
+
+  it("lets the developer choose another campus", async () => {
+    mockData = { ...listData(), campuses: [{ id: "c1", name: "North" }, { id: "c2", name: "South" }] };
+    await render(<DevicesScreen />);
+    expect(mockDevicesCampus).toHaveBeenLastCalledWith(null);
+    await fireEvent.press(screen.getByLabelText("Campus: North"));
+    await fireEvent.press(screen.getByText("South"));
+    expect(mockDevicesCampus).toHaveBeenLastCalledWith("c2");
   }, SLOW);
 
   it("says the server is not ready and does not start a setup", async () => {
-    mockData = { ...listData(), configured: false };
-    await render(<BusDisplaysScreen />);
+    mockData = { ...listData(), ready: { readers: false, displays: false } };
+    await render(<DevicesScreen />);
     expect(screen.getByText("Not ready yet")).toBeTruthy();
+    expect(screen.getByText("RFID readers are not ready on the server yet. Finish the reader database setup.")).toBeTruthy();
     await fireEvent.press(screen.getByLabelText("Set up display, Bus 37"));
     expect(mockPush).not.toHaveBeenCalled();
     expect(screen.getAllByText("Door displays are not ready on the server yet. Ask the developer to finish the server setup.").length).toBeGreaterThan(0);
@@ -196,8 +238,8 @@ describe("Bus door displays", () => {
 
   it("asks before removing, with the spec words", async () => {
     const alert = jest.spyOn(RNAlert, "alert").mockImplementation(() => {});
-    await render(<BusDisplaysScreen />);
-    await fireEvent.press(screen.getByLabelText("Remove, Bus 44"));
+    await render(<DevicesScreen />);
+    await fireEvent.press(screen.getByLabelText("Remove display, Bus 44"));
     const [title, body, buttons] = alert.mock.calls[0] as [string, string, { text: string; style?: string; onPress?: () => void }[]];
     expect(title).toBe("Remove Bus 44's door display?");
     expect(body).toBe("Its codes stop working at once. Students use the other boarding checks until you set up a display again.");
@@ -208,10 +250,12 @@ describe("Bus door displays", () => {
     expect(mockRemove.mock.calls[0][0]).toBe("d44");
     alert.mockRestore();
   }, SLOW);
+});
 
+describe("display check", () => {
   it("checks a display with the camera (no USB on this phone)", async () => {
-    await render(<BusDisplaysScreen />);
-    await fireEvent.press(screen.getByLabelText("Check display, Bus 44"));
+    await render(<DisplayCheckScreen busId={44} campusId="c1" />);
+    expect(mockDevicesCampus).toHaveBeenLastCalledWith("c1");
     expect(screen.getByText("Check Bus 44's door display")).toBeTruthy();
     expect(screen.getByText("Scan the display's screen with this phone's camera.")).toBeTruthy();
     expect(screen.queryByText("Check over USB")).toBeNull();
@@ -226,6 +270,18 @@ describe("Bus door displays", () => {
     expect(mockCheck.mock.calls[0][0]).toBe(code);
     await act(async () => mockCheck.mock.calls[0][1].onSuccess({ success: true, busNumber: 44, clockOffsetMs: -380, display: info() }));
     expect(screen.getByText("Display works · clock 0.4 s off")).toBeTruthy();
+  }, SLOW);
+
+  it("offers USB on Android", async () => {
+    mockNative = createFakeUsbSerial({ devices: [] }).native;
+    await render(<DisplayCheckScreen busId={44} />);
+    expect(screen.getByLabelText("Check over USB, Bus 44")).toBeTruthy();
+  }, SLOW);
+
+  it("refuses a bus without a display", async () => {
+    await render(<DisplayCheckScreen busId={37} />);
+    expect(screen.getByText("This bus has no door display yet")).toBeTruthy();
+    expect(screen.queryByText("Check Bus 37's door display")).toBeNull();
   }, SLOW);
 });
 
@@ -244,7 +300,7 @@ describe("setup wizard", () => {
     board.connect((b) => usb.toHost(b));
     mockNative = usb.native;
     mockSetupApi = fakeSetupServer(secret);
-    mockData = { ...listData(), firmware: { version: "1.0.0", chip: "ESP32", files: [], notesUrl: "" } };
+    mockData = { ...listData(), displayFirmware: { version: "1.0.0", chip: "ESP32", files: [], notesUrl: "" } };
 
     await render(<BusDisplaySetupScreen busId={44} />);
     expect(screen.getByLabelText("Step 1 of 4: Wire the board")).toBeTruthy();

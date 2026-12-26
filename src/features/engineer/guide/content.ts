@@ -1,5 +1,5 @@
 /**
- * "How it works" for the transport engineer portal. Source: platform/src/lib/guides/engineer.ts (version 1),
+ * "How it works" for the transport engineer portal. Source: platform/src/lib/guides/engineer.ts (version 4),
  * with steps adapted where the app differs (bus list instead of a "Cameras" button, live video in the browser,
  * first seat picture taken on the website).
  */
@@ -8,7 +8,7 @@ import type { AppGuide } from "./GuideView";
 export const engineerGuide: AppGuide = {
   role: "transport_engineer",
   title: "Welcome, transport engineer",
-  intro: "Set up the bus hardware and technical settings of the campuses your administrator gave you.",
+  intro: "Look after the bus hardware and technical settings of the campuses your administrator gave you.",
   tasks: [
     {
       id: "boarding-methods",
@@ -73,18 +73,42 @@ export const engineerGuide: AppGuide = {
       tryLabel: "Open Bus data sources",
     },
     {
-      id: "pair-reader",
-      title: "Pair a reader or door camera",
-      summary: "A device only sends data for a bus after it is paired.",
-      steps: ["Open ESP32 readers and door cameras.", "Pick the bus and enter the device's MAC address.", "Pair it. The device key is shown once: put it in the device."],
-      tryScreen: "esp32",
-      tryLabel: "Open ESP32 readers",
+      id: "switch-reader",
+      title: "Switch a bus's card reader on or off",
+      summary: "The developer installs each bus's card reader. You choose which buses use it and see if it works.",
+      steps: [
+        "Open RFID readers.",
+        "Switch a bus's reader on or off, or use “All buses” to switch every bus at once.",
+        "“No reader installed” means the bus has no reader yet. Ask the developer to install it.",
+        "Check the status: online, last seen and firmware.",
+        "Students of a bus can link their own card only while its reader is on.",
+      ],
+      tryScreen: "rfid-readers",
+      tryLabel: "Open RFID readers",
+    },
+    {
+      id: "switch-door-display",
+      title: "Switch a bus's door display on or off",
+      summary: "A screen at the bus door shows a QR code that changes every 2 seconds. Students scan it when they board.",
+      steps: [
+        "Open Bus door displays.",
+        "Switch a bus's display on or off, or use “All buses” to switch every bus at once.",
+        "“No display installed” means the bus has no display yet. Ask the developer to install it.",
+        "Check the status: online, last seen and firmware.",
+      ],
+      tryScreen: "bus-displays",
+      tryLabel: "Open Bus door displays",
     },
     {
       id: "rfid-card",
       title: "Give a student an RFID card",
       summary: "The card lets the student board with the bus reader.",
-      steps: ["Open RFID cards and find the student.", "Tap the card on a reader, or type the card number.", "Save. The last tap shows on the screen."],
+      steps: [
+        "Open RFID cards and find the student.",
+        "Tap the card on a reader, or type the card number.",
+        "Save. The last tap shows on the screen.",
+        "Students can also link their own card. You see “Linked by student” and can unlink it.",
+      ],
       tryScreen: "rfid",
       tryLabel: "Open RFID cards",
     },
@@ -92,6 +116,11 @@ export const engineerGuide: AppGuide = {
   faqs: [
     { q: "I see no buses.", a: "You only see buses on your assigned campus. Ask your administrator to check your account on Accounts and roles." },
     { q: "An admin changed a setting I set.", a: "Admins can change technical setup only while their campus has no transport engineer. Once you are assigned, only engineers can." },
+    {
+      q: "Why can't I switch on a bus's reader or display?",
+      a: "The bus shows “No reader installed” or “No display installed”. The developer installs devices; ask them to set it up.",
+    },
+    { q: "A student lost their card.", a: "Open RFID cards, find the student and unlink the card. The student can then link a new one." },
     { q: "A camera shows nothing in “Watch live”.", a: "Check that the recorder is online in Bus data sources. The live picture needs the recorder to be on." },
   ],
 };

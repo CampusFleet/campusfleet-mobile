@@ -9,6 +9,7 @@ import { apiFetch } from "@/lib/auth";
 import { rideKeys } from "@/features/shared/commute/api";
 import { gpsCheckInBody, refused, type BoardingOutcome } from "./boarding";
 import { parseBusQr } from "./pass";
+import { RFID_LINK_POLL_MS, RFID_LINK_URL, rfidLinkStartSchema, rfidLinkStatusSchema, startErrorCode, type RfidLinkStartError } from "./rfidLink";
 import {
   AcademicResponse,
   BoardedResponse,
@@ -55,6 +56,7 @@ export const studentKeys = {
   academic: ["academic", "cascade"] as const,
   payments: ["students", "payments", "history"] as const,
   boardingOptions: ["students", "boarding-options"] as const,
+  rfidLink: ["students", "rfid-link"] as const,
 };
 
 /** Access gate (web: getStudentAccess / studentLandingPath): profile done? may ride (pass or pay per trip)? */
@@ -433,4 +435,37 @@ export async function upgradeZone(body: { latitude: number; longitude: number; a
   const data: any = await res.json().catch(() => null);
   if (!res.ok || data?.success === false) throw new ApiError(String(data?.message || data?.error || "Could not upgrade zone."), res.status);
   return data ?? {};
+}
+
+// ─── Link RFID card (GET/POST/DELETE /api/students/rfid-link) ──────────────
+
+/** Eligibility and the open claim. Polls every 2 s while `poll` (a claim is waiting). Errors hide the card. */
+export function useRfidLinkStatus(poll: boolean) {
+  return useQuery({
+    queryKey: studentKeys.rfidLink,
+    queryFn: () => api.get(RFID_LINK_URL, { schema: rfidLinkStatusSchema }),
+    refetchInterval: poll ? RFID_LINK_POLL_MS : false,
+    staleTime: 0,
+    retry: false,
+  });
+}
+
+/** POST: open a 2-minute claim on the student's bus. Never throws; a refusal comes back as its code. */
+export async function startRfidLink(): Promise<{ ok: true; busNumber: string; expiresAt: string } | { ok: false; code: RfidLinkStartError }> {
+  try {
+    const r = await api.post(RFID_LINK_URL, undefined, { schema: rfidLinkStartSchema });
+    return { ok: true, busNumber: r.busNumber, expiresAt: r.expiresAt };
+  } catch (e) {
+    return { ok: false, code: startErrorCode(e instanceof ApiError ? e.status : undefined) };
+  }
+}
+
+/** DELETE: cancel the open claim. False when the server did not confirm. */
+export async function cancelRfidLink(): Promise<boolean> {
+  try {
+    await api.delete(RFID_LINK_URL);
+    return true;
+  } catch {
+    return false;
+  }
 }

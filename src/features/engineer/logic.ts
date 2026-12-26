@@ -124,3 +124,37 @@ export function toBox(x0: number, y0: number, x1: number, y1: number): Box | nul
   if (b[2] - b[0] < 0.01 || b[3] - b[1] < 0.01) return null;
   return b.map((v) => Math.round(v * 10000) / 10000) as Box;
 }
+
+// ─── Bus devices: status and the engineer's on/off switch (platform docs/DEVICE_SETUP_SPLIT.md) ───
+
+export type DeviceKindName = "reader" | "display";
+export const NOT_INSTALLED_TEXT: Record<DeviceKindName, string> = {
+  reader: "No reader installed. The developer sets it up.",
+  display: "No display installed. The developer sets it up.",
+};
+export const RFID_WEB_SETUP_TEXT = "Set up RFID readers on the website (Chrome on a computer)";
+
+/** Status badge of a bus's RFID reader: online, offline (installed) or not installed. */
+export function readerBadge(reader: { online?: boolean } | null): { label: "Online" | "Offline" | "Not installed"; tone: "green" | "amber" | "neutral" } {
+  if (!reader) return { label: "Not installed", tone: "neutral" };
+  return reader.online ? { label: "Online", tone: "green" } : { label: "Offline", tone: "amber" };
+}
+
+/** "24:6F:28:AA:BB:CC · firmware 1.2.0 · last seen 5 min ago". */
+export function readerLine(reader: { deviceId: string; firmwareVersion?: string | null; lastSeenAt?: string | null; online?: boolean }, now = Date.now()): string {
+  const seen = reader.online ? "online now" : reader.lastSeenAt ? `last seen ${timeAgo(reader.lastSeenAt, now)}` : "not seen yet";
+  return [reader.deviceId, reader.firmwareVersion ? `firmware ${reader.firmwareVersion}` : null, seen].filter(Boolean).join(" · ");
+}
+
+/** "All buses" is on when at least one bus has the device and every bus with it is on. */
+export function allBusesOn(rows: { installed: boolean; on: boolean }[]): boolean {
+  const installed = rows.filter((r) => r.installed);
+  return installed.length > 0 && installed.every((r) => r.on);
+}
+
+/** "2 of 3 buses on" (installed buses only). */
+export function onCountText(rows: { installed: boolean; on: boolean }[]): string {
+  const installed = rows.filter((r) => r.installed);
+  const on = installed.filter((r) => r.on).length;
+  return installed.length === 0 ? "No bus has one installed yet" : `${on} of ${installed.length} ${installed.length === 1 ? "bus" : "buses"} on`;
+}

@@ -1,7 +1,7 @@
 /// <reference types="jest" />
 /// <reference types="node" />
 /**
- * The door display USB port adapter (src/features/engineer/bus-display/usb-port.ts) over a fake cf-usb-serial
+ * The door display USB port adapter (src/features/developer/bus-display/usb-port.ts) over a fake cf-usb-serial
  * module: Web Serial reader/writer semantics, cancel, close and reopen, in-place baud rate, unplug, base64 and the
  * TextDecoder / atob fallbacks.
  */
@@ -13,8 +13,8 @@ import {
   createUsbSerialPort,
   decodeUtf8,
   installTextFallbacks,
-} from "@/features/engineer/bus-display/usb-port";
-import { UNPLUGGED_TEXT } from "@/features/engineer/bus-display/logic";
+} from "@/features/developer/bus-display/usb-port";
+import { UNPLUGGED_TEXT } from "@/features/developer/bus-display/logic";
 import { ESP_DEVICE, createFakeUsbSerial } from "./helpers/fake-usb-serial";
 
 const bytes = (...b: number[]) => Uint8Array.from(b);

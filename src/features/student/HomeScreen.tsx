@@ -1,6 +1,7 @@
 /**
  * Student "My Commute" (web /portal). Students who cannot ride yet see the next setup step (details or plan),
- * same rule as the web's studentLandingPath. Otherwise: invitations, "need the bus home?", roll call, alert
+ * same rule as the web's studentLandingPath. Otherwise: invitations, "need the bus home?", roll call, "Link your RFID
+ * card" (only when RFID is live on the student's bus and they have no card), alert
  * permissions, today's ride (shared CommuteView), quick links, crew contact and SOS.
  * The ride is cached: the last known bus shows offline with "Last updated".
  */
@@ -22,6 +23,7 @@ import { usePlan, useShiftPrefs } from "./api";
 import { usePayments } from "./payments";
 import { CrewSheet, OutgoingSeatCard, SosSheet } from "./components/HomeExtras";
 import { PendingRideCard } from "./components/PendingRideCard";
+import { RfidLinkCard } from "./components/RfidLinkCard";
 import { RollCallCard } from "./components/RollCallCard";
 
 const DAYS = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
@@ -83,6 +85,7 @@ function Commute({ walletEnabled, onRefreshPlan }: { walletEnabled: boolean; onR
       <InterCampusInvites onResponded={() => void ride.refetch()} />
       <OutgoingSeatCard enabled />
       <RollCallCard enabled />
+      <RfidLinkCard />
       <CallAlertPermissionCard />
       <QueryState query={ride} skeleton={<Skeleton lines={3} height={120} />}>
         {(r) => (

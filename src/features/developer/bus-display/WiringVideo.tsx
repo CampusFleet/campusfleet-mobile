@@ -1,5 +1,5 @@
 /**
- * The door display wiring video (16:9, from GET /api/engineer/bus-displays `video`). Poster + play, then expo-video's
+ * The door display wiring video (16:9, from GET /api/developer/devices `displayVideo`). Poster + play, then expo-video's
  * VideoView with native controls, like GuideVideoCard. Builds without the expo-video module open it in the browser.
  */
 import { useState } from "react";

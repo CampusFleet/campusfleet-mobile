@@ -1,11 +1,12 @@
 /**
- * /engineer: transport engineer hub (web: HubDashboardView with its modules, Bus door displays included), plus a
+ * /engineer: transport engineer hub (web: HubDashboardView with its modules; RFID readers and Bus door displays are
+ * status and on/off, the developer installs them), plus a
  * live status strip from the same APIs the module screens use: buses with a live position, recorders online, new
  * readers and card taps, door devices online.
  */
 import { router } from "expo-router";
 import { Text, View } from "react-native";
-import { BookOpen, Cable, Camera, Cpu, MonitorSmartphone, Radio, Settings2 } from "lucide-react-native";
+import { BookOpen, Cable, Camera, Cpu, MonitorSmartphone, Power, Radio, Settings2 } from "lucide-react-native";
 import { Badge, ListRow, Screen, Skeleton, Stat } from "@/components/ui";
 import { SPACING, TYPE } from "@/constants/theme";
 import { useTheme } from "@/lib/theme-context";
@@ -37,7 +38,8 @@ export function EngineerHomeScreen() {
     { screen: "data-sources", title: "Bus data sources", hint: "Which device gives each bus its live position; link recorders.", Icon: Cable, badge: undefined, tone: "neutral" },
     { screen: "esp32", title: "ESP32 readers and door cameras", hint: "Pair RFID readers, GPS units and door cameras to buses.", Icon: Cpu, badge: newReaders ? `${newReaders} new` : undefined, tone: "amber" },
     { screen: "rfid", title: "RFID cards", hint: "Give students their RFID cards and check the last tap.", Icon: Radio, badge: newCards ? `${newCards} new` : undefined, tone: "amber" },
-    { screen: "bus-displays", title: "Bus door displays", hint: "Set up the ESP32 door screen for each bus: wiring, firmware and its key.", Icon: MonitorSmartphone, badge: undefined, tone: "neutral" },
+    { screen: "rfid-readers", title: "RFID readers", hint: "See each bus's card reader and switch it on or off.", Icon: Power, badge: undefined, tone: "neutral" },
+    { screen: "bus-displays", title: "Bus door displays", hint: "See each bus's door screen and switch it on or off. The developer installs them.", Icon: MonitorSmartphone, badge: undefined, tone: "neutral" },
     { screen: "transit", title: "Transit settings", hint: "Boarding checks, walking distance, ride time and roll call timing.", Icon: Settings2, badge: undefined, tone: "neutral" },
   ];
 

@@ -67,5 +67,10 @@ export const PORTAL_TABS: Record<AppRole, PortalTab[]> = {
     tab("(chat)", T.chat),
     tab("(account)", T.account),
   ],
-  developer: [tab("(home)", T.home, "Errors"), tab("(account)", T.account)],
+  developer: [
+    tab("(home)", T.home, "Errors"),
+    // Bus device setup (RFID readers, door displays over USB). platform docs/DEVICE_SETUP_SPLIT.md.
+    { group: "(devices)", label: "Devices", sf: { default: "cpu", selected: "cpu.fill" }, md: "memory" },
+    tab("(account)", T.account),
+  ],
 };

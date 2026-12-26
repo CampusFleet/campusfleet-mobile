@@ -1,19 +1,19 @@
 /**
- * "Check display" from the list: scan the door screen with the camera (iOS and Android), or on Android read the
- * display's code over USB (checkDisplayOverUsb). Both POST /api/engineer/bus-displays/check: the server checks the
- * code and stores the display's clock offset; nothing marks attendance. Website: DisplayCheckSheet.
+ * "Check display" (developer Devices → display-check): scan the door screen with the camera (iOS and Android), or on
+ * Android read the display's code over USB (checkDisplayOverUsb). Both POST /api/developer/devices/bus-displays/check:
+ * the server checks the code and stores the display's clock offset; nothing marks attendance. Website: DisplayCheckSheet.
  */
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Text, View } from "react-native";
 import { ScanLine, Usb } from "lucide-react-native";
-import { Alert, Button } from "@/components/ui";
+import { Alert, Button, Card } from "@/components/ui";
 import { SPACING, TYPE } from "@/constants/theme";
 import { checkDisplayOverUsb } from "@/core/bus-display/setup-flow";
 import { usbChipName } from "@/core/bus-display/serial";
 import { useTheme } from "@/lib/theme-context";
+import { kitStyles } from "@/features/engineer/components/kit";
 import { usbSerialAvailable } from "../../../../modules/cf-usb-serial";
-import { createSetupApi, useCheckDisplayCode } from "../api";
-import { Sheet, kitStyles } from "../components/kit";
+import { createSetupApi, useCheckDisplayCode, useRefreshDevices } from "../api";
 import { BoardLog, useBoardLog } from "./BoardLog";
 import { BoardChooser, useBoardConnection } from "./BoardConnect";
 import { CHECKING_TEXT, busLabel, checkOutcome, setupFailureText, type CheckOutcome } from "./logic";
@@ -37,18 +37,18 @@ export function OutcomeAlert({ outcome }: { outcome: CheckOutcome }) {
   );
 }
 
-/** Mount it only while open. `onClose(changed)`: changed = a check reached the server (the list reloads). */
-export function DisplayCheckSheet({ target, onClose }: { target: CheckTarget; onClose: (changed: boolean) => void }) {
+/** The check for one bus: camera scan, and USB on Android. The device list reloads after a check reaches the server. */
+export function DisplayCheckPanel({ target }: { target: CheckTarget }) {
   const { colors } = useTheme();
   const usb = usbSerialAvailable();
   const api = useMemo(() => createSetupApi(), []);
   const scan = useCheckDisplayCode();
+  const refresh = useRefreshDevices();
   const log = useBoardLog();
   const [mode, setMode] = useState<"usb" | "camera" | null>(null);
   const [scanning, setScanning] = useState(false);
   const [usbBusy, setUsbBusy] = useState(false);
   const [outcome, setOutcome] = useState<CheckOutcome | null>(null);
-  const changed = useRef(false);
   const bus = busLabel(target.busNumber);
 
   const runUsbCheck = async (port: UsbSerialPortLike) => {
@@ -57,8 +57,8 @@ export function DisplayCheckSheet({ target, onClose }: { target: CheckTarget; on
     log.add(`USB: ${usbChipName(info.usbVendorId, info.usbProductId)}`);
     try {
       const r = await checkDisplayOverUsb({ port, api, onLog: log.add });
-      changed.current = true;
       setOutcome(checkOutcome(r, target.busNumber));
+      void refresh();
     } catch (e) {
       setOutcome({ ok: false, text: setupFailureText(e) });
     } finally {
@@ -76,7 +76,6 @@ export function DisplayCheckSheet({ target, onClose }: { target: CheckTarget; on
     setOutcome(null);
     void connection.connect();
   };
-
   const scanScreen = () => {
     if (busy) return;
     setMode("camera");
@@ -84,20 +83,19 @@ export function DisplayCheckSheet({ target, onClose }: { target: CheckTarget; on
     setOutcome(null);
     setScanning(true);
   };
-
   const onCode = (code: string) => {
     setScanning(false);
     scan.mutate(code, {
-      onSuccess: (r) => {
-        changed.current = true;
-        setOutcome(checkOutcome(r, target.busNumber));
-      },
+      onSuccess: (r) => setOutcome(checkOutcome(r, target.busNumber)),
       onError: (e) => setOutcome({ ok: false, text: e.message || "Could not check the display." }),
     });
   };
 
   return (
-    <Sheet open title={`Check ${bus}'s door display`} onClose={() => (busy ? undefined : onClose(changed.current))}>
+    <Card>
+      <Text style={[TYPE.sectionTitle, { color: colors.foreground }]} accessibilityRole="header">
+        {`Check ${bus}'s door display`}
+      </Text>
       <Text style={[TYPE.body, { color: colors.mutedForeground }]}>
         {usb ? "Read the display's code over USB, or scan its screen with this phone's camera." : "Scan the display's screen with this phone's camera."}
       </Text>
@@ -139,6 +137,6 @@ export function DisplayCheckSheet({ target, onClose }: { target: CheckTarget; on
           <BoardLog lines={log.lines} />
         </View>
       ) : null}
-    </Sheet>
+    </Card>
   );
 }

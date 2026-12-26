@@ -1,7 +1,7 @@
 /// <reference types="jest" />
 /// <reference types="node" />
 /**
- * Door display screens: words and rules (src/features/engineer/bus-display/logic.ts, same as the website's
+ * Door display screens: words and rules (src/features/developer/bus-display/logic.ts, same as the website's
  * display-status.ts and wiring-layout.ts) and the JitPack config plugin (plugins/withJitpack.js).
  */
 import type { BusDisplayInfo } from "@/core/bus-display/api-types";
@@ -26,7 +26,7 @@ import {
   usbCheckedText,
   wireLabel,
   wiringLayout,
-} from "@/features/engineer/bus-display/logic";
+} from "@/features/developer/bus-display/logic";
 
 const NOW = Date.parse("2027-01-30T10:00:00.000Z");
 const DAY = 86_400_000;

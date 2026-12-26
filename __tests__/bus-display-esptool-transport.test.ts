@@ -6,7 +6,7 @@
  * (cancel + wait for unlock + close) and connecting again. This is the part of the flasher the adapter must satisfy;
  * the ROM bootloader itself is not simulated.
  */
-import { createUsbSerialPort } from "@/features/engineer/bus-display/usb-port";
+import { createUsbSerialPort } from "@/features/developer/bus-display/usb-port";
 import { loadEsptoolBundle } from "./helpers/esptool-bundle";
 import { ESP_DEVICE, createFakeUsbSerial } from "./helpers/fake-usb-serial";
 

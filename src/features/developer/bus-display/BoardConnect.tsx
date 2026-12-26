@@ -1,5 +1,5 @@
 /**
- * Finding the ESP32 on the phone's USB port: list the boards (cf-usb-serial), let the engineer choose when several
+ * Finding the ESP32 on the phone's USB port: list the boards (cf-usb-serial), let the developer choose when several
  * are plugged in, ask Android for permission, then hand back the Web Serial shaped port (usb-port.ts).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -15,9 +15,9 @@ import { createUsbSerialPort, type UsbSerialPortLike } from "./usb-port";
 export interface BoardConnection {
   /** Looking for boards or waiting for the permission dialog. */
   busy: boolean;
-  /** What to tell the engineer (no board, permission refused, …), or null. */
+  /** What to tell the developer (no board, permission refused, …), or null. */
   message: string | null;
-  /** Several boards plugged in: the engineer chooses one. */
+  /** Several boards plugged in: the developer chooses one. */
   choices: UsbSerialDevice[] | null;
   connect: () => Promise<void>;
   choose: (device: UsbSerialDevice) => Promise<void>;

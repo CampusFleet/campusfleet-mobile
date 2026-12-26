@@ -13,7 +13,7 @@ jest.mock("@/lib/auth", () => ({ apiFetch: jest.fn() }));
 import { attendanceModeFor, formatHoursMins, functionLabel, isReaderActive, seatOrder, timeAgo, toBox } from "@/features/engineer/logic";
 import { busCamerasSchema, dataSourcesResponseSchema, latestTapSchema, settingsResponseSchema } from "@/features/engineer/schemas";
 import { reportText } from "@/features/developer/logic";
-import { detailSchema, FINGERPRINT_RE, inboxSchema } from "@/features/developer/schemas";
+import { detailSchema, devicesResponseSchema, FINGERPRINT_RE, inboxSchema } from "@/features/developer/schemas";
 import { engineerGuide } from "@/features/engineer/guide/content";
 import { developerGuide } from "@/features/developer/guide";
 
@@ -192,8 +192,36 @@ describe("developer inbox", () => {
 
 describe("help guides", () => {
   it("link only to screens that exist in the portal", () => {
-    const engineerScreens = new Set(["", "cameras", "data-sources", "esp32", "rfid", "transit"]);
+    const engineerScreens = new Set(["", "bus-displays", "cameras", "data-sources", "esp32", "rfid", "rfid-readers", "transit"]);
     for (const t of engineerGuide.tasks) expect(engineerScreens.has(t.tryScreen ?? "")).toBe(true);
-    for (const t of developerGuide.tasks) expect(t.tryScreen).toBe("");
+    const developerScreens = new Set(["", "devices"]);
+    for (const t of developerGuide.tasks) expect(developerScreens.has(t.tryScreen ?? "")).toBe(true);
+  });
+});
+
+describe("developer devices schema", () => {
+  it("accepts GET /api/developer/devices per platform docs/DEVICE_SETUP_SPLIT.md", () => {
+    const d = devicesResponseSchema.parse({
+      campuses: [{ id: "c1", name: "North" }],
+      campusId: "c1",
+      buses: [
+        { busId: 1, busNumber: 1, registrationNo: null, reader: null, display: null },
+        {
+          busId: 2,
+          busNumber: 2,
+          registrationNo: "UP 1",
+          reader: { id: "r", deviceId: "AA", keyVersion: 1, firmwareVersion: null, setUpAt: null, setUpBy: null, lastSeenAt: null, online: false, health: { rssi: null, queueDepth: null, readerOk: null, uptimeS: null, reportedAt: null } },
+          display: null,
+        },
+      ],
+      readerFirmware: { version: "1.0.0", chip: "ESP32", files: [], notesUrl: "" },
+      displayFirmware: null,
+      readerVideo: null,
+      displayVideo: null,
+      ready: { readers: true, displays: false },
+    });
+    expect(d.buses[1].reader?.deviceId).toBe("AA");
+    expect(d.checkAfterDays).toBe(30);
+    expect(d.ready.displays).toBe(false);
   });
 });
