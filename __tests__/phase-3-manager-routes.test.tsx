@@ -58,6 +58,8 @@ describe("transport manager portal", () => {
     "/transport-manager/combine-buses",
     "/transport-manager/scan",
     "/transport-manager/campus-qr",
+    "/transport-manager/fuel",
+    "/transport-manager/fuel-bill",
     "/transport-manager/security",
     "/transport-manager/face-metrics",
     "/transport-manager/help",
@@ -69,5 +71,10 @@ describe("transport manager portal", () => {
   ])("opens %s", async (url: string) => {
     await renderRouter(routes, { initialUrl: url });
     expect(screen).toHavePathname(url);
+  });
+  it("opens the fuel bill push link /transport-manager/fuel?bill=<id>", async () => {
+    await renderRouter(routes, { initialUrl: "/transport-manager/fuel?bill=b1" });
+    expect(screen).toHavePathname("/transport-manager/fuel");
+    expect(screen).toHaveSearchParams({ bill: "b1" });
   });
 });

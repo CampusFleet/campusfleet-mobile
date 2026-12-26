@@ -1,16 +1,18 @@
 /**
- * "Add fuel bill" (platform docs/FUEL_BILLS.md), shared by the driver (/driver/fuel-bill) and the transport admin
- * (/transport-admin/fuel-bill).
+ * "Add fuel bill" (platform docs/FUEL_BILLS.md), shared by the driver (/driver/fuel-bill), the transport admin
+ * (/transport-admin/fuel-bill) and the transport manager (/transport-manager/fuel-bill).
  * Step 1: live photo only (`BillCamera`: rear camera, JPEG ≤ 2 MB, location at the shutter). Step 2: "Litres",
  * "Amount (₹)", "Odometer (km)" (pre-filled from bill-context `odometerKm`, required when it is null), note, live
  * "₹/L" preview, "Save bill". Saved: "Bill saved · ₹9,120 for 96 L (₹95.00/L)", the location line and the flag
  * chips. Refusals show their message; photo/place refusals offer "Retake photo".
  * Driver: only today's bus from GET /api/crew/duty (no picker). Transport admin: picker of the campus buses
- * (GET /api/client-state).
+ * (GET /api/client-state). Transport manager (/transport-manager/fuel-bill): the same picker over
+ * GET /api/transport-manager/buses (`CampusBusFuelBill`, used by transport-manager/screens/FuelScreens).
  */
 import { useMemo, useState } from "react";
 import { Image, Linking, Text, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
+import type { UseQueryResult } from "@tanstack/react-query";
 import { BusFront, Camera, Fuel, TriangleAlert } from "lucide-react-native";
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, QueryState, Screen } from "@/components/ui";
 import { TYPE } from "@/constants/theme";
@@ -68,18 +70,33 @@ export function DriverFuelBillScreen() {
 
 /** Transport admin: any bus of the campus (`?busId=` preselects one). */
 export function AdminFuelBillScreen() {
+  const cs = useClientState();
+  return <CampusBusFuelBill query={cs} buses={cs.data?.buses ?? []} />;
+}
+
+export type CampusBus = { id: number | string; busNumber: number | string; registrationNo?: string | null; status?: string | null };
+
+/** Numeric bus number first ("Bus 2" before "Bus 10"), then text. */
+function busOrder(a: CampusBus, b: CampusBus): number {
+  const na = Number(a.busNumber);
+  const nb = Number(b.busNumber);
+  if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
+  return String(a.busNumber).localeCompare(String(b.busNumber), "en", { numeric: true });
+}
+
+/**
+ * Bus picker of the caller's campus + `FuelBillFlow` (`?busId=` preselects one). Retired buses are hidden.
+ * Transport admin: buses from GET /api/client-state. Transport manager: GET /api/transport-manager/buses.
+ */
+export function CampusBusFuelBill({ query, buses: all }: { query: UseQueryResult<unknown>; buses: readonly CampusBus[] }) {
   const { colors } = useTheme();
   const params = useLocalSearchParams<{ busId?: string }>();
-  const cs = useClientState();
   const [picked, setPicked] = useState<string>(typeof params.busId === "string" ? params.busId : "");
-  const buses = useMemo(
-    () => [...(cs.data?.buses ?? [])].filter((b) => String(b.status).toUpperCase() !== "RETIRED").sort((a, b) => a.busNumber - b.busNumber),
-    [cs.data]
-  );
+  const buses = useMemo(() => all.filter((b) => String(b.status ?? "").toUpperCase() !== "RETIRED").sort(busOrder), [all]);
   const bus = buses.find((b) => String(b.id) === picked) ?? null;
   return (
-    <Screen onRefresh={() => cs.refetch()}>
-      <QueryState query={cs}>
+    <Screen onRefresh={() => query.refetch()}>
+      <QueryState query={query}>
         {() => (
           <>
             <OptionPicker

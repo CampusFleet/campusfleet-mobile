@@ -102,6 +102,15 @@ export function useBusDirectory() {
   });
 }
 
+/** The campus buses without polling (fuel bill bus picker). Same cache as Bus monitor. */
+export function useCampusBuses() {
+  return useQuery({
+    queryKey: tmKeys.buses(),
+    queryFn: () => api.get("/api/transport-manager/buses", { schema: BusDirectorySchema }),
+    staleTime: 60_000,
+  });
+}
+
 export function useBusDetail(busId: number) {
   const interval = useFocusedInterval(15_000);
   return useQuery({

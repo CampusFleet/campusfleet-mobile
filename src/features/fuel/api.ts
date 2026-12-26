@@ -3,7 +3,8 @@
  * - GET /api/fuel/bill-context?busId= (driver of that bus today, transport admin of its campus).
  * - POST /api/fuel/bills through `apiFetch`, not `api.post`: `api.*` throws on `success: false` and drops the
  *   refusal `code` the screen needs (same reason as the student boarding POSTs).
- * - GET /api/transport-admin/fuel/bills (transport admin "Refuels" list, read only here).
+ * - GET /api/transport-admin/fuel/bills (transport admin "Refuels" list, read only here) and
+ *   GET /api/transport-manager/fuel/bills (transport manager, own campus, same item shape).
  * Keys live under ["ta", "fuel"] so the Fuel screen's existing invalidation also refreshes the bills.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -100,11 +101,21 @@ export interface FuelBillFilters {
   flagged?: boolean;
 }
 
-/** Transport admin Refuels list. Loaded on open and by pull to refresh (no polling), like the rest of Fuel. */
-export function useFuelBills(f: FuelBillFilters = {}) {
+export const ADMIN_BILLS_PATH = "/api/transport-admin/fuel/bills";
+export const MANAGER_BILLS_PATH = "/api/transport-manager/fuel/bills";
+/** Photo of one bill under a list path, e.g. /api/transport-manager/fuel/bills/<id>/photo (JPEG, Bearer token). */
+export function billPhotoPath(listPath: string, id: string): string {
+  return `${listPath}/${encodeURIComponent(id)}/photo`;
+}
+
+/**
+ * Refuels list (transport admin by default, `path` = MANAGER_BILLS_PATH for the transport manager). Loaded on open
+ * and by pull to refresh (no polling), like the rest of Fuel.
+ */
+export function useFuelBills(f: FuelBillFilters = {}, path: string = ADMIN_BILLS_PATH) {
   const query = { busId: f.busId, from: f.from, to: f.to, flagged: f.flagged ? 1 : undefined };
   return useQuery({
-    queryKey: fuelBillKeys.bills(JSON.stringify(query)),
-    queryFn: () => api.get("/api/transport-admin/fuel/bills", { query, schema: FuelBillsResponse }),
+    queryKey: fuelBillKeys.bills(path === ADMIN_BILLS_PATH ? JSON.stringify(query) : `${path} ${JSON.stringify(query)}`),
+    queryFn: () => api.get(path, { query, schema: FuelBillsResponse }),
   });
 }

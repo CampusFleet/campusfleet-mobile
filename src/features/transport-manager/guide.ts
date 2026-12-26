@@ -185,6 +185,34 @@ export const GUIDE_TASKS: ManagerGuideTask[] = [
     screen: "combine-buses",
     tryLabel: "Open Combine buses",
   },
+  {
+    id: "fuel-add-bill",
+    title: "Add a fuel bill",
+    summary: "Take a live photo of the bill next to the bus at the pump, for any bus of your campus.",
+    steps: [
+      "Open Fuel bills and tap “Add fuel bill”.",
+      "Choose the bus and allow the camera and location.",
+      "Take the photo, then fill in “Litres”, “Amount (₹)” and “Odometer (km)”.",
+      "The odometer is filled in when the bus recorder knows it.",
+      "Tap “Save bill”. The photo must be taken next to the bus; if you're too far the app says how far.",
+    ],
+    screen: "fuel-bill",
+    tryLabel: "Add a fuel bill",
+  },
+  {
+    id: "fuel-refuels",
+    title: "See the refuels",
+    summary: "Every fuel bill of your campus with its photo, place, litres, ₹/L and warnings.",
+    steps: [
+      "Open Fuel bills from Home.",
+      "Tick “Flagged only” to see bills with warnings such as “Away from approved pumps”.",
+      "Tap “Show bill photo” to see the bill, or “Open the place on a map”.",
+      "A fuel bill alert opens that bill at the top of the list.",
+      "The transport admin reviews bills and sets the pumps and the budget.",
+    ],
+    screen: "fuel",
+    tryLabel: "Open Fuel bills",
+  },
 ];
 
 export const GUIDE_FAQS: ManagerGuideFaq[] = [

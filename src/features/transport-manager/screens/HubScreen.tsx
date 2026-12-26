@@ -5,6 +5,7 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  Fuel,
   GitMerge,
   Navigation,
   QrCode,
@@ -80,6 +81,7 @@ export function HubScreen() {
           />
         ) : null}
         <ListRow icon={icon(Navigation)} label="Today's trips" hint="Buses and crew for every run, add or cancel runs." onPress={() => router.push(to("trips"))} />
+        <ListRow icon={icon(Fuel)} label="Fuel bills" hint="See refuels with photo and place, and add a bill for any bus." onPress={() => router.push(to("fuel"))} />
         <ListRow icon={icon(GitMerge)} label="Combine buses" hint="Merge lightly used buses at a stop, or join two routes, using today's attendance." onPress={() => router.push(to("combine-buses"))} />
       </View>
 
