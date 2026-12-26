@@ -64,6 +64,8 @@ describe("web URLs open in the app", () => {
     "/engineer/cameras/12/seats",
     "/engineer/data-sources",
     "/engineer/esp32",
+    "/engineer/bus-displays",
+    "/engineer/bus-display-setup",
     "/engineer/rfid",
     "/engineer/transit",
     "/engineer/settings",

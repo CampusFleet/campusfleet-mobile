@@ -15,7 +15,7 @@ export function selfBoardingWays(locks: Locks): string {
   const ways: string[] = [];
   if (l.gps) ways.push("“Mark me on the bus” (phone GPS)");
   if (l.faceId) ways.push(l.faceIdBusIds.length ? "the cabin camera (Face ID buses only)" : "the cabin camera");
-  if (l.dynamicQr) ways.push("the bus door screen");
+  if (l.dynamicQr) ways.push(l.dynamicQrBusIds.length ? "the bus door screen (door display buses only)" : "the bus door screen");
   if (l.rfid) ways.push("their RFID card");
   return joinWays(ways);
 }

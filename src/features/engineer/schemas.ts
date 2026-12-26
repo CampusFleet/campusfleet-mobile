@@ -1,9 +1,18 @@
 /**
  * Response shapes of the platform APIs the transport engineer portal reads (validated at the trust boundary).
  * Shapes follow platform/src/app/api/** (fleet/settings, transport-admin/data-sources, transport-admin/buses/:id/cameras,
- * cameras/seats, telematics/rfid/latest-tap, telematics/devices, gate/devices).
+ * cameras/seats, telematics/rfid/latest-tap, telematics/devices, gate/devices, engineer/bus-displays).
  */
 import { z } from "zod";
+import type {
+  BusDisplayInfo,
+  BusDisplayRow,
+  BusDisplaysResponse,
+  CheckResponse,
+  ConfirmResponse,
+  FirmwareRelease,
+  ProvisionResponse,
+} from "@/core/bus-display/api-types";
 import { validationLocksSchema } from "@/lib/boarding-locks";
 import type { ValidationLocks } from "@/lib/types";
 export type { ValidationLocks };
@@ -13,7 +22,8 @@ const nstr = z.string().nullable().optional();
 
 // ─── Transit settings (/api/fleet/settings) ────────────────────────────────
 
-// validationLocks: the shared normalising schema (gps missing → on, gpsRadiusM clamped, pilot ids cleaned).
+// validationLocks: the shared normalising schema (gps missing → on, gpsRadiusM clamped, Face ID pilot and door display
+// bus ids cleaned, a missing dynamicQrBusIds = [] = every bus).
 
 export const transportSettingsSchema = z.object({
   id: z.string().nullable().optional(),
@@ -43,7 +53,7 @@ export const settingsResponseSchema = z.object({
   campusId: z.string().nullable().optional(),
   source: z.enum(["campus", "default"]).catch("default"),
   targets: settingsTargetsSchema.nullable().optional(),
-  /** Buses of the chosen campus (Face ID pilot chips); null for the shared settings. */
+  /** Buses of the chosen campus (Face ID pilot and door display chips); null for the shared settings. */
   buses: z
     .array(z.object({ id: z.number(), busNumber: z.union([str, z.number()]).transform(String) }))
     .nullish()
@@ -235,6 +245,74 @@ export const pairResultSchema = z.object({
   deviceKey: str,
 });
 export type PairResult = z.infer<typeof pairResultSchema>;
+
+// ─── Bus door displays (/api/engineer/bus-displays, contract src/core/bus-display/api-types.ts) ───
+// Typed against the shared contract, so a change there that these schemas miss fails `tsc`.
+
+export const busDisplayInfoSchema: z.ZodType<BusDisplayInfo> = z.object({
+  id: str,
+  status: z.enum(["PENDING", "ACTIVE"]),
+  keyVersion: z.number(),
+  deviceId: str,
+  firmwareVersion: str,
+  setUpAt: z.string().nullable(),
+  setUpBy: z.string().nullable(),
+  lastCheckedAt: z.string().nullable(),
+  lastScanAt: z.string().nullable(),
+  clockOffsetMs: z.number(),
+});
+
+export const busDisplayRowSchema: z.ZodType<BusDisplayRow> = z.object({
+  busId: z.number(),
+  busNumber: z.number(),
+  registrationNo: z.string().nullable(),
+  display: busDisplayInfoSchema.nullable(),
+});
+
+export const firmwareReleaseSchema: z.ZodType<FirmwareRelease> = z.object({
+  version: str,
+  chip: z.literal("ESP32"),
+  files: z.array(z.object({ name: str, offset: z.number(), size: z.number(), sha256: str, url: str })),
+  notesUrl: str,
+});
+
+export const busDisplaysResponseSchema: z.ZodType<BusDisplaysResponse> = z.object({
+  success: z.literal(true),
+  // Missing on servers from before the flag: treat as ready (the setup itself still reports NOT_CONFIGURED).
+  configured: z.boolean().optional().default(true),
+  buses: z.array(busDisplayRowSchema),
+  firmware: firmwareReleaseSchema.nullable(),
+  video: z.object({ url: str, posterUrl: z.string().nullable(), durationSec: z.number() }).nullable(),
+  checkAfterDays: z.number(),
+});
+
+export const provisionResponseSchema: z.ZodType<ProvisionResponse> = z.object({
+  success: z.literal(true),
+  provisionId: str,
+  envelope: str,
+  busNumber: z.number(),
+  keyVersion: z.number(),
+  serverTimeMs: z.number(),
+});
+
+export const confirmResponseSchema: z.ZodType<ConfirmResponse> = z.object({
+  success: z.literal(true),
+  display: busDisplayInfoSchema,
+  busNumber: z.number(),
+  replacedOldDisplay: z.boolean(),
+});
+
+/** A code that does not check out is HTTP 200 with `success: false` and the message to show. */
+export const checkResponseSchema: z.ZodType<CheckResponse> = z.union([
+  z.object({ success: z.literal(true), busNumber: z.number(), clockOffsetMs: z.number(), display: busDisplayInfoSchema }),
+  z.object({
+    success: z.literal(false),
+    code: z.enum(["INVALID_CODE", "NO_DISPLAY", "WRONG_KEY", "CLOCK_OFF"]),
+    message: str,
+    busNumber: z.number().optional(),
+    clockOffsetMs: z.number().optional(),
+  }),
+]);
 
 // ─── RFID student list (needs a server endpoint, see docs/phases notes) ────
 

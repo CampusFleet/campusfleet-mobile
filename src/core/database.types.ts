@@ -407,6 +407,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"bus_displays": {
+                  Row: {
+                    "activated_at": string | null,"bus_id": number,"chip": string,"clock_anchor_at": string | null,"clock_anchor_offset_ms": number,"clock_offset_ms": number,"created_at": string,"created_by": string | null,"device_mac": string,"device_public_key": string,"firmware_version": string,"id": string,"key_version": number,"last_checked_at": string | null,"last_scan_at": string | null,"revoke_reason": string | null,"revoked_at": string | null,"revoked_by": string | null,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activated_at"?: string | null,"bus_id": number,"chip": string,"clock_anchor_at"?: string | null,"clock_anchor_offset_ms"?: number,"clock_offset_ms"?: number,"created_at"?: string,"created_by"?: string | null,"device_mac": string,"device_public_key": string,"firmware_version": string,"id"?: string,"key_version": number,"last_checked_at"?: string | null,"last_scan_at"?: string | null,"revoke_reason"?: string | null,"revoked_at"?: string | null,"revoked_by"?: string | null,"status"?: string
+                  }
+                  Update: {
+                    "activated_at"?: string | null,"bus_id"?: number,"chip"?: string,"clock_anchor_at"?: string | null,"clock_anchor_offset_ms"?: number,"clock_offset_ms"?: number,"created_at"?: string,"created_by"?: string | null,"device_mac"?: string,"device_public_key"?: string,"firmware_version"?: string,"id"?: string,"key_version"?: number,"last_checked_at"?: string | null,"last_scan_at"?: string | null,"revoke_reason"?: string | null,"revoked_at"?: string | null,"revoked_by"?: string | null,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "bus_displays_bus_id_fkey"
+      columns: ["bus_id"]
+isOneToOne: false
+      referencedRelation: "buses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bus_displays_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bus_displays_revoked_by_fkey"
+      columns: ["revoked_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"bus_fuel_days": {
                   Row: {
                     "anomaly": boolean,"anomaly_reason": string | null,"bus_id": number,"cost_paise": number | null,"day": string,"drop_litres": number,"km": number | null,"km_source": string | null,"kmpl": number | null,"litres_used": number | null,"refuel_litres": number,"updated_at": string
@@ -919,14 +951,14 @@ isOneToOne: false
                   ]
                 },"campuses": {
                   Row: {
-                    "address": string | null,"city": string | null,"code": string | null,"contact_email": string | null,"contact_phone": string | null,"created_at": string | null,"fleet_capacity": number | null,"geofence": Json | null,"geofence_radius": number | null,"id": string,"is_active": boolean | null,"landmark": string | null,"latitude": number | null,"longitude": number | null,"name": string | null,"parking_bays": number | null,"parking_geofence": Json | null,"parking_latitude": number | null,"parking_longitude": number | null,"parking_radius_m": number | null,"updated_at": string | null
+                    "address": string | null,"city": string | null,"code": string | null,"contact_email": string | null,"contact_phone": string | null,"created_at": string | null,"fleet_capacity": number | null,"fuel_budget_paise_month": number | null,"geofence": Json | null,"geofence_radius": number | null,"id": string,"is_active": boolean | null,"landmark": string | null,"latitude": number | null,"longitude": number | null,"name": string | null,"parking_bays": number | null,"parking_geofence": Json | null,"parking_latitude": number | null,"parking_longitude": number | null,"parking_radius_m": number | null,"updated_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string | null,"city"?: string | null,"code"?: string | null,"contact_email"?: string | null,"contact_phone"?: string | null,"created_at"?: string | null,"fleet_capacity"?: number | null,"geofence"?: Json | null,"geofence_radius"?: number | null,"id": string,"is_active"?: boolean | null,"landmark"?: string | null,"latitude"?: number | null,"longitude"?: number | null,"name"?: string | null,"parking_bays"?: number | null,"parking_geofence"?: Json | null,"parking_latitude"?: number | null,"parking_longitude"?: number | null,"parking_radius_m"?: number | null,"updated_at"?: string | null
+                    "address"?: string | null,"city"?: string | null,"code"?: string | null,"contact_email"?: string | null,"contact_phone"?: string | null,"created_at"?: string | null,"fleet_capacity"?: number | null,"fuel_budget_paise_month"?: number | null,"geofence"?: Json | null,"geofence_radius"?: number | null,"id": string,"is_active"?: boolean | null,"landmark"?: string | null,"latitude"?: number | null,"longitude"?: number | null,"name"?: string | null,"parking_bays"?: number | null,"parking_geofence"?: Json | null,"parking_latitude"?: number | null,"parking_longitude"?: number | null,"parking_radius_m"?: number | null,"updated_at"?: string | null
                   }
                   Update: {
-                    "address"?: string | null,"city"?: string | null,"code"?: string | null,"contact_email"?: string | null,"contact_phone"?: string | null,"created_at"?: string | null,"fleet_capacity"?: number | null,"geofence"?: Json | null,"geofence_radius"?: number | null,"id"?: string,"is_active"?: boolean | null,"landmark"?: string | null,"latitude"?: number | null,"longitude"?: number | null,"name"?: string | null,"parking_bays"?: number | null,"parking_geofence"?: Json | null,"parking_latitude"?: number | null,"parking_longitude"?: number | null,"parking_radius_m"?: number | null,"updated_at"?: string | null
+                    "address"?: string | null,"city"?: string | null,"code"?: string | null,"contact_email"?: string | null,"contact_phone"?: string | null,"created_at"?: string | null,"fleet_capacity"?: number | null,"fuel_budget_paise_month"?: number | null,"geofence"?: Json | null,"geofence_radius"?: number | null,"id"?: string,"is_active"?: boolean | null,"landmark"?: string | null,"latitude"?: number | null,"longitude"?: number | null,"name"?: string | null,"parking_bays"?: number | null,"parking_geofence"?: Json | null,"parking_latitude"?: number | null,"parking_longitude"?: number | null,"parking_radius_m"?: number | null,"updated_at"?: string | null
                   }
                   Relationships: [
                     
@@ -1441,6 +1473,88 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"fleet_standby": {
+                  Row: {
+                    "bus_id": number,"campus_id": string | null,"created_at": string,"decide_at": string,"decided_at": string | null,"depot_place": string | null,"id": string,"plan_date": string,"reason": NonNullable<Json>,"status": string,"trip_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bus_id": number,"campus_id"?: string | null,"created_at"?: string,"decide_at": string,"decided_at"?: string | null,"depot_place"?: string | null,"id"?: string,"plan_date": string,"reason"?: NonNullable<Json>,"status"?: string,"trip_id": string
+                  }
+                  Update: {
+                    "bus_id"?: number,"campus_id"?: string | null,"created_at"?: string,"decide_at"?: string,"decided_at"?: string | null,"depot_place"?: string | null,"id"?: string,"plan_date"?: string,"reason"?: NonNullable<Json>,"status"?: string,"trip_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fleet_standby_bus_id_fkey"
+      columns: ["bus_id"]
+isOneToOne: false
+      referencedRelation: "buses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fleet_standby_campus_id_fkey"
+      columns: ["campus_id"]
+isOneToOne: false
+      referencedRelation: "campuses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fleet_standby_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"fuel_bills": {
+                  Row: {
+                    "accuracy_m": number | null,"amount_paise": number,"bus_id": number,"campus_id": string | null,"captured_at": string,"captured_by": string | null,"captured_role": string,"client_captured_at": string | null,"created_at": string,"distance_to_bus_m": number | null,"event_id": string | null,"flags": (string)[],"id": string,"km_since_last": number | null,"kmpl_since_last": number | null,"latitude": number,"litres": number,"longitude": number,"near_bus": boolean | null,"note": string | null,"odometer_km": number | null,"odometer_source": string | null,"photo_path": string,"photo_sha256": string,"place_name": string | null,"price_paise_per_l": number,"pump_id": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"source": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accuracy_m"?: number | null,"amount_paise": number,"bus_id": number,"campus_id"?: string | null,"captured_at"?: string,"captured_by"?: string | null,"captured_role": string,"client_captured_at"?: string | null,"created_at"?: string,"distance_to_bus_m"?: number | null,"event_id"?: string | null,"flags"?: (string)[],"id"?: string,"km_since_last"?: number | null,"kmpl_since_last"?: number | null,"latitude": number,"litres": number,"longitude": number,"near_bus"?: boolean | null,"note"?: string | null,"odometer_km"?: number | null,"odometer_source"?: string | null,"photo_path": string,"photo_sha256": string,"place_name"?: string | null,"price_paise_per_l": number,"pump_id"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"source": string
+                  }
+                  Update: {
+                    "accuracy_m"?: number | null,"amount_paise"?: number,"bus_id"?: number,"campus_id"?: string | null,"captured_at"?: string,"captured_by"?: string | null,"captured_role"?: string,"client_captured_at"?: string | null,"created_at"?: string,"distance_to_bus_m"?: number | null,"event_id"?: string | null,"flags"?: (string)[],"id"?: string,"km_since_last"?: number | null,"kmpl_since_last"?: number | null,"latitude"?: number,"litres"?: number,"longitude"?: number,"near_bus"?: boolean | null,"note"?: string | null,"odometer_km"?: number | null,"odometer_source"?: string | null,"photo_path"?: string,"photo_sha256"?: string,"place_name"?: string | null,"price_paise_per_l"?: number,"pump_id"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"source"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fuel_bills_bus_id_fkey"
+      columns: ["bus_id"]
+isOneToOne: false
+      referencedRelation: "buses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fuel_bills_campus_id_fkey"
+      columns: ["campus_id"]
+isOneToOne: false
+      referencedRelation: "campuses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fuel_bills_captured_by_fkey"
+      columns: ["captured_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fuel_bills_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "fuel_events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fuel_bills_pump_id_fkey"
+      columns: ["pump_id"]
+isOneToOne: false
+      referencedRelation: "fuel_pumps"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fuel_bills_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"fuel_events": {
                   Row: {
                     "at": string,"bill_paise": number | null,"bill_receipt_url": string | null,"bus_id": number,"created_at": string,"fuel_after": number | null,"fuel_before": number | null,"id": string,"kind": string,"latitude": number | null,"litres": number | null,"longitude": number | null,"note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"source": string
@@ -1488,6 +1602,32 @@ isOneToOne: false
     },{
       foreignKeyName: "fuel_prices_set_by_fkey"
       columns: ["set_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"fuel_pumps": {
+                  Row: {
+                    "active": boolean,"campus_id": string,"created_at": string,"created_by": string | null,"id": string,"latitude": number,"longitude": number,"name": string,"radius_m": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"campus_id": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"latitude": number,"longitude": number,"name": string,"radius_m"?: number
+                  }
+                  Update: {
+                    "active"?: boolean,"campus_id"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"latitude"?: number,"longitude"?: number,"name"?: string,"radius_m"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fuel_pumps_campus_id_fkey"
+      columns: ["campus_id"]
+isOneToOne: false
+      referencedRelation: "campuses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fuel_pumps_created_by_fkey"
+      columns: ["created_by"]
 isOneToOne: false
       referencedRelation: "users"
       referencedColumns: ["id"]
@@ -3457,6 +3597,9 @@ isOneToOne: false
 "_wallet_move":
 { Args: { "p_amount": number,"p_kind": string,"p_note": string,"p_payment": string,"p_refund": string,"p_reservation": string,"p_student_id": string }; Returns: undefined
                            },
+"activate_bus_display":
+{ Args: { "p_actor": string,"p_display_id": string }; Returns: { "bus_id": number,"display_id": string,"key_version": number,"replaced_display_id": string }[]
+                           },
 "add_gate_face_template":
 { Args: { "p_embedding": string,"p_model_version": string,"p_pad": number,"p_quality": number,"p_student_id": string }; Returns: boolean
                            },
@@ -3471,6 +3614,9 @@ isOneToOne: false
                            },
 "auto_run_trip":
 { Args: { "p_action": string,"p_reason": string,"p_source": string,"p_trip_id": string }; Returns: Json
+                           },
+"begin_bus_display_setup":
+{ Args: { "p_actor": string,"p_bus_id": number,"p_chip": string,"p_device_mac": string,"p_device_public_key": string,"p_firmware_version": string }; Returns: { "display_id": string,"key_version": number }[]
                            },
 "boarding_chart_tick":
 { Args: { "p_now"?: string }; Returns: Json
@@ -3565,6 +3711,9 @@ isOneToOne: false
 "fare_for":
 { Args: { "p_base": number,"p_meters": number,"p_min": number,"p_per_km": number,"p_round": number }; Returns: number
                            },
+"finish_fleet_standby":
+{ Args: { "p_from_seq": number,"p_id": string,"p_reason": Json,"p_status": string,"p_steps": Json }; Returns: Json
+                           },
 "invite_user_scoped":
 { Args: { "p_actor": string,"p_campus_id"?: string,"p_email": string,"p_full_name": string,"p_id": string,"p_phone": string,"p_role": string }; Returns: Json
                            },
@@ -3655,6 +3804,9 @@ isOneToOne: false
 "save_bus_seat_map":
 { Args: { "p_bus_id": number,"p_seat_map": Json,"p_seats": (string)[] }; Returns: number
                            },
+"save_fuel_bill":
+{ Args: { "p_bill": Json,"p_link_event": string,"p_new_event": Json }; Returns: Json
+                           },
 "save_seat_calibration":
 { Args: { "p_bus_id": number,"p_cabin": Json,"p_channel": string,"p_height": number,"p_jpeg_b64": string,"p_seats": Json,"p_updated_by": string,"p_width": number }; Returns: undefined
                            },
@@ -3674,6 +3826,9 @@ isOneToOne: false
                            },
 "set_bus_routes":
 { Args: { "p_actor": string,"p_actor_role": string,"p_changes": Json,"p_replacements": Json }; Returns: Json
+                           },
+"set_freed_bus_plan":
+{ Args: { "p_bus_id": number,"p_date": string,"p_from_seq": number,"p_standby": Json,"p_steps": Json }; Returns: Json
                            },
 "set_user_campus":
 { Args: { "p_actor": string,"p_campus_id": string,"p_target": string }; Returns: Json

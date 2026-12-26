@@ -85,7 +85,7 @@ describe("engineer schemas accept the platform's responses", () => {
       targets: { campuses: [{ id: "c1", name: "Main", hasOwn: true }], canEditDefault: false },
     });
     expect(r.targets?.campuses[0].name).toBe("Main");
-    expect(r.settings.validationLocks).toEqual({ gps: true, gpsRadiusM: 300, faceId: true, faceIdBusIds: [3, 7], rfid: true, dynamicQr: false });
+    expect(r.settings.validationLocks).toEqual({ gps: true, gpsRadiusM: 300, faceId: true, faceIdBusIds: [3, 7], rfid: true, dynamicQr: false, dynamicQrBusIds: [] });
     expect(r.buses).toBeNull();
   });
   it("bus data sources", () => {

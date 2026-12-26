@@ -17,6 +17,12 @@ const web = resolve(process.env.CAMPUSFLEET_WEB || join(root, "..", "platform"))
 const FILES = [
   ["src/lib/security/roles.ts", "src/core/roles.ts"],
   ["src/lib/database.types.ts", "src/core/database.types.ts"],
+  // Door display setup (protocol, serial link, esptool-js flasher, setup flow, wiring, API types).
+  ...["bytes", "protocol", "serial", "link", "flasher", "setup-flow", "api-types", "wiring"].map((f) => [
+    `src/lib/bus-display/shared/${f}.ts`,
+    `src/core/bus-display/${f}.ts`,
+  ]),
+  ["src/lib/bus-display/shared/esptool-js.d.ts", "src/core/bus-display/esptool-js.d.ts"],
 ];
 
 if (!existsSync(join(web, "package.json"))) {

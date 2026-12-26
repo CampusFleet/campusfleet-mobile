@@ -11,6 +11,7 @@ import {
   clampGpsRadius,
   cleanBusIds,
   DEFAULT_LOCKS,
+  doorDisplayOnForBus,
   faceIdIsPilot,
   faceIdOnForBus,
   faceIdRequiredAtOnboarding,
@@ -23,7 +24,7 @@ import { describeBoardingMethods } from "@/lib/format";
 import { boardingWays as sharedGuideWays } from "@/features/shared/guides";
 import { boardingCheckNames, boardingWays as adminWays } from "@/features/transport-admin/lib/locks";
 
-const ALL = { gps: true, gpsRadiusM: 100, faceId: true, faceIdBusIds: [], rfid: true, dynamicQr: true };
+const ALL = { gps: true, gpsRadiusM: 100, faceId: true, faceIdBusIds: [], rfid: true, dynamicQr: true, dynamicQrBusIds: [] };
 
 describe("normalizeLocks", () => {
   it("turns GPS check-in on when the stored settings predate it", () => {
@@ -34,6 +35,7 @@ describe("normalizeLocks", () => {
       faceIdBusIds: [],
       rfid: false,
       dynamicQr: false,
+      dynamicQrBusIds: [],
     });
     expect(normalizeLocks({ gps: null }).gps).toBe(true);
     expect(normalizeLocks({ gps: false }).gps).toBe(false);
@@ -93,6 +95,31 @@ describe("Face ID pilot", () => {
   });
 });
 
+describe("door display bus list (dynamicQrBusIds, web doorDisplayOnForBus)", () => {
+  it("is off when the door display is off", () => {
+    expect(doorDisplayOnForBus({ ...ALL, dynamicQr: false }, 3)).toBe(false);
+    expect(doorDisplayOnForBus({ ...ALL, dynamicQr: false, dynamicQrBusIds: [3] }, 3)).toBe(false);
+  });
+  it("covers every bus when the list is empty or missing (settings saved before the list existed)", () => {
+    expect(doorDisplayOnForBus(ALL, 3)).toBe(true);
+    expect(doorDisplayOnForBus(ALL, null)).toBe(true);
+    expect(doorDisplayOnForBus({ dynamicQr: true }, 3)).toBe(true);
+    expect(normalizeLocks({ dynamicQr: true }).dynamicQrBusIds).toEqual([]);
+  });
+  it("covers only the listed buses otherwise", () => {
+    const some = { ...ALL, dynamicQrBusIds: [3, 7] };
+    expect(doorDisplayOnForBus(some, 7)).toBe(true);
+    expect(doorDisplayOnForBus(some, "3")).toBe(true);
+    expect(doorDisplayOnForBus(some, 4)).toBe(false);
+    expect(doorDisplayOnForBus(some, null)).toBe(false);
+  });
+  it("is cleaned like the Face ID pilot list", () => {
+    expect(normalizeLocks({ dynamicQr: true, dynamicQrBusIds: [9, "3", 3, -1, "x"] }).dynamicQrBusIds).toEqual([3, 9]);
+    expect(normalizeLocks(null, "ALL").dynamicQrBusIds).toEqual([]);
+    expect(validationLocksSchema.parse({ dynamicQr: true, dynamicQrBusIds: [5, 5, 2] }).dynamicQrBusIds).toEqual([2, 5]);
+  });
+});
+
 describe("counting and mode", () => {
   it("counts the four switchable methods, GPS included", () => {
     expect(activeMethodCount(ALL)).toBe(4);
@@ -117,11 +144,14 @@ describe("wording", () => {
     faceId: "look at the bus camera",
     faceIdPilot: "look at the bus camera (Face ID buses only)",
     dynamicQr: "scan the bus door screen",
+    dynamicQrSome: "scan the bus door screen (door display buses only)",
     rfid: "tap your RFID card",
   };
   it("uses the web's phrases in the web's order", () => {
     expect(boardingWays(ALL)).toEqual([WEB.gps, WEB.faceId, WEB.dynamicQr, WEB.rfid]);
     expect(boardingWays({ ...ALL, faceIdBusIds: [2] })).toContain(WEB.faceIdPilot);
+    expect(boardingWays({ ...NO_LOCKS, dynamicQr: true, dynamicQrBusIds: [5] })).toEqual([WEB.dynamicQrSome]);
+    expect(boardingWays({ ...NO_LOCKS, dynamicQr: true })).toEqual([WEB.dynamicQr]);
     expect(boardingWays(NO_LOCKS)).toEqual([]);
     expect(joinWays(boardingWays({ ...NO_LOCKS, gps: true, rfid: true }))).toBe(`${WEB.gps} or ${WEB.rfid}`);
     expect(joinWays(boardingWays(ALL))).toBe(`${WEB.gps}, ${WEB.faceId}, ${WEB.dynamicQr} or ${WEB.rfid}`);
@@ -135,6 +165,7 @@ describe("wording", () => {
   it("names the methods for staff, with the pilot size", () => {
     expect(boardingMethodNames(ALL)).toEqual(["GPS check-in", "Face ID", "RFID card", "ESP32 door display"]);
     expect(boardingMethodNames({ ...NO_LOCKS, faceId: true, faceIdBusIds: [1, 2] })).toEqual(["Face ID (2 buses)"]);
+    expect(boardingMethodNames({ ...NO_LOCKS, dynamicQr: true, dynamicQrBusIds: [4] })).toEqual(["ESP32 door display (1 bus)"]);
     expect(boardingCheckNames(null)).toEqual([]);
     expect(boardingCheckNames({ ...NO_LOCKS, dynamicQr: true })).toEqual(["ESP32 door display"]);
   });

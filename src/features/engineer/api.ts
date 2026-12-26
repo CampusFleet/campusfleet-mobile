@@ -4,9 +4,16 @@
 import { useCallback, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, isApiError } from "@/api/client";
+import { ApiError, api, isApiError } from "@/api/client";
+import { apiFetch } from "@/lib/auth";
+import type { CheckRequest, CheckResponse } from "@/core/bus-display/api-types";
+import type { SetupApi } from "@/core/bus-display/setup-flow";
 import {
   busCamerasSchema,
+  busDisplaysResponseSchema,
+  checkResponseSchema,
+  confirmResponseSchema,
+  provisionResponseSchema,
   dataSourcesResponseSchema,
   gateDevicesSchema,
   latestTapSchema,
@@ -33,6 +40,7 @@ export const engineerKeys = {
   latestTap: ["engineer", "latest-tap"] as const,
   gateDevices: ["engineer", "gate-devices"] as const,
   rfidStudents: ["engineer", "rfid-students"] as const,
+  busDisplays: ["engineer", "bus-displays"] as const,
 };
 
 /** True while the screen is focused, so polling stops when another tab or screen is on top. */
@@ -253,4 +261,91 @@ export function useMapCard() {
       void qc.invalidateQueries({ queryKey: engineerKeys.latestTap });
     },
   });
+}
+
+// ─── Bus door displays (transport engineers only) ─────────────────────────
+
+const BUS_DISPLAYS_URL = "/api/engineer/bus-displays";
+const CHECK_URL = "/api/engineer/bus-displays/check";
+/** Only the pinned firmware files of this route are downloaded (with the session token); never another URL. */
+const FIRMWARE_PATH = /^\/api\/engineer\/bus-displays\/firmware\/(?!\.\.?$)[A-Za-z0-9._~%-]+$/;
+const OFFLINE_TEXT = "You are offline. Check your connection and try again.";
+
+/** Buses of the engineer's campuses with their door display, the pinned firmware and the wiring video. */
+export function useBusDisplays() {
+  return useQuery({
+    queryKey: engineerKeys.busDisplays,
+    queryFn: () => api.get(BUS_DISPLAYS_URL, { schema: busDisplaysResponseSchema }),
+  });
+}
+
+/** The list changes after a setup, a check (clock) and a removal. */
+export function useRefreshBusDisplays() {
+  const qc = useQueryClient();
+  return useCallback(() => qc.invalidateQueries({ queryKey: engineerKeys.busDisplays }), [qc]);
+}
+
+/** DELETE: the display's codes stop working at once. */
+export function useRemoveBusDisplay() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (displayId: string) => api.delete(`${BUS_DISPLAYS_URL}/${encodeURIComponent(displayId)}`),
+    onSettled: () => qc.invalidateQueries({ queryKey: engineerKeys.busDisplays }),
+  });
+}
+
+/**
+ * POST /api/engineer/bus-displays/check. A code that does not check out is a 200 with `{ success: false, code,
+ * message }`, which `api.*` would throw away, so this goes through `apiFetch` (same token and refresh) and resolves
+ * it. HTTP errors (403, 503 NOT_CONFIGURED, …) throw ApiError with the server's message.
+ */
+export async function checkDisplayCode(body: CheckRequest): Promise<CheckResponse> {
+  let res: Response;
+  try {
+    res = await apiFetch(CHECK_URL, { method: "POST", headers: { accept: "application/json" }, body: JSON.stringify(body) });
+  } catch {
+    throw new ApiError(OFFLINE_TEXT, 0, true);
+  }
+  const data: any = await res.json().catch(() => null);
+  if (res.ok && data) {
+    const parsed = checkResponseSchema.safeParse(data);
+    if (parsed.success) return parsed.data;
+    throw new ApiError("The server sent data this app version does not understand. Update the app.", res.status);
+  }
+  throw new ApiError(String(data?.error || data?.message || "Could not check the display."), res.status);
+}
+
+/** A scanned door screen code (camera). Refreshes the list: the check stores the display's clock. */
+export function useCheckDisplayCode() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (code: string) => checkDisplayCode({ code: code.trim(), source: "camera" }),
+    onSettled: () => qc.invalidateQueries({ queryKey: engineerKeys.busDisplays }),
+  });
+}
+
+/** One firmware file as bytes (the server checks its size and SHA-256 against the pinned release first). */
+export async function fetchFirmwareFile(url: string): Promise<Uint8Array> {
+  if (!FIRMWARE_PATH.test(url)) throw new Error("This firmware file is not from CampusFleet.");
+  let res: Response;
+  try {
+    res = await apiFetch(url, { method: "GET" });
+  } catch {
+    throw new ApiError(OFFLINE_TEXT, 0, true);
+  }
+  if (!res.ok) {
+    const data: any = await res.json().catch(() => null);
+    throw new ApiError(String(data?.error || "Could not download the firmware. Try again."), res.status);
+  }
+  return new Uint8Array(await res.arrayBuffer());
+}
+
+/** The SetupApi that runDisplaySetup / checkDisplayOverUsb call, on the app's session (src/core/bus-display/setup-flow.ts). */
+export function createSetupApi(): SetupApi {
+  return {
+    provision: (body) => api.post(`${BUS_DISPLAYS_URL}/provision`, body, { schema: provisionResponseSchema }),
+    confirm: (provisionId, body) => api.post(`${BUS_DISPLAYS_URL}/${encodeURIComponent(provisionId)}/confirm`, body, { schema: confirmResponseSchema }),
+    check: checkDisplayCode,
+    firmwareFile: fetchFirmwareFile,
+  };
 }

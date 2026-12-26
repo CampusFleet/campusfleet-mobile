@@ -88,6 +88,7 @@ describe("Conductor · Live check-in QR", () => {
   });
   it("names self-boarding methods with GPS first and the ESP32 display as the bus door screen", () => {
     expect(selfBoardingWays({ ...NO_LOCKS, gps: true, dynamicQr: true })).toBe("“Mark me on the bus” (phone GPS) or the bus door screen");
+    expect(selfBoardingWays({ ...NO_LOCKS, dynamicQr: true, dynamicQrBusIds: [4] })).toBe("the bus door screen (door display buses only)");
     expect(selfBoardingWays(NO_LOCKS)).toBe("");
   });
 });
