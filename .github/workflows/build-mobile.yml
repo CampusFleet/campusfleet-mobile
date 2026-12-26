@@ -250,7 +250,7 @@ jobs:
                           found[cn] = inits
           print("WorkManager constructors:", found)
           wanted = ("Landroidx/work/impl/WorkDatabase_Impl;", "Landroidx/work/OverwritingInputMerger;", "Landroidx/work/ArrayCreatingInputMerger;")
-          # WorkManager came with react-native-maps (removed). Absent classes cannot crash at startup;
+          # WorkManager came with the old Android map SDK (removed). Absent classes cannot crash at startup;
           # only a class that is present but lost its no-arg constructor to R8 can.
           if not any(c in found for c in wanted):
               print("WorkManager is not in this APK: nothing to check.")
