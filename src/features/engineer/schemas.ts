@@ -278,6 +278,8 @@ export const firmwareReleaseSchema: z.ZodType<FirmwareRelease> = z.object({
 
 export const busDisplaysResponseSchema: z.ZodType<BusDisplaysResponse> = z.object({
   success: z.literal(true),
+  // Missing on servers from before the flag: treat as ready (the setup itself still reports NOT_CONFIGURED).
+  configured: z.boolean().optional().default(true),
   buses: z.array(busDisplayRowSchema),
   firmware: firmwareReleaseSchema.nullable(),
   video: z.object({ url: str, posterUrl: z.string().nullable(), durationSec: z.number() }).nullable(),

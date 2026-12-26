@@ -10,7 +10,7 @@ import { Alert as RNAlert, Text, View } from "react-native";
 import { BusFront, ScanLine, Settings2, Trash2 } from "lucide-react-native";
 import { Alert, Badge, Button, Card, EmptyState, QueryState, Screen, Skeleton } from "@/components/ui";
 import { SPACING, TYPE } from "@/constants/theme";
-import type { BusDisplayRow } from "@/core/bus-display/api-types";
+import { NOT_CONFIGURED_TEXT, type BusDisplayRow } from "@/core/bus-display/api-types";
 import { useNow } from "@/features/shared/ui";
 import { useTheme } from "@/lib/theme-context";
 import { usePortalHref } from "@/navigation/hrefs";
@@ -55,7 +55,13 @@ export function BusDisplaysScreen() {
       <QueryState query={query} skeleton={<Skeleton lines={3} height={132} />}>
         {(data) => (
           <>
-            {data.firmware === null ? <Alert tone="info">{FIRMWARE_MISSING_TEXT}</Alert> : null}
+            {data.configured === false ? (
+              <Alert tone="warning" title="Not ready yet">
+                {NOT_CONFIGURED_TEXT}
+              </Alert>
+            ) : data.firmware === null ? (
+              <Alert tone="info">{FIRMWARE_MISSING_TEXT}</Alert>
+            ) : null}
             {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}
             <View style={{ gap: SPACING.xs }}>
               <Text style={[TYPE.body, { color: colors.mutedForeground }]}>{TRANSIT_LINK_TEXT}</Text>
@@ -79,7 +85,9 @@ export function BusDisplaysScreen() {
                   now={now}
                   checkAfterDays={data.checkAfterDays}
                   removing={remove.isPending && remove.variables === row.display?.id}
-                  onSetUp={() => router.push(to("bus-display-setup", { busId: String(row.busId) }))}
+                  onSetUp={() =>
+                    data.configured === false ? setMessage({ tone: "danger", text: NOT_CONFIGURED_TEXT }) : router.push(to("bus-display-setup", { busId: String(row.busId) }))
+                  }
                   onCheck={() => setCheckFor({ busId: row.busId, busNumber: row.busNumber })}
                   onRemove={() => onRemove(row)}
                 />

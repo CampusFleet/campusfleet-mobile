@@ -108,6 +108,7 @@ const info = (over: Record<string, unknown> = {}) => ({
 });
 const listData = (): BusDisplaysResponse => ({
   success: true,
+  configured: true,
   buses: [
     { busId: 44, busNumber: 44, registrationNo: "UP 32 AB 1234", display: info() },
     { busId: 37, busNumber: 37, registrationNo: null, display: null },
@@ -182,6 +183,15 @@ describe("Bus door displays", () => {
     expect(screen.queryByLabelText("Remove, Bus 12")).toBeNull(); // not finished yet
     await fireEvent.press(screen.getByLabelText("Set up display, Bus 37"));
     expect(mockPush).toHaveBeenCalledWith("/engineer/bus-display-setup?busId=37");
+  }, SLOW);
+
+  it("says the server is not ready and does not start a setup", async () => {
+    mockData = { ...listData(), configured: false };
+    await render(<BusDisplaysScreen />);
+    expect(screen.getByText("Not ready yet")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Set up display, Bus 37"));
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getAllByText("Door displays are not ready on the server yet. Ask the developer to finish the server setup.").length).toBeGreaterThan(0);
   }, SLOW);
 
   it("asks before removing, with the spec words", async () => {
