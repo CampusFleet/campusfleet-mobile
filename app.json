@@ -84,7 +84,8 @@
       "./plugins/withRoomProguard",
       "expo-sqlite",
       "expo-video",
-      "./plugins/withReleaseSigning"
+      "./plugins/withReleaseSigning",
+      "./plugins/withJitpack"
     ],
     "experiments": {
       "typedRoutes": true

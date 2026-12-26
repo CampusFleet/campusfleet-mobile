@@ -1,0 +1,19 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+group = 'app.campusfleet'
+version = '1.0.0'
+android {
+  namespace "expo.modules.cfusbserial"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+dependencies {
+  // USB host serial drivers (CP210x, CH34x, FTDI, CDC-ACM), MIT, https://github.com/mik3y/usb-serial-for-android.
+  // Published on JitPack only: plugins/withJitpack.js makes sure android/build.gradle lists that repository.
+  implementation 'com.github.mik3y:usb-serial-for-android:3.12.0'
+  implementation 'androidx.core:core:1.17.0'
+}

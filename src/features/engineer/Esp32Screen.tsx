@@ -6,7 +6,7 @@
 import { useMemo, useState } from "react";
 import { router } from "expo-router";
 import { Alert as RNAlert, Share, Text, View } from "react-native";
-import { Bus as BusIcon, Camera, Cpu, KeyRound, Plus, Power, Radio, RefreshCw, Trash2, Wifi, WifiOff } from "lucide-react-native";
+import { Bus as BusIcon, Camera, Cpu, KeyRound, MonitorSmartphone, Plus, Power, Radio, RefreshCw, Trash2, Wifi, WifiOff } from "lucide-react-native";
 import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, QueryState, Screen, Segmented, Skeleton } from "@/components/ui";
 import { SPACING, TYPE } from "@/constants/theme";
 import { useTheme } from "@/lib/theme-context";
@@ -47,8 +47,9 @@ export function Esp32Screen() {
 
   return (
     <Screen onRefresh={() => Promise.all([tap.refetch(), gate.refetch(), scoped.refetch()])}>
-      <View style={kitStyles.row}>
+      <View style={kitStyles.wrap}>
         <Button variant="secondary" label="RFID cards" icon={<Radio size={16} color={colors.foreground} />} onPress={() => router.push(to("rfid"))} />
+        <Button variant="secondary" label="Bus door displays" icon={<MonitorSmartphone size={16} color={colors.foreground} />} onPress={() => router.push(to("bus-displays"))} />
       </View>
       <Lead>New readers appear at the top. Assign each reader to a bus. Door cameras and readers get a device key below.</Lead>
       <QueryState query={tap} skeleton={<Skeleton lines={3} height={88} />}>

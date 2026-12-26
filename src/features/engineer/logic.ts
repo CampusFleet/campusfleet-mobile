@@ -49,8 +49,11 @@ export function toggleLock(l: ValidationLocks, key: LockKey): { locks: Validatio
   if (locks[key] && activeMethodCount(locks) <= 1) return { error: KEEP_ONE_ON };
   return { locks: { ...locks, [key]: !locks[key] } };
 }
+/** A check that can run on some buses only: every bus ("all") or the chosen buses ("some"). Empty list = every bus. */
+export type BusScope = "all" | "some";
 /** Face ID runs on every bus ("all") or on the chosen pilot buses ("some"). */
-export type FaceIdScope = "all" | "some";
+export type FaceIdScope = BusScope;
+const toggleId = (ids: number[], busId: number) => (ids.includes(busId) ? ids.filter((id) => id !== busId) : [...ids, busId]);
 export const faceIdScopeOf = (l: Pick<ValidationLocks, "faceIdBusIds">): FaceIdScope => (l.faceIdBusIds.length ? "some" : "all");
 /** "All buses" clears the pilot list; "Only these buses" keeps it (the engineer then picks buses). */
 export function setFaceIdScope(l: ValidationLocks, scope: FaceIdScope): ValidationLocks {
@@ -58,18 +61,47 @@ export function setFaceIdScope(l: ValidationLocks, scope: FaceIdScope): Validati
 }
 /** Add or remove one pilot bus (ids stay sorted and unique). */
 export function togglePilotBus(l: ValidationLocks, busId: number): ValidationLocks {
-  const ids = l.faceIdBusIds.includes(busId) ? l.faceIdBusIds.filter((id) => id !== busId) : [...l.faceIdBusIds, busId];
-  return normalizeLocks({ ...l, faceIdBusIds: ids });
+  return normalizeLocks({ ...l, faceIdBusIds: toggleId(l.faceIdBusIds, busId) });
 }
 /** Why the boarding checks cannot be saved yet, or null. An empty pilot list would mean "every bus". */
 export function faceIdScopeError(l: ValidationLocks, scope: FaceIdScope): string | null {
   if (l.faceId && scope === "some" && l.faceIdBusIds.length === 0) return "Pick at least one bus for Face ID, or choose “All buses”.";
   return null;
 }
-/** The `validationLocks` sent to POST /api/fleet/settings: exactly the six fields, normalised. */
+/** The ESP32 door display runs on every bus ("all") or on the chosen buses ("some"), like the Face ID pilot. */
+export type DoorScope = BusScope;
+export const DOOR_SCOPE_ERROR = "Pick at least one bus, or choose “All buses”.";
+export const DOOR_SCOPE_HINT = "Students on other buses use the other checks. A bus also needs a display set up in Bus door displays.";
+export const DOOR_SCOPE_SHARED = "Pick a campus first. The shared settings cannot have a door display bus list.";
+export const doorScopeOf = (l: Pick<ValidationLocks, "dynamicQrBusIds">): DoorScope => (l.dynamicQrBusIds?.length ? "some" : "all");
+/** "All buses" clears the door display list; "Only these buses" keeps it (the engineer then picks buses). */
+export function setDoorScope(l: ValidationLocks, scope: DoorScope): ValidationLocks {
+  return scope === "all" ? { ...l, dynamicQrBusIds: [] } : l;
+}
+/** Add or remove one door display bus (ids stay sorted and unique). */
+export function toggleDoorBus(l: ValidationLocks, busId: number): ValidationLocks {
+  return normalizeLocks({ ...l, dynamicQrBusIds: toggleId(normalizeLocks(l).dynamicQrBusIds, busId) });
+}
+/** Why the door display list blocks saving, or null. An empty list would mean "every bus". */
+export function doorScopeError(l: ValidationLocks, scope: DoorScope): string | null {
+  if (l.dynamicQr && scope === "some" && normalizeLocks(l).dynamicQrBusIds.length === 0) return DOOR_SCOPE_ERROR;
+  return null;
+}
+/**
+ * The `validationLocks` sent to POST /api/fleet/settings: exactly the seven fields, normalised. `dynamicQrBusIds` is
+ * always sent (the server keeps the saved list only when an older app leaves it out).
+ */
 export function locksForSave(l: ValidationLocks): ValidationLocks {
   const n = normalizeLocks(l);
-  return { gps: n.gps, gpsRadiusM: n.gpsRadiusM, faceId: n.faceId, faceIdBusIds: n.faceIdBusIds, rfid: n.rfid, dynamicQr: n.dynamicQr };
+  return {
+    gps: n.gps,
+    gpsRadiusM: n.gpsRadiusM,
+    faceId: n.faceId,
+    faceIdBusIds: n.faceIdBusIds,
+    rfid: n.rfid,
+    dynamicQr: n.dynamicQr,
+    dynamicQrBusIds: n.dynamicQrBusIds,
+  };
 }
 export const functionLabel = (f: CameraFunction) => {
   const on = [f.face && "face attendance", f.headcount && "head count", f.seats && "seat check"].filter(Boolean) as string[];

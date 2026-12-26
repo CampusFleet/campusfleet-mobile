@@ -2,8 +2,9 @@
  * /engineer/transit: boarding checks (validation locks), walking distance, ride time, roll call timing and bus
  * switch auto-approval, per campus or shared. Same rules as the web (StaffTransportSettingsView) and spec
  * platform docs/BOARDING_LAYERS.md: GPS check-in (default, with its check-in distance), Face ID (all buses or a
- * pilot on chosen buses of the campus), RFID smart card and ESP32 door display; at least one stays on. Conductor's
- * QR, transport manager's QR, bus pass scan and bus card check are always-on backups, not switches.
+ * pilot on chosen buses of the campus), RFID smart card and ESP32 door display (all buses or chosen buses of the
+ * campus, `dynamicQrBusIds`); at least one stays on. Conductor's QR, transport manager's QR, bus pass scan and bus
+ * card check are always-on backups, not switches.
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Alert as RNAlert, Text, View } from "react-native";
@@ -15,15 +16,23 @@ import { useResetCampusSettings, useSaveTransitSettings, useTransitSettings } fr
 import { ALWAYS_ON_BACKUPS, DEFAULT_LOCKS, GPS_RADIUS_MAX_M, GPS_RADIUS_MIN_M } from "@/lib/boarding-locks";
 import { CardHeader, Choices, Lead, Stepper, SwitchRow, ToggleChips, kitStyles } from "./components/kit";
 import {
+  DOOR_SCOPE_HINT,
+  DOOR_SCOPE_SHARED,
   activeLockCount as activeCount,
   attendanceModeFor as modeFor,
+  doorScopeError,
+  doorScopeOf,
   faceIdScopeError,
   faceIdScopeOf,
   formatHoursMins,
   locksForSave,
+  setDoorScope,
   setFaceIdScope,
+  toggleDoorBus,
   toggleLock as toggleLockIn,
   togglePilotBus,
+  type BusScope,
+  type DoorScope,
   type FaceIdScope,
   type LockKey,
 } from "./logic";
@@ -61,8 +70,9 @@ export function TransitSettingsScreen() {
   const reset = useResetCampusSettings();
   const [draft, setDraft] = useState<TransportSettings | null>(null);
   const [message, setMessage] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
-  // "Only these buses" with no bus picked yet is a draft state: an empty pilot list would mean every bus.
+  // "Only these buses" with no bus picked yet is a draft state: an empty bus list would mean every bus.
   const [faceScope, setFaceScope] = useState<FaceIdScope>("all");
+  const [doorScope, setDoorScopeState] = useState<DoorScope>("all");
 
   // First load: global roles start on the shared settings, engineers on their first campus (as on the web).
   useEffect(() => {
@@ -77,6 +87,7 @@ export function TransitSettingsScreen() {
     if (!loaded) return;
     setDraft(loaded);
     setFaceScope(faceIdScopeOf(loaded.validationLocks));
+    setDoorScopeState(doorScopeOf(loaded.validationLocks));
   }, [original]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const settings = draft ?? loaded;
@@ -111,6 +122,12 @@ export function TransitSettingsScreen() {
     setLocks(setFaceIdScope(settings.validationLocks, scope));
   };
   const scopeError = settings ? faceIdScopeError(settings.validationLocks, faceScope) : null;
+  const pickDoorScope = (scope: DoorScope) => {
+    if (!settings) return;
+    setDoorScopeState(scope);
+    setLocks(setDoorScope(settings.validationLocks, scope));
+  };
+  const doorError = settings ? doorScopeError(settings.validationLocks, doorScope) : null;
 
   const pick = (which: string) => {
     if (which === target) return;
@@ -128,7 +145,7 @@ export function TransitSettingsScreen() {
 
   const onSave = () => {
     if (!settings) return;
-    if (scopeError) return setMessage({ tone: "danger", text: scopeError });
+    if (scopeError || doorError) return setMessage({ tone: "danger", text: (scopeError || doorError)! });
     setMessage(null);
     const locks = locksForSave(settings.validationLocks);
     save.mutate(
@@ -137,6 +154,7 @@ export function TransitSettingsScreen() {
         onSuccess: (d) => {
           setDraft(d.settings);
           setFaceScope(faceIdScopeOf(d.settings.validationLocks));
+          setDoorScopeState(doorScopeOf(d.settings.validationLocks));
           setMessage({ tone: "success", text: editingCampus ? `Saved for ${campusName ?? "this campus"}.` : "Shared settings saved for every campus without its own." });
         },
         onError: (e) => setMessage({ tone: "danger", text: e.message }),
@@ -170,6 +188,7 @@ export function TransitSettingsScreen() {
         text: "Reset",
         onPress: () => {
           setFaceScope("all");
+          setDoorScopeState("all");
           setDraft((d) => ({ ...DEFAULTS, id: d?.id ?? null }));
         },
       },
@@ -258,8 +277,12 @@ export function TransitSettingsScreen() {
                         />
                       ) : null}
                       {l.key === "faceId" && on ? (
-                        <FaceIdScopePicker
-                          locks={locks}
+                        <BusScopePicker
+                          label="Face ID runs on"
+                          chipsLabel="Pilot buses"
+                          sharedText="The shared settings cannot have a Face ID pilot. Pick a campus to choose its buses."
+                          hint="Face ID is optional at onboarding while it runs on some buses."
+                          selected={locks.faceIdBusIds}
                           scope={faceScope}
                           editingCampus={editingCampus}
                           buses={buses}
@@ -267,6 +290,22 @@ export function TransitSettingsScreen() {
                           error={scopeError}
                           onScope={pickFaceScope}
                           onToggleBus={(id) => setLocks(togglePilotBus(locks, id))}
+                        />
+                      ) : null}
+                      {l.key === "dynamicQr" && on ? (
+                        <BusScopePicker
+                          label="Buses that use the door display"
+                          chipsLabel="Door display buses"
+                          sharedText={DOOR_SCOPE_SHARED}
+                          hint={DOOR_SCOPE_HINT}
+                          selected={locks.dynamicQrBusIds}
+                          scope={doorScope}
+                          editingCampus={editingCampus}
+                          buses={buses}
+                          disabled={readOnly}
+                          error={doorError}
+                          onScope={pickDoorScope}
+                          onToggleBus={(id) => setLocks(toggleDoorBus(locks, id))}
                         />
                       ) : null}
                     </View>
@@ -361,7 +400,7 @@ export function TransitSettingsScreen() {
                   label={save.isPending ? "Saving…" : "Save settings"}
                   icon={save.isPending ? undefined : <Save size={18} color={colors.primaryForeground} />}
                   loading={save.isPending}
-                  disabled={!hasChanges || readOnly || Boolean(scopeError)}
+                  disabled={!hasChanges || readOnly || Boolean(scopeError || doorError)}
                   onPress={onSave}
                 />
                 <Button variant="secondary" label="Reset to defaults" disabled={readOnly} onPress={onDefaults} />
@@ -387,9 +426,17 @@ function Decision({ icon, title, text }: { icon: ReactNode; title: string; text:
   );
 }
 
-/** Face ID on every bus, or a pilot on chosen buses of the campus (the shared settings cannot have a pilot). */
-function FaceIdScopePicker({
-  locks,
+/**
+ * "All buses" / "Only these buses" + bus chips for a check that can run on some buses only of the campus: the Face ID
+ * pilot (`faceIdBusIds`) and the ESP32 door display (`dynamicQrBusIds`). The shared settings cannot have a bus list.
+ * Web: components/transport-admin/BusScopePicker.tsx.
+ */
+function BusScopePicker({
+  label,
+  chipsLabel,
+  sharedText,
+  hint,
+  selected,
   scope,
   editingCampus,
   buses,
@@ -398,23 +445,27 @@ function FaceIdScopePicker({
   onScope,
   onToggleBus,
 }: {
-  locks: ValidationLocks;
-  scope: FaceIdScope;
+  label: string;
+  chipsLabel: string;
+  sharedText: string;
+  hint: string;
+  selected: number[];
+  scope: BusScope;
   editingCampus: boolean;
   buses: { id: number; busNumber: string }[];
   disabled: boolean;
   error: string | null;
-  onScope: (s: FaceIdScope) => void;
+  onScope: (s: BusScope) => void;
   onToggleBus: (busId: number) => void;
 }) {
   const { colors } = useTheme();
   if (!editingCampus) {
-    return <Text style={[TYPE.label, { color: colors.mutedForeground }]}>The shared settings cannot have a Face ID pilot. Pick a campus to choose its buses.</Text>;
+    return <Text style={[TYPE.label, { color: colors.mutedForeground }]}>{sharedText}</Text>;
   }
   return (
     <View style={{ gap: SPACING.sm }}>
-      <Choices<FaceIdScope>
-        label="Face ID runs on"
+      <Choices<BusScope>
+        label={label}
         value={scope}
         onChange={onScope}
         disabled={disabled}
@@ -427,17 +478,21 @@ function FaceIdScopePicker({
         <>
           {buses.length ? (
             <ToggleChips
-              label="Pilot buses"
+              label={chipsLabel}
               options={buses.map((b) => ({ value: b.id, label: `Bus ${b.busNumber}` }))}
-              selected={locks.faceIdBusIds}
+              selected={selected}
               onToggle={onToggleBus}
               disabled={disabled}
             />
           ) : (
             <Text style={[TYPE.label, { color: colors.mutedForeground }]}>This campus has no buses yet.</Text>
           )}
-          {error ? <Text style={[TYPE.label, { color: colors.danger }]}>{error}</Text> : null}
-          <Alert tone="info">Face ID is optional at onboarding while it runs on some buses.</Alert>
+          {error ? (
+            <Text accessibilityRole="alert" style={[TYPE.label, { color: colors.danger }]}>
+              {error}
+            </Text>
+          ) : null}
+          <Alert tone="info">{hint}</Alert>
         </>
       ) : null}
     </View>

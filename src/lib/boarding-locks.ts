@@ -4,7 +4,8 @@
  * spec platform docs/BOARDING_LAYERS.md.
  *
  * - `gps` missing → on (settings saved before GPS check-in existed), `gpsRadiusM` clamped to 30–300 (default 100),
- *   pilot bus ids cleaned. `dynamicQr` = ESP32 door display (there is no static QR).
+ *   bus id lists cleaned. `dynamicQr` = ESP32 door display (there is no static QR). `faceIdBusIds` /
+ *   `dynamicQrBusIds` limit Face ID / the door display to some buses (empty or missing = every bus).
  * - Read server or cached locks through `normalizeLocks`: the query cache can hold copies from older app versions
  *   without the new fields. The helpers below normalise their input themselves.
  * - Always-on backups are not locks: conductor's QR, transport manager's QR, bus pass scan, bus card check.
@@ -32,6 +33,7 @@ export const DEFAULT_LOCKS: ValidationLocks = {
   faceIdBusIds: [],
   rfid: true,
   dynamicQr: true,
+  dynamicQrBusIds: [],
 };
 
 /** Check-in distance in metres, clamped to the allowed range (bad or missing values give the default). */
@@ -41,7 +43,7 @@ export function clampGpsRadius(value: unknown): number {
   return Math.round(Math.min(GPS_RADIUS_MAX_M, Math.max(GPS_RADIUS_MIN_M, n)));
 }
 
-/** Pilot bus ids: positive integers, no duplicates, sorted; anything else is dropped. */
+/** Bus id lists (Face ID pilot, door display buses): positive integers, no duplicates, sorted; anything else is dropped. */
 export function cleanBusIds(value: unknown): number[] {
   if (!Array.isArray(value)) return [];
   const ids = value.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0);
@@ -68,10 +70,11 @@ export function normalizeLocks(raw: unknown, mode?: string | null): ValidationLo
       faceIdBusIds: cleanBusIds(l.faceIdBusIds),
       rfid: Boolean(l.rfid),
       dynamicQr: Boolean(l.dynamicQr),
+      dynamicQrBusIds: cleanBusIds(l.dynamicQrBusIds),
     };
   }
   const base = LEGACY[(mode || "ALL") as AttendanceMode] ?? LEGACY.ALL;
-  return { gps: true, gpsRadiusM: GPS_RADIUS_DEFAULT_M, faceIdBusIds: [], ...base };
+  return { gps: true, gpsRadiusM: GPS_RADIUS_DEFAULT_M, faceIdBusIds: [], dynamicQrBusIds: [], ...base };
 }
 
 /**
@@ -87,6 +90,19 @@ export function faceIdOnForBus(locks: LocksInput, busId: number | string | null 
   if (l.faceIdBusIds.length === 0) return true;
   const id = Number(busId);
   return Number.isInteger(id) && l.faceIdBusIds.includes(id);
+}
+
+/**
+ * Does the ESP32 door display check run on this bus? On for the campus, and the bus is in the door display list
+ * (empty list = every bus). Without a bus (no ride now) only a campus-wide setting counts. Web: `doorDisplayOnForBus`.
+ */
+export function doorDisplayOnForBus(locks: LocksInput, busId: number | string | null | undefined): boolean {
+  const l = normalizeLocks(locks);
+  if (!l.dynamicQr) return false;
+  if (l.dynamicQrBusIds.length === 0) return true;
+  if (busId === null || busId === undefined) return false;
+  const id = Number(busId);
+  return Number.isInteger(id) && l.dynamicQrBusIds.includes(id);
 }
 
 /** Must every student set up Face ID at onboarding? Only when Face ID covers every bus (not during a pilot). */
@@ -116,7 +132,7 @@ export function boardingWays(locks: LocksInput): string[] {
   const ways: string[] = [];
   if (l.gps) ways.push("tap “Mark me on the bus” at your bus");
   if (l.faceId) ways.push(l.faceIdBusIds.length ? "look at the bus camera (Face ID buses only)" : "look at the bus camera");
-  if (l.dynamicQr) ways.push("scan the bus door screen");
+  if (l.dynamicQr) ways.push(l.dynamicQrBusIds.length ? "scan the bus door screen (door display buses only)" : "scan the bus door screen");
   if (l.rfid) ways.push("tap your RFID card");
   return ways;
 }
@@ -135,15 +151,20 @@ export const BOARDING_METHOD_LABEL = {
   dynamicQr: "ESP32 door display",
 } as const;
 
-/** Switchable methods that are on, in staff words, in the order of the settings screen. A Face ID pilot says so. */
+/** "Face ID (2 buses)" for a method limited to some buses, the plain name otherwise. */
+const onSomeBuses = (name: string, buses: number) => (buses ? `${name} (${buses} ${buses === 1 ? "bus" : "buses"})` : name);
+
+/**
+ * Switchable methods that are on, in staff words, in the order of the settings screen. A Face ID pilot and a door
+ * display bus list say how many buses they cover.
+ */
 export function boardingMethodNames(locks: LocksInput): string[] {
   const l = normalizeLocks(locks);
-  const pilot = l.faceIdBusIds.length;
   return [
     l.gps && BOARDING_METHOD_LABEL.gps,
-    l.faceId && (pilot ? `${BOARDING_METHOD_LABEL.faceId} (${pilot} ${pilot === 1 ? "bus" : "buses"})` : BOARDING_METHOD_LABEL.faceId),
+    l.faceId && onSomeBuses(BOARDING_METHOD_LABEL.faceId, l.faceIdBusIds.length),
     l.rfid && BOARDING_METHOD_LABEL.rfid,
-    l.dynamicQr && BOARDING_METHOD_LABEL.dynamicQr,
+    l.dynamicQr && onSomeBuses(BOARDING_METHOD_LABEL.dynamicQr, l.dynamicQrBusIds.length),
   ].filter((n): n is string => Boolean(n));
 }
 
@@ -161,4 +182,4 @@ export function attendanceModeFor(locks: LocksInput): AttendanceMode {
 }
 
 /** Every switchable method off: help text before the campus policy loads shows only always-on backups. */
-export const NO_LOCKS: ValidationLocks = { gps: false, gpsRadiusM: 100, faceId: false, faceIdBusIds: [], rfid: false, dynamicQr: false };
+export const NO_LOCKS: ValidationLocks = { gps: false, gpsRadiusM: 100, faceId: false, faceIdBusIds: [], rfid: false, dynamicQr: false, dynamicQrBusIds: [] };

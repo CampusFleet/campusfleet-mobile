@@ -74,6 +74,8 @@ export interface ValidationLocks {
   rfid: boolean;
   /** ESP32 door display: rolling QR on a screen at the bus door (there is no static QR). */
   dynamicQr: boolean;
+  /** Buses that use the door display. Empty = every bus of the campus (each bus also needs a display set up). */
+  dynamicQrBusIds: number[];
 }
 
 export interface BoardingSettings {

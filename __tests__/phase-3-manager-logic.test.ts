@@ -65,7 +65,7 @@ describe("format", () => {
     expect(busLabel(null)).toBe("No bus");
   });
   it("reads the boarding mode from the fleet settings", () => {
-    expect(resolveLocks("FACE_ID", null)).toEqual({ gps: true, gpsRadiusM: 100, faceId: true, faceIdBusIds: [], rfid: false, dynamicQr: false });
+    expect(resolveLocks("FACE_ID", null)).toEqual({ gps: true, gpsRadiusM: 100, faceId: true, faceIdBusIds: [], rfid: false, dynamicQr: false, dynamicQrBusIds: [] });
     expect(resolveLocks("DYNAMIC_QR", null).dynamicQr).toBe(true);
     expect(boardingModeLabel(resolveLocks("ALL", null))).toBe("All boarding checks");
     expect(boardingModeLabel(resolveLocks(null, { rfid: true }))).toBe("GPS check-in + RFID smart card");

@@ -153,7 +153,7 @@ describe("formatting", () => {
 });
 
 describe("help guide", () => {
-  const locks: ValidationLocks = { gps: false, gpsRadiusM: 100, faceId: true, faceIdBusIds: [], rfid: false, dynamicQr: false };
+  const locks: ValidationLocks = { gps: false, gpsRadiusM: 100, faceId: true, faceIdBusIds: [], rfid: false, dynamicQr: false, dynamicQrBusIds: [] };
   it("builds boarding steps from the live locks", () => {
     const g = transportAdminGuide(locks);
     expect(g.tasks.find((t) => t.id === "suspend-student")!.steps.join(" ")).toContain("Face ID stops working");
