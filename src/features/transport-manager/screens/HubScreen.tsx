@@ -13,6 +13,7 @@ import {
   ReceiptIndianRupee,
   ScanFace,
   ShieldAlert,
+  ShieldCheck,
   Video,
 } from "lucide-react-native";
 import { Alert, Badge, Button, Card, ListRow, Screen, SectionTitle } from "@/components/ui";
@@ -87,6 +88,7 @@ export function HubScreen() {
 
       <SectionTitle>More</SectionTitle>
       <View style={{ gap: 10 }}>
+        <ListRow icon={icon(ShieldCheck)} label="Student trust" hint="Students with boarding incidents, lowest score first. Call and note what they said." onPress={() => router.push(to("student-trust"))} />
         <ListRow icon={icon(ReceiptIndianRupee)} label="Fee payments" hint="Razorpay payments that did not activate a pass: check them again." onPress={() => router.push(to("payments"))} />
         {faceCamera ? <ListRow icon={icon(BarChart3)} label="Face ID metrics" hint="Match rate, false alerts, latency and go / no-go." onPress={() => router.push(to("face-metrics"))} /> : null}
         <ListRow icon={icon(Bell)} label="Alerts" hint="Notifications sent to you." onPress={() => router.push(to("notifications"))} />

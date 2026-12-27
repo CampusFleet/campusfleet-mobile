@@ -17,6 +17,7 @@ import {
   GraduationCap,
   Navigation,
   ScanFace,
+  ShieldCheck,
   SlidersHorizontal,
   Users,
 } from "lucide-react-native";
@@ -88,6 +89,7 @@ export function HomeScreen() {
         <ListRow label="Teachers on the bus" hint="Each teacher's route, stop and shifts" icon={icon(BookOpen)} onPress={() => router.push(to("teachers"))} />
         <ListRow label="Daily bookings" hint="Seat reservations and cancellations" icon={icon(CalendarCheck)} onPress={() => router.push(to("academics/reservations"))} />
         <ListRow label="Students and passes" hint="Search students, suspend or restore transport" icon={icon(GraduationCap)} onPress={() => router.push(to("academics/students"))} />
+        <ListRow label="Student trust" hint="Students with boarding incidents, lowest score first" icon={icon(ShieldCheck)} onPress={() => router.push(to("student-trust"))} />
         <ListRow label="Fees and payments" hint="Payments, zone fees, fares and refunds" icon={icon(CreditCard)} onPress={() => router.push(to("billing"))} />
         <ListRow label="Fuel" hint="Refuels, fuel drops, km/L, prices and cost" icon={icon(Fuel)} onPress={() => router.push(to("fuel"))} />
         <ListRow label="Add fuel bill" hint="Photo of the pump bill, taken next to the bus" icon={icon(Camera)} onPress={() => router.push(to("fuel-bill"))} />

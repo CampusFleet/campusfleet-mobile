@@ -12,6 +12,7 @@ import {
   History,
   Radio,
   Route,
+  ShieldCheck,
   Users,
   Wrench,
 } from "lucide-react-native";
@@ -42,6 +43,7 @@ export function SetupScreen() {
         <ListRow label="Classes and batches" hint="Sections, advisors, shifts each section may book" icon={icon(BookOpen)} onPress={() => go("classes")} />
         <ListRow label="Staff payroll" hint="Pay, bonuses, payout details and pay runs" icon={icon(Banknote)} onPress={() => go("salary")} />
         <ListRow label="User accounts" hint="Invite users and change roles" icon={icon(Users)} onPress={() => go("system/users")} />
+        <ListRow label="Student trust score" hint="Points per incident, Watch and Contact levels, period" icon={icon(ShieldCheck)} onPress={() => go("trust-settings")} />
       </View>
       <View style={{ gap: 10 }}>
         <SectionHead title="Fleet and hardware" />

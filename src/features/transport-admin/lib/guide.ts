@@ -1,5 +1,5 @@
 /**
- * "How it works" for the transport admin desk, from platform src/lib/guides/transport-admin.ts (v7).
+ * "How it works" for the transport admin desk, from platform src/lib/guides/transport-admin.ts (v9).
  * Steps are worded for the phone screens (tap instead of drag, screen names as they appear in this app);
  * steps that depend on boarding checks are built from the live validation locks, never hard-coded.
  */
@@ -229,6 +229,37 @@ export function transportAdminGuide(locks: ValidationLocks | null): Guide {
       tryScreen: "system/users",
       tryLabel: "Open user accounts",
     },
+    {
+      id: "student-trust",
+      title: "Call students who keep tripping the boarding checks",
+      summary: "Student trust lists students whose boarding checks went wrong, lowest score first. Only staff see it.",
+      steps: [
+        "Open Student trust from Home. Only students with an incident in the period you set (90 days by default) are listed.",
+        "Incidents: card tapped twice, wrong bus, fake GPS, door code scanned away from the bus, ID mismatch, face spoof.",
+        "Each starts at 100 and loses points per incident. Badges: Good (80+), Watch (50–79), Contact (under 50).",
+        "You get a notification when a student drops to Contact. Nothing happens to the student by itself.",
+        "Tap “Call” to phone the student. Tap the student to see every incident with bus and time.",
+        "After the call, tap “Contacted” on an incident: “Excused” gives the points back, “Confirmed” keeps them.",
+        "Write a “Note” with what the student said, then “Save”. The student never sees the score or incidents.",
+      ],
+      tryScreen: "student-trust",
+      tryLabel: "Open Student trust",
+    },
+    {
+      id: "trust-settings",
+      title: "Set the student trust score",
+      summary: "Choose how long incidents count and how many points each one costs.",
+      steps: [
+        "Open Setup → Student trust score.",
+        "“Period (days)” is how long incidents count. Default 90 days (7–365).",
+        "Points per incident by default: card tapped twice 5, wrong bus 5, fake GPS 15, door code far 15.",
+        "ID mismatch 20, face spoof 25. Each can be 0–100.",
+        "“Watch below” is 80 and “Contact below” 50 by default. Contact must be lower than Watch.",
+        "New points apply to new incidents only. A new period applies at once. “Reset to defaults” undoes changes.",
+      ],
+      tryScreen: "trust-settings",
+      tryLabel: "Open trust score settings",
+    },
   ];
   return {
     title: "Welcome to the transport admin desk",
@@ -260,6 +291,7 @@ export function transportAdminGuide(locks: ValidationLocks | null): Guide {
       { q: "The seat count is wrong after picking a preset.", a: "Edit the bus and tap the seats it does not have (door, driver) in the seat map. “Total seats” follows the map." },
       { q: "The “Create route” button stays grey.", a: "A route needs a name, a code and at least one stop before the campus." },
       { q: "A boarding check is off that should be on.", a: "Boarding checks are set by your transport engineer in their Transit settings. Ask them to switch it back on." },
+      { q: "Can a student see their trust score?", a: "No. Only transport managers and transport admins see it. A low score never blocks boarding; it only tells you to call." },
       { q: "A student was suspended by mistake.", a: "Open the student in Students and passes and tap “Restore transport”. No confirm is needed." },
     ],
   };

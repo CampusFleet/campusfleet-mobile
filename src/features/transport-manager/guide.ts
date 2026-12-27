@@ -1,5 +1,5 @@
 /**
- * "How it works" for the transport manager, copied from platform src/lib/guides/transport-manager.ts (version 6).
+ * "How it works" for the transport manager, copied from platform src/lib/guides/transport-manager.ts (version 9).
  * Keep the wording in sync with the web. `screen` is the app screen inside this portal (usePortalHref).
  * A shared Help component is being built in parallel; this data can feed it when it lands.
  */
@@ -23,7 +23,7 @@ export interface ManagerGuideFaq {
   when?: (c: GuideCtx) => boolean;
 }
 
-export const GUIDE_VERSION = 6;
+export const GUIDE_VERSION = 9;
 export const GUIDE_TITLE = "Welcome to the transport manager console";
 export const GUIDE_INTRO = "Watch the fleet, link bus recorders, check cameras, handle door alerts and set who drives each bus.";
 
@@ -213,9 +213,27 @@ export const GUIDE_TASKS: ManagerGuideTask[] = [
     screen: "fuel",
     tryLabel: "Open Fuel bills",
   },
+  {
+    id: "student-trust",
+    title: "Call students who keep tripping the boarding checks",
+    summary: "Student trust lists students whose boarding checks went wrong, lowest score first. Only staff see it.",
+    steps: [
+      "Open Student trust from Home. Only students with an incident in the last 90 days (your admin sets this) are listed.",
+      "Incidents: card tapped twice, wrong bus, fake GPS, door code scanned away from the bus, ID mismatch, face spoof.",
+      "Each starts at 100 and loses points per incident. Badges: Good (80+), Watch (50–79), Contact (under 50).",
+      "You get a notification when a student drops to Contact. Nothing happens to the student by itself.",
+      "Tap “Call” to phone the student. Tap the student to see every incident with bus and time.",
+      "After the call, tap “Contacted” on an incident: “Excused” gives the points back, “Confirmed” keeps them.",
+      "Write a “Note” with what the student said, then “Save”. The student never sees the score or incidents.",
+    ],
+    screen: "student-trust",
+    tryLabel: "Open Student trust",
+  },
 ];
 
 export const GUIDE_FAQS: ManagerGuideFaq[] = [
+  { q: "Can a student see their trust score?", a: "No. Only transport managers and transport admins see it. A low score never blocks boarding; it only tells you to call." },
+  { q: "A student's card was tapped twice by mistake.", a: "Open the incident in Student trust, tap “Contacted”, choose “Excused” and add a note. The points come back at once." },
   { q: "A student said “Not coming today” in the roll call", a: "They are marked absent for that run only and their seat is freed. Other days and runs are not changed." },
   { q: "What is a “more people than boarded” alert?", a: "Bus cameras counted more people than students marked on board, 3 pictures in a row while moving. Check who has not scanned." },
   { q: "The recorder is not in the list.", a: "Recorders are linked by the transport admin in Bus Data Sources. If it says “Lagaam is not set up”, the Lagaam sign-in is missing. Ask your admin." },

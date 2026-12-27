@@ -29,6 +29,10 @@ function resolve(rawUrl: string | null | undefined, role: string | null | undefi
   const pathname = path.split(/[?#]/)[0];
   if (SHARED.includes(pathname)) return path;
   if (pathname === "/chat") return `${home}/chat`;
+  // STUDENT_TRUST_LOW pushes (platform docs/STUDENT_TRUST.md) link managers and admins to their own portal's page;
+  // a link meant for the other one of these two portals opens the same page (and ?student=) in the user's portal.
+  const trust = pathname.match(/^\/(transport-manager|transport-admin)\/student-trust$/);
+  if (trust && (role === "transport_manager" || role === "transport_admin")) return `${home}/student-trust${path.slice(pathname.length)}`;
   return canOpenPath(role, pathname) && pathname !== "/" ? path : home;
 }
 

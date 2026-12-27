@@ -181,3 +181,11 @@ export function makeClientEventId(): string {
   const rand = Math.random().toString(36).slice(2, 10);
   return `mob_${Date.now().toString(36)}_${rand}`;
 }
+
+/** IST 24 h clock without a leading zero: "7:42", "15:14" ("" for a bad time). */
+export function tapClock(iso: string | null | undefined): string {
+  const ms = iso ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(ms)) return "";
+  const ist = new Date(ms + 5.5 * 3600_000);
+  return `${ist.getUTCHours()}:${String(ist.getUTCMinutes()).padStart(2, "0")}`;
+}

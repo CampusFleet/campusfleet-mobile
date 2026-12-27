@@ -217,13 +217,17 @@ function settleWithin<T>(p: Promise<T>, ms: number): Promise<T | null> {
  * Optional position for a QR check-in: only when location is already allowed, from the last known fix or a quick
  * one. A permission prompt or a slow fix would let the 2-second code expire before it reaches the server.
  */
-async function quickPosition(): Promise<{ latitude: number; longitude: number } | null> {
+// Door display scans are checked against the bus's live position (platform docs/STUDENT_TRUST.md), so the fix must be
+// fresh (≤ 20 s) and carry its accuracy and the mock flag, like GPS check-in.
+async function quickPosition(): Promise<{ latitude: number; longitude: number; accuracyM: number | null; mocked?: boolean } | null> {
   try {
     const perm = await Location.getForegroundPermissionsAsync();
     if (!perm.granted) return null;
-    const last = await Location.getLastKnownPositionAsync({ maxAge: 120_000 });
-    const fix = last ?? (await settleWithin(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), 1_500));
-    return fix ? { latitude: fix.coords.latitude, longitude: fix.coords.longitude } : null;
+    const last = await Location.getLastKnownPositionAsync({ maxAge: 20_000 });
+    const fix = last ?? (await settleWithin(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), 5_000));
+    if (!fix) return null;
+    const { latitude, longitude, accuracyM, mocked } = gpsCheckInBody(fix);
+    return { latitude, longitude, accuracyM, ...(mocked ? { mocked } : {}) };
   } catch {
     return null;
   }

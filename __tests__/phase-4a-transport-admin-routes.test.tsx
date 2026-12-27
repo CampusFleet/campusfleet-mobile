@@ -72,6 +72,8 @@ describe("transport admin web URLs open in the app", () => {
     "/transport-admin/billing",
     "/transport-admin/fuel",
     "/transport-admin/fuel-bill",
+    "/transport-admin/student-trust",
+    "/transport-admin/trust-settings",
     "/transport-admin/salary",
     "/transport-admin/demand",
     "/transport-admin/maintenance",
@@ -89,6 +91,13 @@ describe("transport admin web URLs open in the app", () => {
   ])("%s", async (url: string) => {
     await renderRouter(routes, { initialUrl: url });
     expect(screen).toHavePathname(url);
+  });
+});
+describe("STUDENT_TRUST_LOW push link", () => {
+  it("opens the student's trust detail", async () => {
+    await renderRouter(routes, { initialUrl: "/transport-admin/student-trust?student=s1" });
+    expect(screen).toHavePathname("/transport-admin/student-trust");
+    expect(screen).toHaveSearchParams({ student: "s1" });
   });
 });
 describe("fuel-drop push link", () => {

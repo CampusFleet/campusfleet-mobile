@@ -1,5 +1,5 @@
 /**
- * Conductor "How it works", from platform src/lib/guides/conductor.ts (version 5). Wording follows the app's
+ * Conductor "How it works", from platform src/lib/guides/conductor.ts (version 7). Wording follows the app's
  * screens (tabs instead of the web header, phone settings instead of browser settings, offline marks).
  */
 import { joinWays, normalizeLocks } from "@/lib/boarding-locks";
@@ -107,6 +107,22 @@ export const conductorGuide: Guide = {
         "Tap the phone button to call a rider.",
         "No connection? Marks are saved on the phone (“Saved offline”) and sent when you are back online.",
       ],
+      tryHref: "/conductor/manifest",
+      tryLabel: "Open Manifest",
+    },
+    {
+      id: "conductor-rfid-warning",
+      title: "A card was tapped twice",
+      summary: "An amber card “Card already used on this trip” shows at the top of Manifest.",
+      steps: [
+        "The reader beeps three times when a college ID card is tapped again on the same trip.",
+        "The student is not marked twice. Manifest shows their photo, name, student ID, seat and both tap times.",
+        "Ask the student for their college ID card. Check the photo and name against the person.",
+        "Tap “ID card matches” if it is the card owner. The warning goes away.",
+        "Tap “Doesn't match” if it is someone else's card, then confirm. It is noted for the transport office.",
+        "No photo on file? Compare the name and student ID on the ID card instead.",
+      ],
+      when: (c) => normalizeLocks(c.locks).rfid,
       tryHref: "/conductor/manifest",
       tryLabel: "Open Manifest",
     },

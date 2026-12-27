@@ -1,6 +1,7 @@
 /**
  * /conductor/manifest: every rider on this run with photo, stop and status (platform ManifestTab.tsx).
  * Board / Absent / Undo → POST /api/crew/attendance; offline the mark is queued (features/crew/outbox.ts).
+ * On top: "Card already used on this trip" RFID warnings (components/RfidWarnings, platform docs/STUDENT_TRUST.md).
  */
 import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -19,6 +20,7 @@ import { toast } from "@/features/crew/components/Toast";
 import { boardedVia, busLabel, clock, hhmm, searchRiders, stopSummaries, type Rider } from "@/features/crew/derive";
 import { DepartureAlarm } from "./components/DepartureAlarm";
 import { OutboxBanner } from "./components/OutboxBanner";
+import { RfidWarnings } from "./components/RfidWarnings";
 import { useConductor } from "./useConductor";
 
 type StatusFilter = "ALL" | "AWAITING" | "BOARDED" | "ROAMING";
@@ -81,6 +83,7 @@ function Manifest() {
 
   return (
     <>
+      <RfidWarnings busId={trip.bus.id} />
       <View style={{ gap: SPACING.xs }}>
         <View style={styles.titleRow}>
           <Text accessibilityRole="header" style={[TYPE.pageTitle, { color: colors.foreground, flex: 1 }]}>Passenger manifest</Text>

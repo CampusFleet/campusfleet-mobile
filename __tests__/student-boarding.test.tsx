@@ -141,12 +141,12 @@ describe("GPS check-in flow", () => {
     await expect(gpsCheckIn()).rejects.toThrow(/offline/);
   });
 
-  it("scanned live code → board-self-service { code, latitude, longitude }; retired codes never reach the server", async () => {
+  it("scanned live code → board-self-service { code, latitude, longitude, accuracyM }; retired codes never reach the server", async () => {
     loc.getLastKnownPositionAsync.mockResolvedValue(fix());
     fetchMock.mockResolvedValue(json({ success: true, busNumber: "37", seatNumber: "14", shiftName: "Morning", alreadyBoarded: false, method: "CREW_ROLLING_QR" }));
     const r = await boardWithQr("cf://b/9?t=5&k=abc&s=c");
     expect(fetchMock.mock.calls[0][0]).toBe("/api/students/board-self-service");
-    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({ code: "cf://b/9?t=5&k=abc&s=c", latitude: 12.97, longitude: 77.59 });
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({ code: "cf://b/9?t=5&k=abc&s=c", latitude: 12.97, longitude: 77.59, accuracyM: 8 });
     expect(r).toMatchObject({ ok: true, method: "CREW_ROLLING_QR", seatNumber: "14" });
 
     fetchMock.mockClear();

@@ -60,6 +60,7 @@ describe("transport manager portal", () => {
     "/transport-manager/campus-qr",
     "/transport-manager/fuel",
     "/transport-manager/fuel-bill",
+    "/transport-manager/student-trust",
     "/transport-manager/security",
     "/transport-manager/face-metrics",
     "/transport-manager/help",
@@ -71,6 +72,11 @@ describe("transport manager portal", () => {
   ])("opens %s", async (url: string) => {
     await renderRouter(routes, { initialUrl: url });
     expect(screen).toHavePathname(url);
+  });
+  it("opens the STUDENT_TRUST_LOW push link /transport-manager/student-trust?student=<id>", async () => {
+    await renderRouter(routes, { initialUrl: "/transport-manager/student-trust?student=s1" });
+    expect(screen).toHavePathname("/transport-manager/student-trust");
+    expect(screen).toHaveSearchParams({ student: "s1" });
   });
   it("opens the fuel bill push link /transport-manager/fuel?bill=<id>", async () => {
     await renderRouter(routes, { initialUrl: "/transport-manager/fuel?bill=b1" });
